@@ -49,6 +49,7 @@
         .controls-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
         .guess-row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
         .guess-row input { width: 120px; background: rgba(0,0,0,0.35); border: 1px solid var(--glass-border); border-radius: 10px; padding: 8px; color: #fff; text-align: center; font-size: 16px; }
+        .notice-box { font-size: 12px; color: #fde68a; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; text-align: center; line-height: 1.6; }
     </style>
 </head>
 <body>
@@ -77,6 +78,7 @@
 
     <div id="screen-game" class="screen">
         <div class="back-btn" onclick="exitGame()">⬅️ خروج از بازی</div>
+        <div class="notice-box" id="mode-notice" style="display:none;"></div>
         <div class="glass-card" id="game-status" style="text-align: center; font-weight: bold;"></div>
         <div class="glass-card" id="game-board-area" style="min-height: 160px;"></div>
         <div class="glass-card controls-row" id="game-controls"></div>
@@ -89,9 +91,23 @@
         const initData = tg ? (tg.initData || "") : "";
         const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
 
-        // اگر آدرس HTTPS اختصاصی گرفتی، اینجا جایگزین کن
-        const DEFAULT_API_BASE = "http://gold.kiwi.fpsorchard.com:10980";
-        const API_BASE = DEFAULT_API_BASE;
+        const urlParams = new URLSearchParams(window.location.search);
+        const queryApi = (urlParams.get("api") || "").trim().replace(/\/+$/, "");
+        const DEFAULT_API_BASE = "https://dzvhgwphhd-dotcom.github.io/dooz-mini-app";
+        const BACKEND_HTTP_BASE = "http://gold.kiwi.fpsorchard.com:10980";
+
+        function resolveApiBase() {
+            if (queryApi && queryApi.startsWith("https://")) return queryApi;
+            const saved = (localStorage.getItem("DOOZ_API_BASE") || "").trim().replace(/\/+$/, "");
+            if (saved && saved.startsWith("https://")) return saved;
+            if (window.location.protocol === "http:") return window.location.origin;
+            return "";
+        }
+
+        const API_BASE = resolveApiBase();
+        if (queryApi && queryApi.startsWith("https://")) {
+            localStorage.setItem("DOOZ_API_BASE", queryApi);
+        }
 
         const FALLBACK_GAMES = [
             { id: "dooz", label: "🟥 دوز", icon: "🟥", sub: "۲ نفره / ربات" },
@@ -105,10 +121,12 @@
             { id: "guess", label: "🔢 حدس عدد", icon: "🔢", sub: "تک‌نفره" }
         ];
 
+        let onlineMode = false;
         let curGameId = null;
         let ws = null;
         let pollTimer = null;
         let selectedChess = null;
+        let localGame = null;
 
         function setUserHeader() {
             const info = document.getElementById("user-info");
@@ -124,7 +142,7 @@
             const grid = document.getElementById("games-container");
             grid.innerHTML = "";
             games.forEach(g => {
-                const meta = FALLBACK_GAMES.find(x => x.id === g.id) || { icon: "🎮", sub: "آنلاین" };
+                const meta = FALLBACK_GAMES.find(x => x.id === g.id) || { icon: "🎮", sub: "قابل بازی" };
                 const title = (g.label || "").replace(/^[^\s]+\s*/, "") || g.id;
                 const btn = document.createElement("div");
                 btn.className = "game-btn";
@@ -139,6 +157,7 @@
         }
 
         async function fetchAPI(path, opts = {}) {
+            if (!API_BASE) throw new Error("NO_HTTPS_BACKEND");
             opts.headers = Object.assign({
                 "X-Telegram-Init-Data": initData,
                 "Content-Type": "application/json"
@@ -153,24 +172,235 @@
             setUserHeader();
             renderGamesGrid(FALLBACK_GAMES);
             const statusEl = document.getElementById("conn-status");
+            if (!API_BASE) {
+                onlineMode = false;
+                statusEl.textContent = `حالت محلی فعال است (سرور ${BACKEND_HTTP_BASE} روی HTTP است و از HTTPS مسدود می‌شود).`;
+                return;
+            }
             try {
                 const h = await fetch(`${API_BASE}/health`);
                 if (h.ok) {
-                    statusEl.textContent = "سرور در دسترس است ✅";
                     const res = await fetchAPI("/api/games");
                     if (Array.isArray(res.games) && res.games.length) {
                         renderGamesGrid(res.games);
-                        statusEl.textContent = "متصل به سرور بازی‌ها ✅";
                     }
+                    onlineMode = true;
+                    statusEl.textContent = "متصل به سرور آنلاین ✅";
                 } else {
-                    statusEl.textContent = "پاسخ نامعتبر از سرور.";
+                    onlineMode = false;
+                    statusEl.textContent = "سرور آنلاین پاسخ نامعتبر داد؛ حالت محلی فعال است.";
                 }
-            } catch (e) {
-                statusEl.textContent = "اتصال مستقیم از HTTPS به HTTP مسدود شد؛ برای بازی آنلاین لینک HTTPS لازم است.";
+            } catch (_) {
+                onlineMode = false;
+                statusEl.textContent = "اتصال آنلاین برقرار نشد؛ حالت محلی فعال است.";
             }
         }
 
+        function makeDeck(withJokers = false) {
+            const suits = ["♠", "♥", "♦", "♣"];
+            const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+            const deck = [];
+            for (const s of suits) for (const r of ranks) deck.push(r + s);
+            if (withJokers) deck.push("🃏JR", "🃏JB");
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function bjScore(hand) {
+            let total = 0, aces = 0;
+            for (const c of hand) {
+                const r = c.slice(0, -1);
+                if (r === "A") { total += 11; aces++; }
+                else if (["K", "Q", "J"].includes(r)) total += 10;
+                else total += parseInt(r, 10) || 0;
+            }
+            while (total > 21 && aces > 0) { total -= 10; aces--; }
+            return total;
+        }
+
+        function createLocalGame(gt) {
+            const myId = tgUser ? String(tgUser.id) : "me";
+            if (gt === "dooz") {
+                return { game_type: "dooz", turn: myId, result_text: "", state: { board: Array(9).fill("") } };
+            }
+            if (gt === "bj") {
+                const d = makeDeck(false);
+                return { game_type: "bj", turn: myId, result_text: "", state: { deck: d, hands: { [myId]: [d.pop(), d.pop()], dealer: [d.pop(), d.pop()] }, done: false } };
+            }
+            if (gt === "rps") {
+                return { game_type: "rps", turn: myId, result_text: "یکی را انتخاب کنید", state: {} };
+            }
+            if (gt === "guess") {
+                return { game_type: "guess", turn: myId, result_text: "", state: { secret: Math.floor(Math.random() * 50) + 1, tries: 0, max_tries: 6, hint: "عددی بین ۱ تا ۵۰ وارد کنید" } };
+            }
+            if (gt === "hokm") {
+                const d = makeDeck(false);
+                return { game_type: "hokm", turn: myId, result_text: "", state: { trump: null, hands: { [myId]: d.splice(0, 7) }, tricks: 0 } };
+            }
+            if (gt === "poker") {
+                const d = makeDeck(false);
+                return { game_type: "poker", turn: myId, result_text: "", state: { deck: d, pot: 100, community: d.splice(0, 3), hands: { [myId]: d.splice(0, 2) }, done: false } };
+            }
+            if (gt === "shelem") {
+                const d = makeDeck(true);
+                return { game_type: "shelem", turn: myId, result_text: "", state: { phase: "bid", bid: 120, bid_draft: 120, trump: null, hands: { [myId]: d.splice(0, 8) } } };
+            }
+            if (gt === "backgammon") {
+                const pts = Array(24).fill(0);
+                pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5;
+                return { game_type: "backgammon", turn: myId, result_text: "", state: { points: pts, dice: [0, 0], moves_left: [], borne: 0 } };
+            }
+            return {
+                game_type: "chess",
+                turn: myId,
+                result_text: "",
+                state: {
+                    board: [
+                        ["♜","♞","♝","♛","♚","♝","♞","♜"],
+                        ["♟","♟","♟","♟","♟","♟","♟","♟"],
+                        ["","","","","","","",""],
+                        ["","","","","","","",""],
+                        ["","","","","","","",""],
+                        ["","","","","","","",""],
+                        ["♙","♙","♙","♙","♙","♙","♙","♙"],
+                        ["♖","♘","♗","♕","♔","♗","♘","♖"]
+                    ]
+                }
+            };
+        }
+
+        function checkDoozWin(b) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (const [a,b1,c] of lines) if (b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a];
+            return b.every(Boolean) ? "DRAW" : null;
+        }
+
+        function applyLocalMove(action) {
+            const g = localGame;
+            if (!g) return;
+            const myId = tgUser ? String(tgUser.id) : "me";
+            const st = g.state;
+
+            if (g.game_type === "dooz") {
+                const idx = parseInt(action, 10);
+                if (isNaN(idx) || st.board[idx] || g.result_text) return;
+                st.board[idx] = "X";
+                let w = checkDoozWin(st.board);
+                if (!w) {
+                    const empty = st.board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+                    if (empty.length) st.board[empty[Math.floor(Math.random() * empty.length)]] = "O";
+                    w = checkDoozWin(st.board);
+                }
+                if (w === "X") g.result_text = "🏆 شما برنده شدید!";
+                else if (w === "O") g.result_text = "🤖 ربات برنده شد!";
+                else if (w === "DRAW") g.result_text = "🤝 مساوی شد!";
+            } else if (g.game_type === "bj") {
+                if (st.done) return;
+                if (action === "hit") {
+                    st.hands[myId].push(st.deck.pop());
+                    if (bjScore(st.hands[myId]) > 21) {
+                        st.done = true;
+                        g.result_text = `💥 دست شما ${bjScore(st.hands[myId])} شد و باختید!`;
+                    }
+                } else if (action === "stand") {
+                    while (bjScore(st.hands.dealer) < 17) st.hands.dealer.push(st.deck.pop());
+                    const ps = bjScore(st.hands[myId]), ds = bjScore(st.hands.dealer);
+                    st.done = true;
+                    if (ds > 21 || ps > ds) g.result_text = `🏆 بردید! (${ps} در برابر ${ds})`;
+                    else if (ps === ds) g.result_text = `🤝 مساوی (${ps})`;
+                    else g.result_text = `🤖 دیلر برد (${ds} در برابر ${ps})`;
+                }
+            } else if (g.game_type === "rps") {
+                const map = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
+                const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+                const keys = Object.keys(map);
+                const ai = keys[Math.floor(Math.random() * keys.length)];
+                if (action === ai) g.result_text = `🤝 مساوی (${map[action]})`;
+                else if (beats[action] === ai) g.result_text = `🏆 شما بردید (${map[action]} در برابر ${map[ai]})`;
+                else g.result_text = `🤖 ربات برد (${map[ai]} در برابر ${map[action]})`;
+            } else if (g.game_type === "guess") {
+                const n = parseInt(action, 10);
+                if (isNaN(n) || g.result_text) return;
+                st.tries++;
+                if (n === st.secret) g.result_text = `🎯 آفرین! عدد ${st.secret} در ${st.tries} تلاش درست بود.`;
+                else if (st.tries >= st.max_tries) g.result_text = `⌛ تمام شد! عدد درست ${st.secret} بود.`;
+                else st.hint = n > st.secret ? "عدد کوچک‌تری بزنید ⬇️" : "عدد بزرگ‌تری بزنید ⬆️";
+            } else if (g.game_type === "hokm") {
+                if (action.startsWith("trump:")) st.trump = action.split(":")[1];
+                else if (action.startsWith("play:")) {
+                    const i = parseInt(action.split(":")[1], 10);
+                    const hand = st.hands[myId] || [];
+                    if (i >= 0 && i < hand.length) {
+                        hand.splice(i, 1);
+                        st.tricks++;
+                        if (!hand.length) g.result_text = `👑 دست تمام شد! امتیاز شما: ${st.tricks}`;
+                    }
+                }
+            } else if (g.game_type === "poker") {
+                if (st.done) return;
+                if (action === "fold") { st.done = true; g.result_text = "🏳️ فولد کردید."; }
+                else {
+                    st.pot += action === "raise" ? 100 : 50;
+                    if (st.community.length < 5) st.community.push(st.deck.pop());
+                    else { st.done = true; g.result_text = `♠️ پایان دست! پات نهایی: ${st.pot}`; }
+                }
+            } else if (g.game_type === "shelem") {
+                if (action === "bdec") st.bid_draft = Math.max(st.bid, st.bid_draft - 5);
+                else if (action === "binc") st.bid_draft = Math.min(200, st.bid_draft + 5);
+                else if (action.startsWith("bid:")) { st.bid = parseInt(action.split(":")[1], 10); st.phase = "trump"; }
+                else if (action === "bpass") st.phase = "trump";
+                else if (action.startsWith("trump:")) { st.trump = action.split(":")[1]; st.phase = "play"; }
+                else if (action.startsWith("play:")) {
+                    const i = parseInt(action.split(":")[1], 10);
+                    const hand = st.hands[myId] || [];
+                    if (i >= 0 && i < hand.length) {
+                        hand.splice(i, 1);
+                        if (!hand.length) g.result_text = "🂡 کارت‌های دست شلم تمام شد!";
+                    }
+                }
+            } else if (g.game_type === "backgammon") {
+                if (action === "roll") {
+                    const d1 = Math.floor(Math.random() * 6) + 1, d2 = Math.floor(Math.random() * 6) + 1;
+                    st.dice = [d1, d2];
+                    st.moves_left = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
+                } else if (action.startsWith("step:")) {
+                    const val = parseInt(action.split(":")[1], 10);
+                    const idx = st.moves_left.indexOf(val);
+                    if (idx >= 0) st.moves_left.splice(idx, 1);
+                    st.borne = Math.min(15, st.borne + 1);
+                    if (st.borne >= 15) g.result_text = "🟤 همه مهره‌ها خارج شدند!";
+                }
+            } else if (g.game_type === "chess") {
+                if (action === "resign") g.result_text = "🏳️ تسلیم شدید.";
+                else if (action.startsWith("cmove:") && selectedChess) {
+                    const [sr, sc] = selectedChess.split(",").map(Number);
+                    const [tr, tc] = action.split(":")[1].split(",").map(Number);
+                    const piece = st.board[sr][sc];
+                    if (piece) { st.board[sr][sc] = ""; st.board[tr][tc] = piece; }
+                }
+            }
+            renderState(g);
+        }
+
+        function openLocalGame(gt) {
+            curGameId = null;
+            localGame = createLocalGame(gt);
+            document.getElementById("screen-main").classList.remove("active");
+            document.getElementById("screen-game").classList.add("active");
+            const notice = document.getElementById("mode-notice");
+            notice.style.display = "block";
+            notice.textContent = "حالت بازی محلی فعال است (بدون نیاز به HTTPS برای سرور).";
+            renderState(localGame);
+        }
+
         async function startGame(gt) {
+            if (!onlineMode) {
+                openLocalGame(gt);
+                return;
+            }
             try {
                 const res = await fetchAPI("/api/room/create", {
                     method: "POST",
@@ -180,8 +410,8 @@
                     alert(`اتاق ساخته شد! کد ۳ رقمی: ${res.code}`);
                     waitForRoom(res.code);
                 }
-            } catch (e) {
-                alert("خطا در ساخت اتاق (احتمالاً به دلیل HTTPS/HTTP): " + e.message);
+            } catch (_) {
+                openLocalGame(gt);
             }
         }
 
@@ -201,6 +431,10 @@
         async function joinRoom() {
             const code = document.getElementById("room-code-input").value.trim();
             if (!code) return;
+            if (!onlineMode) {
+                alert("ورود به اتاق آنلاین نیاز به آدرس HTTPS سرور دارد. از بازی محلی استفاده کنید.");
+                return;
+            }
             try {
                 const res = await fetchAPI("/api/room/join", {
                     method: "POST",
@@ -219,11 +453,13 @@
 
         function connectGame(gid) {
             curGameId = gid;
+            localGame = null;
             selectedChess = null;
+            document.getElementById("mode-notice").style.display = "none";
             document.getElementById("screen-main").classList.remove("active");
             document.getElementById("screen-game").classList.add("active");
             if (ws) ws.close();
-            const wsUrl = API_BASE.replace(/^http/, "ws") + `/ws/${gid}?initData=${encodeURIComponent(initData)}`;
+            const wsUrl = API_BASE.replace(/^https/, "wss") + `/ws/${gid}?initData=${encodeURIComponent(initData)}`;
             ws = new WebSocket(wsUrl);
             ws.onmessage = e => {
                 const data = JSON.parse(e.data);
@@ -232,7 +468,10 @@
         }
 
         async function sendMove(action) {
-            if (!curGameId) return;
+            if (!curGameId) {
+                applyLocalMove(action);
+                return;
+            }
             try {
                 const res = await fetchAPI(`/api/game/${curGameId}/move`, {
                     method: "POST",
@@ -249,9 +488,9 @@
             const board = document.getElementById("game-board-area");
             const controls = document.getElementById("game-controls");
             const st = g.state || {};
-            const myId = tgUser ? String(tgUser.id) : "";
+            const myId = tgUser ? String(tgUser.id) : "me";
 
-            status.textContent = g.result_text || `${g.game_type} • نوبت: ${g.turn}`;
+            status.textContent = g.result_text || `${g.game_type} • نوبت: ${g.turn || "شما"}`;
             controls.innerHTML = "";
 
             if (g.game_type === "dooz") {
@@ -263,8 +502,8 @@
             }
 
             if (g.game_type === "bj") {
-                const hand = (st.hands && st.hands[myId]) || [];
-                board.innerHTML = `<div style="text-align:center;">کارت‌های شما: <b>${hand.join("  ") || "—"}</b></div>`;
+                const hand = (st.hands && (st.hands[myId] || st.hands.me)) || [];
+                board.innerHTML = `<div style="text-align:center;">کارت‌های شما: <b>${hand.join("  ") || "—"}</b> (جمع: ${bjScore(hand)})</div>`;
                 controls.innerHTML = `
                     <button class="action-btn" onclick="sendMove('hit')">➕ کارت</button>
                     <button class="action-btn secondary" onclick="sendMove('stand')">✋ توقف</button>
@@ -294,9 +533,9 @@
             }
 
             if (g.game_type === "hokm") {
-                const hand = (st.hands && st.hands[myId]) || [];
+                const hand = (st.hands && (st.hands[myId] || st.hands.me)) || [];
                 board.innerHTML = `
-                    <div style="text-align:center;font-size:13px;">حکم: ${st.trump || "-"}</div>
+                    <div style="text-align:center;font-size:13px;">حکم: ${st.trump || "-"} | امتیاز: ${st.tricks || 0}</div>
                     <div class="cards-row">${hand.map((c, i) => {
                         const isRed = c.includes("♥") || c.includes("♦");
                         return `<button class="card-chip ${isRed ? "red" : ""}" onclick="sendMove('play:${i}')">${c}</button>`;
@@ -311,7 +550,7 @@
             }
 
             if (g.game_type === "poker") {
-                const hand = (st.hands && st.hands[myId]) || [];
+                const hand = (st.hands && (st.hands[myId] || st.hands.me)) || [];
                 const comm = st.community || [];
                 board.innerHTML = `
                     <div style="text-align:center;font-size:13px;">پات: ${st.pot || 0} | میز: ${comm.join(" ") || "—"}</div>
@@ -326,7 +565,7 @@
             }
 
             if (g.game_type === "shelem") {
-                const hand = (st.hands && st.hands[myId]) || [];
+                const hand = (st.hands && (st.hands[myId] || st.hands.me)) || [];
                 board.innerHTML = `
                     <div style="text-align:center;font-size:13px;">مرحله: ${st.phase || "-"} | حکم: ${st.trump || "-"} | تعهد: ${st.bid || 120}</div>
                     <div class="cards-row">${hand.map((c, i) => {
@@ -343,6 +582,10 @@
                         <button class="action-btn" onclick="sendMove('bid:200')">شلم ۲۰۰</button>
                         <button class="action-btn secondary" onclick="sendMove('bpass')">پاس</button>
                     `;
+                } else if (st.phase === "trump") {
+                    controls.innerHTML = ["♠","♥","♦","♣","NT"].map(s =>
+                        `<button class="action-btn" onclick="sendMove('trump:${s}')">${s}</button>`
+                    ).join("");
                 }
                 return;
             }
@@ -350,7 +593,7 @@
             if (g.game_type === "backgammon") {
                 const pts = st.points || [];
                 board.innerHTML = `
-                    <div style="text-align:center;font-size:13px;">🎲 تاس: ${(st.dice || [0,0]).join(" و ")} | حرکات: ${(st.moves_left || []).join(", ") || "—"}</div>
+                    <div style="text-align:center;font-size:13px;">🎲 تاس: ${(st.dice || [0,0]).join(" و ")} | بیرون: ${st.borne || 0}/15</div>
                     <div class="bg-grid">${pts.map((v, i) => `<div class="bg-cell">${i+1}<br><b>${v}</b></div>`).join("")}</div>
                 `;
                 if (!(st.moves_left || []).length) {
