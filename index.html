@@ -1,313 +1,154 @@
-<!doctype html>
-
+<!DOCTYPE html>
 <html lang="fa" dir="rtl">
-
 <head>
-
-<meta charset="utf-8">
-
-<meta name="viewport" content="width=device-width,initial-scale=1">
-
-<meta name="theme-color" content="#080d1b">
-
-<title>DOOZ IRAN</title>
-
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-
-<style>
-
-*{box-sizing:border-box}
-
-body{margin:0;min-height:100vh;padding:22px 15px;background:radial-gradient(circle at top,#19385b,#080d1b 65%);color:#fff;font-family:Tahoma,Arial,sans-serif}
-
-.app{max-width:470px;margin:auto}
-
-header{text-align:center;margin:15px 0 25px}
-
-.logo{font-size:29px;font-weight:bold;color:#35dcff;text-shadow:0 0 22px #35dcff}
-
-.sub{font-size:12px;color:#91a9c8;margin-top:8px}
-
-.panel{background:linear-gradient(145deg,#14243b,#0c1527);border:1px solid #29415e;border-radius:22px;padding:17px;box-shadow:0 15px 40px #0007;margin-bottom:14px}
-
-.status{text-align:center;color:#d9eaff;padding:8px 0 17px;font-size:14px;min-height:45px}
-
-.board{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-
-.cell{aspect-ratio:1;border:1px solid #345071;border-radius:16px;background:linear-gradient(145deg,#1b2c46,#101c30);color:white;font-size:clamp(48px,15vw,70px);font-weight:bold}
-
-.cell:disabled{opacity:1}
-
-.x{color:#35dcff;text-shadow:0 0 18px #35dcff}
-
-.o{color:#ff65ad;text-shadow:0 0 18px #ff65ad}
-
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-
-.action{padding:14px 8px;border:1px solid #345071;border-radius:13px;background:#192d49;color:white;font:inherit;font-size:13px}
-
-.primary{background:linear-gradient(100deg,#087ca8,#155c9d);border-color:#35dcff}
-
-.entry{display:flex;gap:8px;margin-top:10px}
-
-.entry input{min-width:0;flex:1;background:#0a1425;border:1px solid #345071;border-radius:12px;color:white;padding:13px;font:inherit;text-align:center;letter-spacing:3px}
-
-.hidden{display:none!important}
-
-.hint{font-size:11px;color:#9eb3d0;line-height:1.9;margin-top:10px}
-
-footer{text-align:center;color:#7187a6;font-size:10px;margin-top:18px}
-
-</style>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Doz-bot Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-grad: linear-gradient(135deg, #0b1915 0%, #06100d 50%, #030806 100%);
+            --glass-bg: rgba(13, 27, 23, 0.65);
+            --glass-border: rgba(34, 197, 94, 0.25);
+            --glass-glow: rgba(34, 197, 94, 0.15);
+            --emerald: #10b981;
+            --emerald-glow: 0 0 12px rgba(16, 185, 129, 0.45);
+            --text-primary: #f0fdf4;
+            --text-secondary: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        body { background: var(--bg-grad); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; padding-bottom: 24px; }
+        .glass-card { background: var(--glass-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), var(--glass-glow); padding: 16px; margin-bottom: 14px; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--glass-border); margin-bottom: 12px; }
+        .chips-badge { display: flex; align-items: center; gap: 6px; background: rgba(234, 179, 8, 0.15); border: 1px solid rgba(234, 179, 8, 0.3); padding: 6px 12px; border-radius: 20px; font-weight: bold; color: #fef08a; }
+        .grid-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .game-btn { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 12px 6px; text-align: center; color: var(--text-primary); cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .game-btn:active { transform: scale(0.96); border-color: var(--emerald); box-shadow: var(--emerald-glow); }
+        .game-btn .icon { font-size: 26px; }
+        .game-btn .title { font-size: 11px; font-weight: bold; }
+        .game-btn .sub { font-size: 8px; color: var(--text-secondary); }
+        .action-btn { background: var(--emerald); color: #fff; font-weight: bold; border: none; border-radius: 10px; padding: 10px 16px; cursor: pointer; text-align: center; transition: all 0.2s; box-shadow: var(--emerald-glow); }
+        .action-btn:active { transform: scale(0.97); opacity: 0.9; }
+        .room-input { display: flex; gap: 8px; margin-top: 8px; }
+        .room-input input { flex: 1; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--glass-border); border-radius: 10px; padding: 8px 12px; color: #fff; text-align: center; font-weight: bold; font-size: 16px; }
+        .screen { display: none; padding: 12px; }
+        .screen.active { display: block; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; margin-bottom: 12px; font-size: 14px; }
+        .card-view { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0; }
+        .playing-card { background: #fff; color: #000; border-radius: 6px; width: 44px; height: 60px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 12px; border: 1px solid #ccc; cursor: pointer; position: relative; }
+        .playing-card.red { color: #dc2626; }
+        .playing-card.trump { border: 2px solid var(--emerald); box-shadow: var(--emerald-glow); }
+    </style>
 </head>
-
 <body>
-
-<main class="app">
-
-<header>
-
-<div class="logo">✕ DOOZ IRAN ◯</div>
-
-<div class="sub">بازی آنلاین؛ هر بازیکن روی گوشی خودش</div>
-
-</header>
-
-<section class="panel" id="lobby">
-
-<div class="status" id="message">برای شروع، اتاق بساز یا کد دوستت را وارد کن.</div>
-
-<div class="actions">
-
-<button class="action primary" id="create">➕ ساخت اتاق</button>
-
-<button class="action" id="join">🔑 ورود با کد</button>
-
-</div>
-
-<div class="entry hidden" id="joinBox">
-
-<input id="roomCode" inputmode="numeric" maxlength="6" placeholder="کد ۶ رقمی">
-
-<button class="action primary" id="joinNow">ورود</button>
-
-</div>
-
-<div class="hint" id="roomInfo">هر دو بازیکن باید مینی‌اپ را از داخل ربات تلگرام باز کنند.</div>
-
-</section>
-
-<section class="panel hidden" id="game">
-
-<div class="status" id="gameStatus">در انتظار وضعیت بازی…</div>
-
-<div class="board" id="board"></div>
-
-<div class="hint" id="gameInfo"></div>
-
-</section>
-
-<footer>DOOZ IRAN · بازی آنلاین</footer>
-
-</main>
-
-<script>
-
-const tg=window.Telegram?.WebApp;
-
-if(tg){tg.ready();tg.expand()}
-
-const initData=tg?.initData||'';
-
-let gameId=null,myMark=null,ws=null,roomPoll=null;
-
-const $=id=>document.getElementById(id);
-
-function say(t){$('message').textContent=t}
-
-function headers(){return {'Content-Type':'application/json','X-Telegram-Init-Data':initData}}
-
-async function api(path,opts={}){
-
-if(!initData)throw Error('این صفحه را از داخل ربات تلگرام باز کن.');
-
-const r=await fetch(path,{...opts,headers:{...headers(),...(opts.headers||{})}});
-
-let d={};let raw='';
-
-try{d=await r.json()}catch{try{raw=await r.text()}catch{}}
-
-if(!r.ok)throw Error(d.message||d.error||raw||'خطا در ارتباط با سرور');
-
-return d
-
-}
-
-$('create').onclick=async()=>{
-
-try{
-
-const d=await api('/api/room/create',{method:'POST',body:'{}'});
-
-say('کد اتاق: '+d.code);
-
-$('roomInfo').textContent='این کد را برای دوستت بفرست. منتظر ورود بازیکن دوم…';
-
-if(roomPoll)clearInterval(roomPoll);
-
-const code=d.code;
-
-roomPoll=setInterval(async()=>{
-
-try{
-
-const r=await api('/api/room/'+code);
-
-if(r.started){
-
-clearInterval(roomPoll);
-
-openGame(r.game_id,r.you,r.game)
-
-}
-
-}catch(e){clearInterval(roomPoll);say(e.message)}
-
-},1800)
-
-}catch(e){say(e.message)}
-
-};
-
-$('join').onclick=()=>$('joinBox').classList.toggle('hidden');
-
-$('joinNow').onclick=async()=>{
-
-try{
-
-const code=$('roomCode').value.trim();
-
-if(!/^\d{6}$/.test(code))throw Error('کد باید ۶ رقم باشد.');
-
-const d=await api('/api/room/join',{method:'POST',body:JSON.stringify({code})});
-
-openGame(d.game_id,d.mark,d.game)
-
-}catch(e){say(e.message)}
-
-};
-
-function openGame(id,mark,game){
-
-if(roomPoll)clearInterval(roomPoll);
-
-gameId=id;myMark=mark;
-
-$('lobby').classList.add('hidden');
-
-$('game').classList.remove('hidden');
-
-$('board').innerHTML='';
-
-for(let i=0;i<9;i++){
-
-const b=document.createElement('button');
-
-b.className='cell';
-
-b.onclick=()=>move(i);
-
-$('board').appendChild(b)
-
-}
-
-render(game);
-
-connect()
-
-}
-
-function render(g){
-
-if(!g)return;
-
-$('board').querySelectorAll('button').forEach((b,i)=>{
-
-const v=g.board[i];
-
-b.textContent=v==='X'?'✕':v==='O'?'◯':'';
-
-b.className='cell'+(v?' '+v.toLowerCase():'');
-
-const myId=myMark==='X'?g.players.X:g.players.O;
-
-b.disabled=!!v||g.ended||g.turn!==myId
-
-});
-
-if(g.ended){
-
-$('gameStatus').textContent=g.result_text||'بازی تمام شد.'
-
-}else{
-
-const myId=myMark==='X'?g.players.X:g.players.O;
-
-$('gameStatus').textContent=g.turn===myId?'نوبت شماست ('+myMark+')':'نوبت حریف است ('+(myMark==='X'?'O':'X')+')'
-
-}
-
-$('gameInfo').textContent='شما: '+myMark+' · کد بازی: '+gameId
-
-}
-
-async function move(i){
-
-try{
-
-const d=await api('/api/game/'+gameId+'/move',{method:'POST',body:JSON.stringify({position:i})});
-
-render(d.game)
-
-}catch(e){$('gameStatus').textContent=e.message}
-
-}
-
-async function connect(){
-
-try{
-
-const d=await api('/api/game/'+gameId);
-
-render(d.game);
-
-const proto=location.protocol==='https:'?'wss:':'ws:';
-
-ws=new WebSocket(proto+'//'+location.host+'/ws/'+gameId+'?initData='+encodeURIComponent(initData));
-
-ws.onmessage=e=>{
-
-const d=JSON.parse(e.data);
-
-if(d.type==='state')render(d.game)
-
-};
-
-ws.onclose=()=>{
-
-if(gameId)setTimeout(connect,1800)
-
-}
-
-}catch(e){$('gameStatus').textContent=e.message}
-
-}
-
-if(!initData)say('مینی‌اپ را از دکمه داخل ربات تلگرام باز کن؛ ورود مستقیم مجاز نیست.');
-
-</script>
-
+    <div class="header">
+        <div>
+            <div style="font-weight: bold; font-size: 16px;">Doz-bot Mini App</div>
+            <div id="user-info" style="font-size: 12px; color: var(--text-secondary);">کد: #...</div>
+        </div>
+        <div class="chips-badge">🪙 <span id="user-chips">1,000</span></div>
+    </div>
+
+    <!-- صفحه اصلی -->
+    <div id="screen-main" class="screen active">
+        <div class="glass-card" style="text-align: center; font-size: 14px; margin-bottom: 12px;">
+            ✨ به دنیای بازی‌های شیشه‌ای دوز ایران خوش آمدید!
+        </div>
+        <div class="grid-games" id="games-container">
+            <!-- بازی‌ها توسط JS لود می‌شوند -->
+        </div>
+        <div class="glass-card">
+            <div style="font-size: 13px; font-weight: bold; margin-bottom: 6px;">🔑 ورود سریع به اتاق با کد:</div>
+            <div class="room-input">
+                <input type="text" id="room-code-input" placeholder="کد ۳ رقمی">
+                <button class="action-btn" onclick="joinRoom()">ورود</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- صفحه بازی -->
+    <div id="screen-game" class="screen">
+        <div class="back-btn" onclick="exitGame()">⬅️ خروج از بازی</div>
+        <div class="glass-card" id="game-status" style="text-align: center; font-weight: bold;"></div>
+        <div class="glass-card" id="game-board-area" style="min-height: 180px;"></div>
+        <div class="glass-card" id="game-controls" style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        const initData = tg.initData || "";
+        const API_BASE = window.location.origin;
+
+        let curGameId = null;
+        let ws = null;
+
+        async function fetchAPI(path, opts = {}) {
+            opts.headers = opts.headers || {};
+            opts.headers["X-Telegram-Init-Data"] = initData;
+            opts.headers["Content-Type"] = "application/json";
+            const res = await fetch(`${API_BASE}${path}`, opts);
+            return res.json();
+        }
+
+        async function init() {
+            try {
+                const res = await fetchAPI("/api/games");
+                const grid = document.getElementById("games-container");
+                grid.innerHTML = "";
+                const icons = { dooz: "🟥", bj: "🃏", rps: "✊", guess: "🔢", shelem: "🂡", hokm: "👑", poker: "♠️", backgammon: "🟤", chess: "♟️" };
+                const subs = { shelem: "۱۲۰+ با جوکر", backgammon: "۲۴ خانه", hokm: "۲-۴ نفره", bj: "بلک‌جک ۲۱", poker: "هولدم", dooz: "دوز کلاسیک", rps: "سنگ کاغذ", guess: "حدس عدد", chess: "شطرنج" };
+
+                res.games.forEach(g => {
+                    const btn = document.createElement("div");
+                    btn.className = "game-btn";
+                    btn.onclick = () => startGame(g.id);
+                    btn.innerHTML = `
+                        <div class="icon">${icons[g.id] || "🎮"}</div>
+                        <div class="title">${g.label.split(" ")[1] || g.label}</div>
+                        <div class="sub">${subs[g.id] || "۲ نفره"}</div>
+                    `;
+                    grid.appendChild(btn);
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        async function startGame(gt) {
+            const res = await fetchAPI("/api/room/create", { method: "POST", body: JSON.stringify({ game_type: gt }) });
+            if (res.code) alert(`اتاق ساخته شد! کد اتاق: ${res.code}`);
+        }
+
+        async function joinRoom() {
+            const code = document.getElementById("room-code-input").value;
+            const res = await fetchAPI("/api/room/join", { method: "POST", body: JSON.stringify({ code }) });
+            if (res.game_id) connectGame(res.game_id);
+        }
+
+        function connectGame(gid) {
+            curGameId = gid;
+            document.getElementById("screen-main").classList.remove("active");
+            document.getElementById("screen-game").classList.add("active");
+            ws = new WebSocket(`${API_BASE.replace(/^http/, "ws")}/ws/${gid}?initData=${encodeURIComponent(initData)}`);
+            ws.onmessage = e => {
+                const data = JSON.parse(e.data);
+                if (data.type === "state") renderState(data.game);
+            };
+        }
+
+        function renderState(g) {
+            const status = document.getElementById("game-status");
+            status.innerText = `${g.result_text || 'بازی در جریان • نوبت: ' + g.turn}`;
+            const board = document.getElementById("game-board-area");
+            board.innerHTML = `<pre style="color:#fff; font-size:14px; text-align:center;">${JSON.stringify(g.state, null, 2)}</pre>`;
+        }
+
+        function exitGame() {
+            if (ws) ws.close();
+            document.getElementById("screen-game").classList.remove("active");
+            document.getElementById("screen-main").classList.add("active");
+        }
+
+        init();
+    </script>
 </body>
-
 </html>
