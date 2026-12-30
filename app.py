@@ -17,9 +17,19 @@ log = logging.getLogger("DOOZ-IRAN")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "795468583"))
-DATA_FILE = Path(os.getenv("DATA_FILE", "/home/container/users_data.json"))
+
+def resolve_data_file() -> Path:
+    env_path = (os.getenv("DATA_FILE") or "").strip()
+    if env_path:
+        return Path(env_path)
+    if Path("/var/data").exists():
+        return Path("/var/data/users_data.json")
+    return Path(__file__).with_name("users_data.json")
+
+DATA_FILE = resolve_data_file()
 WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
-WEB_PORT = int(os.getenv("SERVER_PORT", "10980"))
+WEB_PORT = int(os.getenv("PORT") or os.getenv("SERVER_PORT") or "10000")
+
 DEFAULT_WEB_APP_URL = "https://dzvhgwphhd-dotcom.github.io/dooz-mini-app/"
 WEB_APP_URL = (os.getenv("WEB_APP_URL") or DEFAULT_WEB_APP_URL).strip()
 if not WEB_APP_URL.startswith("https://"):
@@ -154,9 +164,13 @@ def evaluate_poker_hand(cards):
     return (0, vals[:5], "کارت بلند / High Card")
 
 def format_user_name(tg):
-    name = (tg.full_name or "").strip()
+    name = (getattr(tg, "full_name", None) or "").strip()
     if name: return name
-    uname = (tg.username or "").strip().lstrip("@")
+    first = (getattr(tg, "first_name", None) or "").strip()
+    last = (getattr(tg, "last_name", None) or "").strip()
+    full = f"{first} {last}".strip()
+    if full: return full
+    uname = (getattr(tg, "username", None) or "").strip().lstrip("@")
     return f"@{uname}" if uname else "بازیکن"
 
 def save_db():
@@ -168,9 +182,12 @@ def save_db():
 
 def load_db():
     if DATA_FILE.exists():
-        with DATA_FILE.open("r", encoding="utf-8") as f:
-            d = json.load(f)
-        if isinstance(d, dict): DB.update(d)
+        try:
+            with DATA_FILE.open("r", encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict): DB.update(d)
+        except Exception as e:
+            log.warning("load_db failed: %s", e)
     for k, v in {"users":{},"settings":{"enabled":True},"next_order":1,"blocked":[],"rooms":{},"games":{},"code_map":{},"next_code":1}.items():
         DB.setdefault(k, v)
     DB["code_map"] = {}
@@ -198,15 +215,16 @@ def load_db():
 
 async def ensure_user(tg):
     async with DB_LOCK:
-        uid, own = key(tg.id), int(tg.id) == ADMIN_ID
+        uid_int = int(getattr(tg, "id"))
+        uid, own = key(uid_int), uid_int == ADMIN_ID
         display_name = format_user_name(tg)
-        uname = (tg.username or "").strip()
+        uname = (getattr(tg, "username", None) or "").strip()
         if uid not in DB["users"]:
             o = 1 if own else max(2, int(DB["next_order"]))
             while not own and str(o) in DB["code_map"]: o += 1
             if not own: DB["next_order"] = DB["next_code"] = o + 1
             DB["users"][uid] = {
-                "id":tg.id,"code_num":o,"name":display_name,"username":uname,
+                "id":uid_int,"code_num":o,"name":display_name,"username":uname,
                 "score":0,"chips":1000,"wins":0,"losses":0,"draws":0,"games":0,
                 "banned":False,"code":str(o),"order":o,"joined_at":now(),
                 "restricted":False,"referrals":0,"referred_by":None,
@@ -562,8 +580,10 @@ async def send_game(ctx, g):
 
 async def apply_move(gid, uid, act):
     async with DB_LOCK:
-        g = GAMES.get(gid)
-        if not g or g.get("ended") or uid not in g["player_ids"]: return False, "بازی فعال نیست."
+        g = GAMES.get(gid) or DB["games"].get(gid)
+        if not g: return False, "بازی فعال نیست."
+        GAMES[gid] = g
+        if g.get("ended") or uid not in g["player_ids"]: return False, "بازی فعال نیست."
         st, pids, gt = g["state"], g["player_ids"], g["game_type"]
         if gt == "shelem" and act.startswith("page:"):
             st.setdefault("page", {})[str(uid)] = max(0, int(act.split(":",1)[1]))
@@ -748,6 +768,7 @@ async def apply_move(gid, uid, act):
                     b[sr][sc] = ""; b[tr][tc] = piece; st["selected"] = None
                     if target in ("♔", "♚"): g["ended"] = True; finish_stats(g, uid)
                     else: st["turn"] = nxt
+        g["turn"] = st.get("turn", g["turn"])
         if g["mode"] == "online": DB["games"][gid] = g; save_db()
     await ws_broadcast(gid, game_payload(g))
     return True, "ok"
@@ -758,18 +779,22 @@ async def join_room(uid, code, upd, ctx):
         if is_blocked(uid): await upd.message.reply_text("❌ حساب شما محدود است.", reply_markup=kb_reply(uid)); return
         r = DB["rooms"].get(code)
         if not r: await upd.message.reply_text("❌ کد اتاق ۳ رقمی نامعتبر یا منقضی است.", reply_markup=kb_reply(uid)); return
-        if r.get("game_id") and r["game_id"] in GAMES and not GAMES[r["game_id"]].get("ended"):
-            g = GAMES[r["game_id"]]
-            if uid not in g["player_ids"]: g["player_ids"].append(uid)
-            await send_game(ctx, g); return
+        gid = r.get("game_id")
+        if gid and (gid in GAMES or gid in DB["games"]):
+            g = GAMES.get(gid) or DB["games"][gid]
+            GAMES[gid] = g
+            if not g.get("ended"):
+                if uid not in g["player_ids"]: g["player_ids"].append(uid)
+                await send_game(ctx, g); return
         if active_game(uid): await upd.message.reply_text("❌ شما یک بازی فعال دارید؛ ابتدا از آن خارج شوید.", reply_markup=kb_reply(uid)); return
         members = [int(x) for x in r.get("members", [r["host"]])]
         cap = int(r.get("capacity", 2))
         if uid not in members: members.append(uid)
         r["members"] = members
         if len(members) >= cap:
-            gt = r.get("game_type", "dooz"); del DB["rooms"][code]
-            g = create_game(members, "online", gt); r["game_id"] = g["id"]; save_db()
+            gt = r.get("game_type", "dooz")
+            g = create_game(members, "online", gt)
+            r["game_id"] = g["id"]; r["started"] = True; save_db()
             await upd.message.reply_text(f"✅ {LABELS[gt]} شروع شد.", reply_markup=kb_reply(uid))
             await send_game(ctx, g); return
         save_db()
@@ -807,13 +832,13 @@ async def callback(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
         gt = d.split(":",1)[1]; cap = GAME_CAPS.get(gt, [2])[0]
         async with DB_LOCK:
             code = new_room_code()
-            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_type":gt}; save_db()
+            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_id":None,"game_type":gt}; save_db()
         await q.edit_message_text(f"✅ اتاق {LABELS[gt]} ({cap} نفره)\nکد ۳ رقمی: {code}", reply_markup=kb_back("home")); return
     if d.startswith("mkroom:"):
         _, gt, cap_s = d.split(":",2); cap = int(cap_s)
         async with DB_LOCK:
             code = new_room_code()
-            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_type":gt}; save_db()
+            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_id":None,"game_type":gt}; save_db()
         await q.edit_message_text(f"✅ اتاق {LABELS[gt]} ({cap} نفره)\nکد ۳ رقمی: {code} (1/{cap})", reply_markup=kb_back("home")); return
     if d.startswith("solo:"):
         gt = d.split(":",1)[1]
@@ -831,7 +856,7 @@ async def callback(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if g: GAME_MSGS.setdefault(gid,{})[uid] = q.message.message_id; await send_game(ctx, g)
         return
     if d.startswith("quit:"):
-        gid = d.split(":",1)[1]; g = GAMES.get(gid)
+        gid = d.split(":",1)[1]; g = GAMES.get(gid) or DB["games"].get(gid)
         if g and uid in g["player_ids"]:
             opp = next((p for p in g["player_ids"] if p != uid), None)
             async with DB_LOCK:
@@ -946,23 +971,36 @@ async def api_room_create(req):
     cap = int(body.get("capacity", GAME_CAPS.get(gt, [2])[0]))
     async with DB_LOCK:
         code = new_room_code()
-        DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_id":None,"game_type":gt}; save_db()
+        DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_id":None,"game_type":gt,"started":False}; save_db()
     return web.json_response({"ok":True,"code":code,"capacity":cap,"game_type":gt})
 
 async def api_room_join(req):
     uid = auth_user(req)
     if not uid: return web.json_response({"error":"unauthorized"}, status=401)
-    code = norm_digits(str((await req.json()).get("code","")))
+    body = await req.json() if req.can_read_body else {}
+    code = norm_digits(str(body.get("code","")))
     async with DB_LOCK:
         r = DB["rooms"].get(code)
         if not r: return web.json_response({"error":"not found"}, status=404)
         members = [int(x) for x in r.get("members", [r["host"]])]
         cap = int(r.get("capacity", 2))
-        if uid not in members: members.append(uid)
+        gid = r.get("game_id")
+        if gid and (gid in GAMES or gid in DB["games"]):
+            g = GAMES.get(gid) or DB["games"][gid]
+            GAMES[gid] = g
+            if uid not in g["player_ids"] and len(g["player_ids"]) < cap:
+                g["player_ids"].append(uid)
+                DB["games"][gid] = g; save_db()
+            return web.json_response({"ok":True,"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
+        if uid not in members:
+            if len(members) >= cap:
+                return web.json_response({"error":"room full"}, status=409)
+            members.append(uid)
         r["members"] = members
         if len(members) >= cap:
-            gt = r.get("game_type", "dooz"); del DB["rooms"][code]
-            g = create_game(members, "online", gt); r["game_id"] = g["id"]; save_db()
+            gt = r.get("game_type", "dooz")
+            g = create_game(members, "online", gt)
+            r["game_id"] = g["id"]; r["started"] = True; save_db()
             return web.json_response({"ok":True,"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
         save_db()
     return web.json_response({"ok":True,"started":False,"members":len(members),"capacity":cap})
@@ -972,19 +1010,23 @@ async def api_room_status(req):
     if not uid: return web.json_response({"error":"unauthorized"}, status=401)
     r = DB["rooms"].get(norm_digits(req.match_info["code"]))
     if r and r.get("game_id"):
-        g = GAMES.get(r["game_id"]) or DB["games"].get(r["game_id"])
-        if g: return web.json_response({"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
+        gid = r["game_id"]
+        g = GAMES.get(gid) or DB["games"].get(gid)
+        if g:
+            GAMES[gid] = g
+            return web.json_response({"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
     return web.json_response({"started":False})
 
 async def api_game_get(req):
     uid = auth_user(req); gid = req.match_info["gid"].upper()
     g = GAMES.get(gid) or DB["games"].get(gid)
     if not uid or not g or uid not in g["player_ids"]: return web.json_response({"error":"not found"}, status=404)
+    GAMES[gid] = g
     return web.json_response({"game":game_payload(g)["game"]})
 
 async def api_game_move(req):
     uid = auth_user(req); gid = req.match_info["gid"].upper()
-    body = await req.json()
+    body = await req.json() if req.can_read_body else {}
     act = str(body.get("action", body.get("position", "")))
     ok, err = await apply_move(gid, uid, act)
     if not ok: return web.json_response({"error":err}, status=400)
@@ -996,6 +1038,7 @@ async def ws_game_handler(req):
     uid, gid = auth_user(req), req.match_info["gid"].upper()
     g = GAMES.get(gid) or DB["games"].get(gid)
     if not uid or not g or uid not in g["player_ids"]: await ws.close(); return ws
+    GAMES[gid] = g
     WS_CLIENTS.setdefault(gid, set()).add(ws); await ws.send_json(game_payload(g))
     try:
         async for msg in ws:
@@ -1043,6 +1086,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_msg))
-    app.run_polling(drop_pending_updates=False, allowed_updates=Update.ALL_TYPES)
+    app.run_polling(drop_pending_updates=True, allowed_updates=Update.ALL_TYPES)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()
