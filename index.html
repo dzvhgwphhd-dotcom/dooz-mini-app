@@ -1,0 +1,805 @@
+
+
+<!DOCTYPE html>
+
+<html lang="fa" dir="rtl">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <meta name="theme-color" content="#090d1c">
+
+  <title>DOOZ IRAN | دوز ایران</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+
+    * {
+
+      box-sizing: border-box;
+
+      -webkit-tap-highlight-color: transparent;
+
+    }
+
+    body {
+
+      margin: 0;
+
+      min-height: 100vh;
+
+      padding: 22px 16px 35px;
+
+      color: #fff;
+
+      font-family: Tahoma, Arial, sans-serif;
+
+      background:
+
+        radial-gradient(circle at 50% 0%, #202c59 0%, transparent 42%),
+
+        linear-gradient(160deg, #090d1c, #11172c 65%, #080b16);
+
+    }
+
+    .app {
+
+      width: 100%;
+
+      max-width: 470px;
+
+      margin: auto;
+
+    }
+
+    .header {
+
+      text-align: center;
+
+      margin-bottom: 25px;
+
+    }
+
+    .logo {
+
+      width: 76px;
+
+      height: 76px;
+
+      margin: auto auto 12px;
+
+      display: grid;
+
+      place-items: center;
+
+      border-radius: 23px;
+
+      font-size: 37px;
+
+      font-weight: bold;
+
+      color: #fff;
+
+      background: linear-gradient(135deg, #3268ff, #a23cff);
+
+      box-shadow: 0 0 35px #566bff66;
+
+      animation: glow 3s infinite alternate;
+
+    }
+
+    @keyframes glow {
+
+      from { box-shadow: 0 0 18px #566bff55; }
+
+      to { box-shadow: 0 0 40px #a23cff99; }
+
+    }
+
+    h1 {
+
+      margin: 8px 0;
+
+      font-size: 27px;
+
+      letter-spacing: 1px;
+
+    }
+
+    .subtitle {
+
+      color: #9da9c9;
+
+      font-size: 13px;
+
+    }
+
+    .panel {
+
+      padding: 17px;
+
+      margin-bottom: 17px;
+
+      border: 1px solid #ffffff16;
+
+      border-radius: 20px;
+
+      background: #ffffff09;
+
+      box-shadow: 0 12px 35px #00000022;
+
+    }
+
+    .players {
+
+      display: grid;
+
+      grid-template-columns: 1fr 1fr;
+
+      gap: 12px;
+
+    }
+
+    .player {
+
+      padding: 15px 10px;
+
+      text-align: center;
+
+      border-radius: 15px;
+
+      background: #171f38;
+
+      border: 1px solid #ffffff12;
+
+      transition: .25s;
+
+    }
+
+    .player.active {
+
+      border-color: #5b8cff;
+
+      background: #20345d;
+
+      box-shadow: 0 0 20px #427bff33;
+
+      transform: translateY(-2px);
+
+    }
+
+    .player-symbol {
+
+      font-size: 30px;
+
+      font-weight: bold;
+
+      margin-bottom: 7px;
+
+    }
+
+    .x-color { color: #52b8ff; }
+
+    .o-color { color: #ff6fc7; }
+
+    .player-name {
+
+      font-size: 13px;
+
+      color: #dce5ff;
+
+    }
+
+    .status {
+
+      text-align: center;
+
+      color: #dce5ff;
+
+      font-size: 15px;
+
+      min-height: 24px;
+
+      margin: 15px 0;
+
+    }
+
+    .board {
+
+      display: grid;
+
+      grid-template-columns: repeat(3, 1fr);
+
+      gap: 10px;
+
+      direction: ltr;
+
+    }
+
+    .cell {
+
+      aspect-ratio: 1;
+
+      border: 1px solid #ffffff17;
+
+      border-radius: 17px;
+
+      background: linear-gradient(145deg, #1d2948, #121a30);
+
+      color: white;
+
+      font-size: clamp(43px, 13vw, 65px);
+
+      font-weight: bold;
+
+      cursor: pointer;
+
+      display: grid;
+
+      place-items: center;
+
+      transition: transform .15s, background .2s;
+
+    }
+
+    .cell:active {
+
+      transform: scale(.93);
+
+    }
+
+    .cell.x {
+
+      color: #52b8ff;
+
+      text-shadow: 0 0 22px #52b8ff88;
+
+    }
+
+    .cell.o {
+
+      color: #ff6fc7;
+
+      text-shadow: 0 0 22px #ff6fc788;
+
+    }
+
+    .cell.winner {
+
+      background: #274c58;
+
+      border-color: #60e7c1;
+
+      animation: pop .35s ease;
+
+    }
+
+    @keyframes pop {
+
+      0% { transform: scale(.8); }
+
+      70% { transform: scale(1.08); }
+
+      100% { transform: scale(1); }
+
+    }
+
+    .buttons {
+
+      display: grid;
+
+      grid-template-columns: 1fr 1fr;
+
+      gap: 10px;
+
+      margin-top: 17px;
+
+    }
+
+    .btn {
+
+      border: 0;
+
+      padding: 14px 10px;
+
+      border-radius: 13px;
+
+      color: white;
+
+      font-family: inherit;
+
+      font-size: 14px;
+
+      font-weight: bold;
+
+      cursor: pointer;
+
+      transition: .2s;
+
+    }
+
+    .btn:active {
+
+      transform: scale(.96);
+
+    }
+
+    .primary {
+
+      background: linear-gradient(120deg, #3478ff, #7652ff);
+
+      box-shadow: 0 7px 20px #456dff44;
+
+    }
+
+    .secondary {
+
+      background: #293450;
+
+      border: 1px solid #ffffff15;
+
+    }
+
+    .stats {
+
+      display: grid;
+
+      grid-template-columns: repeat(3, 1fr);
+
+      gap: 9px;
+
+      text-align: center;
+
+    }
+
+    .stat {
+
+      padding: 13px 5px;
+
+      border-radius: 13px;
+
+      background: #151e35;
+
+    }
+
+    .stat-number {
+
+      font-size: 22px;
+
+      font-weight: bold;
+
+      color: #73baff;
+
+    }
+
+    .stat-label {
+
+      margin-top: 5px;
+
+      font-size: 11px;
+
+      color: #9da9c9;
+
+    }
+
+    .footer {
+
+      text-align: center;
+
+      color: #687694;
+
+      font-size: 11px;
+
+      margin-top: 22px;
+
+    }
+
+    .modal {
+
+      display: none;
+
+      position: fixed;
+
+      inset: 0;
+
+      z-index: 10;
+
+      background: #050817dd;
+
+      padding: 25px;
+
+      align-items: center;
+
+      justify-content: center;
+
+    }
+
+    .modal.show {
+
+      display: flex;
+
+    }
+
+    .modal-content {
+
+      width: 100%;
+
+      max-width: 350px;
+
+      text-align: center;
+
+      padding: 25px;
+
+      border-radius: 22px;
+
+      background: #18233f;
+
+      border: 1px solid #ffffff20;
+
+      animation: pop .25s ease;
+
+    }
+
+    .modal-content h2 {
+
+      color: #8fc5ff;
+
+    }
+
+    .modal-content p {
+
+      color: #c3cee8;
+
+      line-height: 2;
+
+      font-size: 13px;
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main class="app">
+
+    <header class="header">
+
+      <div class="logo">دوز</div>
+
+      <h1>DOOZ IRAN</h1>
+
+      <div class="subtitle">بازی دوز ایرانی | هوشمند، سریع و سرگرم‌کننده</div>
+
+    </header>
+
+    <section class="panel">
+
+      <div class="players">
+
+        <div class="player active" id="playerX">
+
+          <div class="player-symbol x-color">X</div>
+
+          <div class="player-name">بازیکن اول</div>
+
+        </div>
+
+        <div class="player" id="playerO">
+
+          <div class="player-symbol o-color">O</div>
+
+          <div class="player-name">بازیکن دوم</div>
+
+        </div>
+
+      </div>
+
+      <div class="status" id="status">نوبت بازیکن اول است</div>
+
+      <div class="board" id="board">
+
+        <button class="cell" data-index="0"></button>
+
+        <button class="cell" data-index="1"></button>
+
+        <button class="cell" data-index="2"></button>
+
+        <button class="cell" data-index="3"></button>
+
+        <button class="cell" data-index="4"></button>
+
+        <button class="cell" data-index="5"></button>
+
+        <button class="cell" data-index="6"></button>
+
+        <button class="cell" data-index="7"></button>
+
+        <button class="cell" data-index="8"></button>
+
+      </div>
+
+      <div class="buttons">
+
+        <button class="btn primary" onclick="resetGame()">
+
+          بازی جدید
+
+        </button>
+
+        <button class="btn secondary" onclick="showHelp()">
+
+          راهنمای بازی
+
+        </button>
+
+      </div>
+
+    </section>
+
+    <section class="panel">
+
+      <div class="stats">
+
+        <div class="stat">
+
+          <div class="stat-number" id="xWins">0</div>
+
+          <div class="stat-label">برد X</div>
+
+        </div>
+
+        <div class="stat">
+
+          <div class="stat-number" id="oWins">0</div>
+
+          <div class="stat-label">برد O</div>
+
+        </div>
+
+        <div class="stat">
+
+          <div class="stat-number" id="draws">0</div>
+
+          <div class="stat-label">مساوی</div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <footer class="footer">
+
+      DOOZ IRAN © 2026
+
+    </footer>
+
+  </main>
+
+  <div class="modal" id="modal">
+
+    <div class="modal-content">
+
+      <h2 id="modalTitle">نتیجه بازی</h2>
+
+      <p id="modalText"></p>
+
+      <button class="btn primary" onclick="closeModal(); resetGame()">
+
+        بازی دوباره
+
+      </button>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    const tg = window.Telegram?.WebApp;
+
+    if (tg) {
+
+      tg.ready();
+
+      tg.expand();
+
+    }
+
+    const cells = [...document.querySelectorAll(".cell")];
+
+    const statusText = document.getElementById("status");
+
+    const winningLines = [
+
+      [0,1,2], [3,4,5], [6,7,8],
+
+      [0,3,6], [1,4,7], [2,5,8],
+
+      [0,4,8], [2,4,6]
+
+    ];
+
+    let board = Array(9).fill("");
+
+    let turn = "X";
+
+    let ended = false;
+
+    let xWins = 0;
+
+    let oWins = 0;
+
+    let draws = 0;
+
+    cells.forEach(cell => {
+
+      cell.addEventListener("click", () => {
+
+        const index = Number(cell.dataset.index);
+
+        play(index);
+
+      });
+
+    });
+
+    function play(index) {
+
+      if (ended || board[index] !== "") return;
+
+      board[index] = turn;
+
+      cells[index].textContent = turn;
+
+      cells[index].classList.add(turn.toLowerCase());
+
+      const result = checkWinner();
+
+      if (result) {
+
+        ended = true;
+
+        result.forEach(index => {
+
+          cells[index].classList.add("winner");
+
+        });
+
+        if (turn === "X") {
+
+          xWins++;
+
+          document.getElementById("xWins").textContent = xWins;
+
+        } else {
+
+          oWins++;
+
+          document.getElementById("oWins").textContent = oWins;
+
+        }
+
+        statusText.textContent = "بازیکن " + turn + " برنده شد!";
+
+        showResult("تبریک!", "بازیکن " + turn + " برنده این مسابقه شد.");
+
+        return;
+
+      }
+
+      if (board.every(value => value !== "")) {
+
+        ended = true;
+
+        draws++;
+
+        document.getElementById("draws").textContent = draws;
+
+        statusText.textContent = "بازی مساوی شد!";
+
+        showResult("بازی مساوی شد", "هیچ‌کدام از بازیکنان برنده نشدند.");
+
+        return;
+
+      }
+
+      turn = turn === "X" ? "O" : "X";
+
+      updateTurn();
+
+    }
+
+    function checkWinner() {
+
+      for (const line of winningLines) {
+
+        const [a,b,c] = line;
+
+        if (
+
+          board[a] &&
+
+          board[a] === board[b] &&
+
+          board[a] === board[c]
+
+        ) {
+
+          return line;
+
+        }
+
+      }
+
+      return null;
+
+    }
+
+    function updateTurn() {
+
+      statusText.textContent =
+
+        "نوبت بازیکن " + turn + " است";
+
+      document.getElementById("playerX")
+
+        .classList.toggle("active", turn === "X");
+
+      document.getElementById("playerO")
+
+        .classList.toggle("active", turn === "O");
+
+    }
+
+    function resetGame() {
+
+      board = Array(9).fill("");
+
+      turn = "X";
+
+      ended = false;
+
+      cells.forEach(cell => {
+
+        cell.textContent = "";
+
+        cell.className = "cell";
+
+      });
+
+      closeModal();
+
+      updateTurn();
+
+    }
+
+    function showResult(title, message) {
+
+      document.getElementById("modalTitle").textContent = title;
+
+      document.getElementById("modalText").textContent = message;
+
+      document.getElementById("modal").classList.add("show");
+
+    }
+
+    function closeModal() {
+
+      document.getElementById("modal").classList.remove("show");
+
+    }
+
+    function showHelp() {
+
+      showResult(
+
+        "راهنمای بازی",
+
+        "دو بازیکن به نوبت خانه‌های جدول را انتخاب می‌کنند. هرکس زودتر سه علامت خود را در یک ردیف، ستون یا قطر قرار دهد برنده 
