@@ -93,20 +93,29 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const queryApi = (urlParams.get("api") || "").trim().replace(/\/+$/, "");
-        const DEFAULT_API_BASE = "https://dzvhgwphhd-dotcom.github.io/dooz-mini-app";
-        const BACKEND_HTTP_BASE = "http://gold.kiwi.fpsorchard.com:10980";
+        const DEFAULT_API_BASE = "https://dooz-mini-app-1.onrender.com";
 
-        function resolveApiBase() {
-            if (queryApi && queryApi.startsWith("https://")) return queryApi;
-            const saved = (localStorage.getItem("DOOZ_API_BASE") || "").trim().replace(/\/+$/, "");
-            if (saved && saved.startsWith("https://")) return saved;
-            if (window.location.protocol === "http:") return window.location.origin;
+        function normalizeHttpsBase(url) {
+            const clean = (url || "").trim().replace(/\/+$/, "");
+            if (!clean) return "";
+            if (clean.startsWith("https://")) return clean;
+            if (clean.startsWith("http://")) return "https://" + clean.slice(7);
             return "";
         }
 
+        function resolveApiBase() {
+            const fromQuery = normalizeHttpsBase(queryApi);
+            if (fromQuery) return fromQuery;
+
+            const saved = normalizeHttpsBase(localStorage.getItem("DOOZ_API_BASE"));
+            if (saved && !saved.includes("github.io")) return saved;
+
+            return DEFAULT_API_BASE;
+        }
+
         const API_BASE = resolveApiBase();
-        if (queryApi && queryApi.startsWith("https://")) {
-            localStorage.setItem("DOOZ_API_BASE", queryApi);
+        if (queryApi) {
+            localStorage.setItem("DOOZ_API_BASE", API_BASE);
         }
 
         const FALLBACK_GAMES = [
@@ -172,11 +181,6 @@
             setUserHeader();
             renderGamesGrid(FALLBACK_GAMES);
             const statusEl = document.getElementById("conn-status");
-            if (!API_BASE) {
-                onlineMode = false;
-                statusEl.textContent = `حالت محلی فعال است (سرور ${BACKEND_HTTP_BASE} روی HTTP است و از HTTPS مسدود می‌شود).`;
-                return;
-            }
             try {
                 const h = await fetch(`${API_BASE}/health`);
                 if (h.ok) {
@@ -192,7 +196,7 @@
                 }
             } catch (_) {
                 onlineMode = false;
-                statusEl.textContent = "اتصال آنلاین برقرار نشد؛ حالت محلی فعال است.";
+                statusEl.textContent = "اتصال آنلاین برقرار نشد (احتمالاً سرور در حال بیدار شدن است)؛ حالت محلی فعال است.";
             }
         }
 
@@ -392,7 +396,7 @@
             document.getElementById("screen-game").classList.add("active");
             const notice = document.getElementById("mode-notice");
             notice.style.display = "block";
-            notice.textContent = "حالت بازی محلی فعال است (بدون نیاز به HTTPS برای سرور).";
+            notice.textContent = "حالت بازی محلی فعال است (سرور آنلاین در دسترس نیست).";
             renderState(localGame);
         }
 
@@ -432,7 +436,7 @@
             const code = document.getElementById("room-code-input").value.trim();
             if (!code) return;
             if (!onlineMode) {
-                alert("ورود به اتاق آنلاین نیاز به آدرس HTTPS سرور دارد. از بازی محلی استفاده کنید.");
+                alert("اتصال به سرور آنلاین برقرار نیست. از بازی محلی استفاده کنید.");
                 return;
             }
             try {
