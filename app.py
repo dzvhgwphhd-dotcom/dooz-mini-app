@@ -8,7 +8,7 @@ from aiohttp import web
 from telegram import (
     Update, InlineKeyboardButton, InlineKeyboardMarkup,
     ReplyKeyboardMarkup, KeyboardButton, WebAppInfo,
-    BotCommand, MenuButtonCommands, MenuButtonWebApp,
+    BotCommand, MenuButtonWebApp,
 )
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
@@ -19,10 +19,11 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "795468583"))
 DATA_FILE = Path(os.getenv("DATA_FILE", "/home/container/users_data.json"))
 WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
-WEB_PORT = int(os.getenv("SERVER_PORT", "26848"))
-WEB_APP_URL = os.getenv("WEB_APP_URL", "").strip()
-if WEB_APP_URL and not WEB_APP_URL.startswith("https://"):
-    WEB_APP_URL = ""
+WEB_PORT = int(os.getenv("SERVER_PORT", "10980"))
+DEFAULT_WEB_APP_URL = "https://dzvhgwphhd-dotcom.github.io/dooz-mini-app/"
+WEB_APP_URL = (os.getenv("WEB_APP_URL") or DEFAULT_WEB_APP_URL).strip()
+if not WEB_APP_URL.startswith("https://"):
+    WEB_APP_URL = DEFAULT_WEB_APP_URL
 
 DB = {
     "users": {}, "settings": {"enabled": True}, "next_order": 1,
@@ -1026,12 +1027,9 @@ async def post_init(application):
             BotCommand("menu", "نمایش پنل شیشه‌ای"),
             BotCommand("profile", "پروفایل و آمار"),
         ])
-        if WEB_APP_URL:
-            await application.bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(text="منو", web_app=WebAppInfo(url=WEB_APP_URL))
-            )
-        else:
-            await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+        await application.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="منو", web_app=WebAppInfo(url=WEB_APP_URL))
+        )
     except Exception as e:
         log.warning("menu button setup failed: %s", e)
     log.info("Web + WebSocket server started on %s:%s", WEB_HOST, WEB_PORT)
