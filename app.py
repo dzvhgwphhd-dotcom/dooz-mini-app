@@ -21,6 +21,8 @@ DATA_FILE = Path(os.getenv("DATA_FILE", "/home/container/users_data.json"))
 WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
 WEB_PORT = int(os.getenv("SERVER_PORT", "26848"))
 WEB_APP_URL = os.getenv("WEB_APP_URL", "").strip()
+if WEB_APP_URL and not WEB_APP_URL.startswith("https://"):
+    WEB_APP_URL = ""
 
 DB = {
     "users": {}, "settings": {"enabled": True}, "next_order": 1,
@@ -282,6 +284,12 @@ def init_bg_points(pids):
     pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5
     return {"points": pts, "bar": {p1: 0, p2: 0}, "borne": {p1: 0, p2: 0}, "dice": [0, 0], "moves_left": [], "turn": pids[0], "p1": pids[0], "p2": pids[1] if len(pids) > 1 else -1}
 
+def format_bg_board(st):
+    pts = st.get("points", [0]*24)
+    top = " ".join(f"{i+1}:{pts[i]}" for i in range(11, -1, -1))
+    bot = " ".join(f"{i+1}:{pts[i]}" for i in range(12, 24))
+    return f"┌─ تخته ۲۴ خانه ─┐\n▲ {top}\n▼ {bot}\n└─────────────────┘"
+
 def kb_reply(uid):
     rows = [[KeyboardButton("🏠 منوی اصلی")]]
     if is_admin(uid): rows.append([KeyboardButton("⚙️ مدیریت")])
@@ -303,8 +311,10 @@ def kb_main(uid):
     ]
     if is_admin(uid): rows.append([InlineKeyboardButton("⚙️ مدیریت", callback_data="admin")])
     header = (
-        f"✨ {u.get('name','بازیکن')}  •  کد: \u200e#{u.get('code','?')}\n"
-        f"🏆 امتیاز: \u200e{u.get('score',0)}  •  🪙 چیپس: \u200e{u.get('chips',1000)}  •  🎮 فعال: \u200e{active_n}"
+        f"╭───────────────────────╮\n"
+        f"│ ✨ {u.get('name','بازیکن')}  •  #{u.get('code','?')}\n"
+        f"│ 🏆 {u.get('score',0)}  •  🪙 {u.get('chips',1000)}  •  🎮 {active_n}\n"
+        f"╰───────────────────────╯"
     )
     return header, InlineKeyboardMarkup(rows)
 
@@ -475,11 +485,13 @@ def render_game(g, uid):
         rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
         tbl = " ".join(f"{(get_user(p) or {}).get('name','?')}={c}" for p, c in st.get("table", [])) or "—"
         return (
-            f"🂡 {lbl} ({g['id']}) | حکم: {st.get('trump') or '-'} | تعهد: {bid_val}\n"
-            f"👑 حاکم: {hakem_name} | {scores}\n"
+            f"╭── {lbl} ({g['id']}) ──╮\n"
+            f"👑 حاکم: {hakem_name} | حکم: {st.get('trump') or '-'} | تعهد: {bid_val}\n"
+            f"📊 {scores}\n"
             f"🃏 زمین: {tbl}\n"
             f"✋ دست شما ({len(mc)}): {hand_str}\n"
-            f"🎯 نوبت: {tn}"
+            f"🎯 نوبت: {tn}\n"
+            f"╰──────────────────────╯"
         ), InlineKeyboardMarkup(rows)
     if gt == "hokm":
         mc = st["hands"].get(str(uid), [])
@@ -515,7 +527,11 @@ def render_game(g, uid):
         else:
             for m in mv[:4]: rows.append([InlineKeyboardButton(f"➡️ حرکت {m} خانه", callback_data=f"move:{g['id']}:step:{m}")])
         rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
-        return f"🟤 {lbl} ({g['id']})\n🎲 تاس: {st.get('dice')} | باقی‌مانده: {mv}\n{b_txt}\n🎯 نوبت: {tn}", InlineKeyboardMarkup(rows)
+        return (
+            f"🟤 {lbl} ({g['id']})\n"
+            f"{format_bg_board(st)}\n"
+            f"🎲 تاس: {st.get('dice')} | باقی‌مانده: {mv}\n{b_txt}\n🎯 نوبت: {tn}"
+        ), InlineKeyboardMarkup(rows)
     is_white = (pids[0] == uid)
     board_txt = "\n".join(f"{8-r} " + " ".join(c or "·" for c in row) for r, row in enumerate(st["board"])) + "\n  a b c d e f g h"
     sel = st.get("selected"); rows = []
@@ -905,6 +921,17 @@ def auth_user(request):
     u = verify_init_data(request.headers.get("X-Telegram-Init-Data") or request.query.get("initData",""))
     return None if not u or is_blocked(int(u["id"])) else int(u["id"])
 
+@web.middleware
+async def cors_middleware(request, handler):
+    if request.method == "OPTIONS":
+        resp = web.Response(status=204)
+    else:
+        resp = await handler(request)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return resp
+
 async def api_games_list(req):
     uid = auth_user(req)
     if not uid: return web.json_response({"error":"unauthorized"}, status=401)
@@ -980,7 +1007,7 @@ async def ws_game_handler(req):
     return ws
 
 async def post_init(application):
-    wa = web.Application()
+    wa = web.Application(middlewares=[cors_middleware])
     wa.router.add_get("/", lambda r: web.FileResponse(Path(__file__).with_name("index.html")) if Path(__file__).with_name("index.html").exists() else web.json_response({"status":"online"}))
     wa.router.add_get("/health", lambda r: web.json_response({"status":"ok","users":len(DB["users"]),"games":len(GAMES)}))
     wa.router.add_get("/api/games", api_games_list)
