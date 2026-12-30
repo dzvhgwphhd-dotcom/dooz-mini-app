@@ -3,8 +3,13 @@ import os, json, hmac, hashlib, random, logging, secrets, asyncio
 from urllib.parse import parse_qsl
 from pathlib import Path
 from datetime import datetime, timezone
+from collections import Counter
 from aiohttp import web
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from telegram import (
+    Update, InlineKeyboardButton, InlineKeyboardMarkup,
+    ReplyKeyboardMarkup, KeyboardButton, WebAppInfo,
+    BotCommand, MenuButtonCommands, MenuButtonWebApp,
+)
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -17,20 +22,139 @@ WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
 WEB_PORT = int(os.getenv("SERVER_PORT", "26848"))
 WEB_APP_URL = os.getenv("WEB_APP_URL", "").strip()
 
-DB = {"users": {}, "settings": {"enabled": True}, "next_order": 1, "blocked": [], "rooms": {}, "games": {}, "code_map": {}, "next_code": 1}
+DB = {
+    "users": {}, "settings": {"enabled": True}, "next_order": 1,
+    "blocked": [], "rooms": {}, "games": {}, "code_map": {}, "next_code": 1,
+}
 GAMES, GAME_MSGS, PENDING, WS_CLIENTS = {}, {}, {}, {}
 DB_LOCK = asyncio.Lock()
-LABELS = {"dooz": "🟥 دوز", "bj": "🃏 بلک‌جک ۲۱"}
+
+LABELS = {
+    "dooz": "🟥 دوز",
+    "bj": "🃏 بلک‌جک ۲۱",
+    "rps": "✊ سنگ‌کاغذ‌قیچی",
+    "guess": "🔢 حدس عدد",
+    "shelem": "🂡 شلم با جوکر",
+    "hokm": "👑 حکم",
+    "poker": "♠️ پوکر هولدم",
+    "backgammon": "🟤 تخته نرد",
+    "chess": "♟️ شطرنج",
+}
+GAME_CAPS = {
+    "dooz": [2], "bj": [2], "rps": [2], "guess": [1],
+    "shelem": [2, 3, 4], "hokm": [2, 4], "poker": [2, 3, 4],
+    "backgammon": [2], "chess": [2],
+}
 LINES = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
 RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"]
+RANK_VAL = {"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"J":11,"Q":12,"K":13,"A":14}
 SUITS = ["♠","♥","♦","♣"]
+JOKERS = ["🃏JR", "🃏JB"]
+DIGIT_MAP = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+RPS_CHOICES = {"rock": "✊ سنگ", "paper": "✋ کاغذ", "scissors": "✌️ قیچی"}
+RPS_BEATS = {"rock": "scissors", "paper": "rock", "scissors": "paper"}
+WHITE_PIECES = set("♖♘♗♕♔♙")
+BLACK_PIECES = set("♜♞♝♛♚♟")
+COLS = "abcdefgh"
 
 now = lambda: datetime.now(timezone.utc).isoformat()
 key = lambda u: str(u)
 is_admin = lambda u: int(u) == ADMIN_ID
 enabled = lambda: bool(DB["settings"].get("enabled", True))
 get_user = lambda u: DB["users"].get(key(u))
-new_deck = lambda: (lambda d: (random.SystemRandom().shuffle(d), d)[1])([f"{r}{s}" for s in SUITS for r in RANKS])
+norm_digits = lambda s: (s or "").translate(DIGIT_MAP).strip()
+
+def new_deck(include_jokers=False):
+    d = [f"{r}{s}" for s in SUITS for r in RANKS]
+    if include_jokers: d.extend(JOKERS)
+    random.SystemRandom().shuffle(d)
+    return d
+
+def split_card(c):
+    if c.startswith("🃏"): return "JOKER", "🃏"
+    return c[:-1], c[-1]
+
+def format_hand_grouped(cards, trump=None):
+    if not cards: return "—"
+    groups = {s: [] for s in SUITS}
+    jokers = []
+    for c in cards:
+        if c.startswith("🃏"): jokers.append(c)
+        else:
+            r, s = split_card(c)
+            groups.setdefault(s, []).append(r)
+    parts = []
+    if jokers: parts.append("🃏 " + " ".join(jokers))
+    order = ([trump] if trump in SUITS else []) + [s for s in SUITS if s != trump]
+    for s in order:
+        vals = groups.get(s, [])
+        if vals:
+            tag = " (حکم)" if s == trump else ""
+            parts.append(f"{s}{tag}: " + " ".join(vals))
+    return " | ".join(parts)
+
+def card_points_shelem(c):
+    if c == "🃏JR": return 20
+    if c == "🃏JB": return 15
+    r, _ = split_card(c)
+    if r in ("A", "10"): return 10
+    if r == "5": return 5
+    return 0
+
+def card_power(c, trump):
+    if c == "🃏JR": return 1000
+    if c == "🃏JB": return 999
+    r, s = split_card(c)
+    base = RANK_VAL.get(r, 0)
+    if trump and s == trump: return 500 + base
+    return base
+
+def _straight_high(vals):
+    u = sorted(set(vals))
+    if len(u) < 5: return None
+    for i in range(len(u) - 4):
+        seq = u[i:i+5]
+        if seq[4] - seq[0] == 4: return seq[4]
+    if {14, 2, 3, 4, 5}.issubset(set(vals)): return 5
+    return None
+
+def evaluate_poker_hand(cards):
+    if not cards: return (0, [], "بدون کارت / No Hand")
+    parsed = [(RANK_VAL.get(split_card(c)[0], 0), split_card(c)[1]) for c in cards]
+    vals = sorted([v for v, _ in parsed], reverse=True)
+    cnt = Counter(v for v, _ in parsed)
+    by_suit = {}
+    for v, s in parsed: by_suit.setdefault(s, []).append(v)
+    flush_vals = next((sorted(v, reverse=True) for v in by_suit.values() if len(v) >= 5), None)
+    if flush_vals:
+        sh = _straight_high(flush_vals)
+        if sh == 14: return (9, [14], "رویال فلاش / Royal Flush")
+        if sh: return (8, [sh], "استریت فلاش / Straight Flush")
+    quads = [v for v, c in cnt.items() if c == 4]
+    if quads:
+        qh = max(quads); kicker = max(v for v in vals if v != qh)
+        return (7, [qh, kicker], "پوکر / Four of a Kind")
+    trips = sorted([v for v, c in cnt.items() if c == 3], reverse=True)
+    pairs = sorted([v for v, c in cnt.items() if c == 2], reverse=True)
+    if trips and (len(trips) > 1 or pairs):
+        return (6, [trips[0], trips[1] if len(trips) > 1 else pairs[0]], "فول‌هاوس / Full House")
+    if flush_vals: return (5, flush_vals[:5], "فلاش / Flush")
+    sh = _straight_high(vals)
+    if sh: return (4, [sh], "استریت / Straight")
+    if trips:
+        t = trips[0]; return (3, [t] + [v for v in vals if v != t][:2], "ست / Three of a Kind")
+    if len(pairs) >= 2:
+        p1, p2 = pairs[0], pairs[1]
+        return (2, [p1, p2, max(v for v in vals if v not in (p1, p2))], "دو جفت / Two Pair")
+    if len(pairs) == 1:
+        p = pairs[0]; return (1, [p] + [v for v in vals if v != p][:3], "یک جفت / One Pair")
+    return (0, vals[:5], "کارت بلند / High Card")
+
+def format_user_name(tg):
+    name = (tg.full_name or "").strip()
+    if name: return name
+    uname = (tg.username or "").strip().lstrip("@")
+    return f"@{uname}" if uname else "بازیکن"
 
 def save_db():
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -49,45 +173,58 @@ def load_db():
     DB["code_map"] = {}
     ak, mo = key(ADMIN_ID), 0
     for us, u in DB["users"].items():
-        for fk, fv in [("id",int(us)),("name","بازیکن"),("username",""),("score",0),("wins",0),("losses",0),("draws",0),("games",0),("joined_at",now()),("restricted",False),("banned",False),("referrals",0),("referred_by",None)]:
+        for fk, fv in [
+            ("id",int(us)),("name","بازیکن"),("username",""),("score",0),("chips",1000),
+            ("wins",0),("losses",0),("draws",0),("games",0),("joined_at",now()),
+            ("restricted",False),("banned",False),("referrals",0),("referred_by",None),
+        ]:
             u.setdefault(fk, fv)
         if us == ak: u["order"] = u["code_num"] = 1; u["code"] = "1"
         else:
             u["order"] = int(u.get("order", u.get("code_num", DB["next_order"])) or DB["next_order"])
             if u["order"] == 1: u["order"] = max(2, int(DB["next_order"]))
             u["code_num"] = u["order"]; u["code"] = str(u["order"])
-        u["id"] = int(u["id"]); mo = max(mo, u["order"]); DB["code_map"][u["code"].upper()] = us
+        u["id"] = int(u["id"]); mo = max(mo, u["order"]); DB["code_map"][norm_digits(u["code"]).upper()] = us
     DB["next_order"] = DB["next_code"] = max(int(DB["next_order"]), mo + 1, 2 if ak in DB["users"] else 1)
     GAMES.clear()
     for gid, g in list(DB["games"].items()):
         if isinstance(g, dict):
-            g.setdefault("game_type", "dooz")
-            if g["game_type"] not in LABELS: g["game_type"] = "dooz"
-            g.setdefault("player_ids", [int(v) for v in g.get("players", {}).values() if int(v) != -1])
-            g.setdefault("players", {"X": g["player_ids"][0] if g["player_ids"] else 0, "O": -1})
-            g.setdefault("board", [""]*9); g.setdefault("turn", g["player_ids"][0] if g["player_ids"] else 0)
-            g.setdefault("ended", False); g.setdefault("stats_done", False); g.setdefault("result_text", "")
-            if not isinstance(g.get("state"), dict):
-                g["state"] = {"players": dict(g["players"]), "board": list(g["board"])[:9], "turn": int(g["turn"])}
-            if not g["ended"]: GAMES[gid] = g
+            g["ended"] = True
+            if not g.get("result_text"): g["result_text"] = "بازی پس از ریستارت بسته شد."
     save_db()
 
 async def ensure_user(tg):
     async with DB_LOCK:
         uid, own = key(tg.id), int(tg.id) == ADMIN_ID
+        display_name = format_user_name(tg)
+        uname = (tg.username or "").strip()
         if uid not in DB["users"]:
             o = 1 if own else max(2, int(DB["next_order"]))
             while not own and str(o) in DB["code_map"]: o += 1
             if not own: DB["next_order"] = DB["next_code"] = o + 1
-            DB["users"][uid] = {"id":tg.id,"code_num":o,"name":tg.full_name or "بازیکن","username":tg.username or "","score":0,"wins":0,"losses":0,"draws":0,"games":0,"banned":False,"code":str(o),"order":o,"joined_at":now(),"restricted":False,"referrals":0,"referred_by":None}
+            DB["users"][uid] = {
+                "id":tg.id,"code_num":o,"name":display_name,"username":uname,
+                "score":0,"chips":1000,"wins":0,"losses":0,"draws":0,"games":0,
+                "banned":False,"code":str(o),"order":o,"joined_at":now(),
+                "restricted":False,"referrals":0,"referred_by":None,
+            }
             DB["code_map"][str(o)] = uid
         else:
-            u = DB["users"][uid]; u["name"] = tg.full_name or "بازیکن"; u["username"] = tg.username or ""
+            u = DB["users"][uid]; u["name"] = display_name; u["username"] = uname
+            u.setdefault("chips", 1000)
             if own: u["order"] = u["code_num"] = 1; u["code"] = "1"; DB["code_map"]["1"] = uid
         save_db(); return DB["users"][uid]
 
 is_blocked = lambda uid: int(uid) in [int(x) for x in DB["blocked"]] or bool((get_user(uid) or {}).get("restricted") or (get_user(uid) or {}).get("banned"))
 active_game = lambda uid: any(not g.get("ended") and int(uid) in g.get("player_ids", []) for g in GAMES.values())
+
+def new_room_code():
+    for _ in range(200):
+        c = str(random.randint(100, 999))
+        if c not in DB["rooms"]: return c
+    for n in range(100, 1000):
+        if str(n) not in DB["rooms"]: return str(n)
+    return str(random.randint(100, 999))
 
 def bj_total(cards):
     t = a = 0
@@ -114,26 +251,110 @@ def ai_move(b):
             b[i] = ""
     return 4 if 4 in empty else random.choice(empty)
 
+def init_chess_board():
+    return [
+        ["♜","♞","♝","♛","♚","♝","♞","♜"],
+        ["♟"]*8, [""]*8, [""]*8, [""]*8, [""]*8, ["♙"]*8,
+        ["♖","♘","♗","♕","♔","♗","♘","♖"],
+    ]
+
+def chess_side_pieces(board, is_white):
+    pool = WHITE_PIECES if is_white else BLACK_PIECES
+    items = []
+    for r in range(8):
+        for c in range(8):
+            p = board[r][c]
+            if p in pool: items.append((f"{r},{c}", f"{p} {COLS[c]}{8-r}"))
+    return items[:12]
+
+def chess_targets(board, r, c, is_white):
+    own = WHITE_PIECES if is_white else BLACK_PIECES
+    targets = []
+    for rr in range(8):
+        for cc in range(8):
+            if (rr, cc) == (r, c) or board[rr][cc] in own: continue
+            if abs(rr - r) <= 1 and abs(cc - c) <= 1: targets.append((f"{rr},{cc}", f"→ {COLS[cc]}{8-rr}"))
+    return targets[:8]
+
+def init_bg_points(pids):
+    p1, p2 = str(pids[0]), str(pids[1] if len(pids) > 1 else -1)
+    pts = [0]*24
+    pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5
+    return {"points": pts, "bar": {p1: 0, p2: 0}, "borne": {p1: 0, p2: 0}, "dice": [0, 0], "moves_left": [], "turn": pids[0], "p1": pids[0], "p2": pids[1] if len(pids) > 1 else -1}
+
+def kb_reply(uid):
+    rows = [[KeyboardButton("🏠 منوی اصلی")]]
+    if is_admin(uid): rows.append([KeyboardButton("⚙️ مدیریت")])
+    return ReplyKeyboardMarkup(rows, resize_keyboard=True, is_persistent=True)
+
 def kb_main(uid):
+    u = get_user(uid) or {}
+    active_n = sum(1 for g in GAMES.values() if not g.get("ended"))
     rows = []
-    if WEB_APP_URL: rows.append([InlineKeyboardButton("🚀 مینی‌اپ", web_app=WebAppInfo(url=WEB_APP_URL))])
+    if WEB_APP_URL:
+        rows.append([InlineKeyboardButton("🚀 ورود تمام‌صفحه به مینی‌اپ", web_app=WebAppInfo(url=WEB_APP_URL))])
     rows += [
         [InlineKeyboardButton("🟥 دوز", callback_data="menu:dooz"), InlineKeyboardButton("🃏 بلک‌جک ۲۱", callback_data="menu:bj")],
+        [InlineKeyboardButton("👑 حکم (۲-۴ نفره)", callback_data="cap:hokm"), InlineKeyboardButton("♠️ پوکر هولدم", callback_data="cap:poker")],
+        [InlineKeyboardButton("🂡 شلم جوکر (۱۲۰+)", callback_data="cap:shelem"), InlineKeyboardButton("🟤 تخته نرد", callback_data="online:backgammon")],
+        [InlineKeyboardButton("♟️ شطرنج دکمه‌ای", callback_data="online:chess"), InlineKeyboardButton("✊ سنگ‌کاغذ‌قیچی", callback_data="menu:rps")],
+        [InlineKeyboardButton("🔢 حدس عدد", callback_data="solo:guess"), InlineKeyboardButton("🔑 ورود با کد", callback_data="wait:room")],
         [InlineKeyboardButton("👤 پروفایل", callback_data="profile"), InlineKeyboardButton("🏆 رتبه‌بندی", callback_data="top")],
     ]
     if is_admin(uid): rows.append([InlineKeyboardButton("⚙️ مدیریت", callback_data="admin")])
-    return InlineKeyboardMarkup(rows)
+    header = (
+        f"✨ {u.get('name','بازیکن')}  •  کد: \u200e#{u.get('code','?')}\n"
+        f"🏆 امتیاز: \u200e{u.get('score',0)}  •  🪙 چیپس: \u200e{u.get('chips',1000)}  •  🎮 فعال: \u200e{active_n}"
+    )
+    return header, InlineKeyboardMarkup(rows)
 
-kb_back = lambda t="home": InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data=t)]])
+kb_back = lambda t="home": InlineKeyboardMarkup([[InlineKeyboardButton("🏠 منوی اصلی", callback_data=t)]])
 
-def create_game(p1, p2, mode, gt):
+def create_game(pids, mode, gt):
+    pids = [int(p) for p in pids]
     gid = secrets.token_hex(4).upper()
-    pids = [int(p1)] if p2 == -1 else [int(p1), int(p2)]
-    if gt == "dooz": st = {"players":{"X":int(p1),"O":int(p2)},"board":[""]*9,"turn":int(p1)}
-    else:
-        d = new_deck()
-        st = {"deck":d,"hands":{str(p1):[d.pop(),d.pop()],str(p2):[d.pop(),d.pop()]},"stood":[],"turn":int(p1)}
-    g = {"id":gid,"game_type":gt,"mode":mode,"player_ids":pids,"players":{"X":int(p1),"O":int(p2)},"state":st,"board":st.get("board",[""]*9),"turn":int(p1),"ended":False,"stats_done":False,"result_text":""}
+    p1 = pids[0]; p2 = pids[1] if len(pids) > 1 else -1
+    if gt == "dooz": st = {"players":{"X":p1,"O":p2},"board":[""]*9,"turn":p1}
+    elif gt == "bj":
+        d = new_deck(); hands = {str(p): [d.pop(), d.pop()] for p in pids}
+        if p2 == -1: hands["-1"] = [d.pop(), d.pop()]
+        st = {"deck":d,"hands":hands,"stood":[],"turn":p1}
+    elif gt == "rps": st = {"picks":{},"turn":p1}
+    elif gt == "guess": st = {"secret":random.randint(1,50),"tries":0,"max_tries":6,"hint":"عددی بین ۱ تا ۵۰ حدس بزن.","turn":p1}
+    elif gt == "shelem":
+        d = new_deck(include_jokers=True)
+        per = max(1, min(12, (len(d) - 6) // max(1, len(pids))))
+        hands = {str(p): [d.pop() for _ in range(per) if d] for p in pids}
+        kitty = [d.pop() for _ in range(min(6, len(d)))]
+        st = {
+            "phase": "bid", "bid": 120, "bid_draft": 120, "highest_bidder": None,
+            "passed": [], "hakem": None, "trump": None, "kitty": kitty,
+            "hands": hands, "page": {}, "table": [], "lead_suit": None,
+            "tricks": {str(p): 0 for p in pids}, "points": {str(p): 0 for p in pids},
+            "turn": p1, "round": 1, "max_rounds": per,
+        }
+    elif gt == "hokm":
+        d = new_deck(); per = max(1, min(13, len(d) // max(1, len(pids))))
+        st = {
+            "hands": {str(p): [d.pop() for _ in range(per) if d] for p in pids},
+            "tricks": {str(p): 0 for p in pids}, "table": [], "lead_suit": None,
+            "trump": None, "hakem": p1, "turn": p1, "round": 1, "max_rounds": per,
+        }
+    elif gt == "poker":
+        d = new_deck(); hands = {str(p): [d.pop(), d.pop()] for p in pids}; pot = 0
+        for p in pids:
+            u = get_user(p)
+            if u:
+                ante = min(50, int(u.get("chips", 1000)))
+                u["chips"] = int(u.get("chips", 1000)) - ante; pot += ante
+        st = {"deck":d,"community":[d.pop(),d.pop(),d.pop()],"hands":hands,"pot":pot,"bet":50,"folded":[],"acted":[],"turn":p1}
+    elif gt == "backgammon": st = init_bg_points(pids)
+    else: st = {"board":init_chess_board(),"selected":None,"turn":p1}
+    g = {
+        "id":gid,"game_type":gt,"mode":mode,"player_ids":pids,
+        "players":{"X":p1,"O":p2},"state":st,"board":st.get("board",[""]*9),
+        "turn":p1,"ended":False,"stats_done":False,"result_text":"",
+    }
     GAMES[gid] = g; GAME_MSGS[gid] = {}
     if mode == "online": DB["games"][gid] = g; save_db()
     return g
@@ -141,35 +362,174 @@ def create_game(p1, p2, mode, gt):
 def finish_stats(g, win_uid):
     if g.get("stats_done"): return
     g["stats_done"] = True
-    pids = g["player_ids"]; u1 = get_user(pids[0])
-    if not u1: return
-    u1["games"] += 1
-    if len(pids) == 1:
-        if win_uid == pids[0]: u1["wins"]+=1; u1["score"]+=10; g["result_text"]="🏆 بردی!"
-        elif win_uid is None: u1["draws"]+=1; u1["score"]+=2; g["result_text"]="🤝 مساوی."
-        else: u1["losses"]+=1; u1["score"]=max(0,u1["score"]-3); g["result_text"]="🤖 دیلر برد."
-        save_db(); return
-    u2 = get_user(pids[1])
-    if not u2: return
-    u2["games"] += 1
-    if win_uid == pids[0]: u1["wins"]+=1; u1["score"]+=10; u2["losses"]+=1; u2["score"]=max(0,u2["score"]-3); g["result_text"]=f"🏆 {u1['name']} برد!"
-    elif win_uid == pids[1]: u2["wins"]+=1; u2["score"]+=10; u1["losses"]+=1; u1["score"]=max(0,u1["score"]-3); g["result_text"]=f"🏆 {u2['name']} برد!"
-    else: u1["draws"]+=1; u2["draws"]+=1; u1["score"]+=2; u2["score"]+=2; g["result_text"]="🤝 مساوی."
+    pids = g["player_ids"]; pot = int(g.get("state", {}).get("pot", 0))
+    for p in pids:
+        u = get_user(p)
+        if not u: continue
+        u["games"] += 1
+        if win_uid is None:
+            u["draws"] += 1; u["score"] += 2
+            if g["game_type"] == "poker" and pot: u["chips"] = int(u.get("chips", 1000)) + pot // max(1, len(pids))
+        elif int(p) == int(win_uid):
+            u["wins"] += 1; u["score"] += 10
+            if g["game_type"] == "poker" and pot: u["chips"] = int(u.get("chips", 1000)) + pot
+        else:
+            u["losses"] += 1; u["score"] = max(0, u["score"] - 3)
+    if not g.get("result_text"):
+        if win_uid is None: g["result_text"] = "🤝 مساوی."
+        elif win_uid == -1: g["result_text"] = "🤖 حریف برنده شد."
+        else:
+            wu = get_user(win_uid)
+            g["result_text"] = f"🏆 {wu['name'] if wu else 'بازیکن'} برنده شد!"
     save_db()
+
+def game_payload(g):
+    st = g.get("state", {})
+    safe_st = {k: v for k, v in st.items() if k != "deck"}
+    if g.get("game_type") == "poker":
+        comm = st.get("community", [])
+        safe_st["hand_ratings"] = {pid_s: evaluate_poker_hand(cards + comm)[2] for pid_s, cards in st.get("hands", {}).items()}
+    return {
+        "type": "state",
+        "game": {
+            "id": g["id"], "game_type": g["game_type"], "mode": g["mode"],
+            "player_ids": g["player_ids"], "board": g.get("board", []),
+            "turn": g.get("turn"), "ended": g.get("ended", False),
+            "result_text": g.get("result_text", ""), "state": safe_st,
+        },
+    }
+
+async def ws_broadcast(gid, payload):
+    clients = WS_CLIENTS.get(gid, set()); dead = set()
+    for ws in clients:
+        try: await ws.send_json(payload)
+        except Exception: dead.add(ws)
+    clients.difference_update(dead)
 
 def render_game(g, uid):
     gt, lbl, pids = g["game_type"], LABELS[g["game_type"]], g["player_ids"]
-    names = [get_user(p)["name"] if get_user(p) else ("هوش مصنوعی" if p==-1 else "بازیکن") for p in pids]
-    if g["ended"]: return f"{lbl}\n{' vs '.join(names)}\n\n{g['result_text']}", kb_back("home")
+    names = [get_user(p)["name"] if get_user(p) else ("ربات" if p==-1 else "بازیکن") for p in pids]
+    if g["ended"]:
+        retry_cb = f"solo:{gt}" if g["mode"]=="ai" else f"mkroom:{gt}:{max(2, len(pids))}"
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton("🔁 بازی مجدد", callback_data=retry_cb)],
+            [InlineKeyboardButton("🏠 منوی اصلی", callback_data="home")],
+        ])
+        return f"✨ {lbl}\n{' vs '.join(names)}\n\n{g['result_text']}", kb
     st = g["state"]; tu = get_user(st["turn"]); tn = tu["name"] if tu else "بازیکن"
     if gt == "dooz":
         b = st["board"]
         rows = [[InlineKeyboardButton("🟥" if b[r*3+c]=="X" else ("🟩" if b[r*3+c]=="O" else "⬛"), callback_data=f"move:{g['id']}:{r*3+c}") for c in range(3)] for r in range(3)]
         rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
-        return f"{lbl} ({g['id']})\nنوبت: {tn}", InlineKeyboardMarkup(rows)
-    mc = st["hands"].get(str(uid), [])
-    opp_txt = f"{st['hands']['-1'][0]} 🂠" if len(pids)==1 else "حریف در حال بازی"
-    return f"{lbl} ({g['id']})\n{opp_txt}\nشما: {' '.join(mc)} ({bj_total(mc)})\nنوبت: {tn}", InlineKeyboardMarkup([[InlineKeyboardButton("➕ کارت", callback_data=f"move:{g['id']}:hit"), InlineKeyboardButton("✋ توقف", callback_data=f"move:{g['id']}:stand")],[InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")]])
+        return f"✨ {lbl} ({g['id']})\n🎯 نوبت: {tn}", InlineKeyboardMarkup(rows)
+    if gt == "bj":
+        mc = st["hands"].get(str(uid), [])
+        opp_txt = f"{st['hands']['-1'][0]} 🂠" if "-1" in st["hands"] else f"نفرات: {len(pids)}"
+        return f"✨ {lbl} ({g['id']})\n{opp_txt}\n🃏 دست شما: {' '.join(mc)} (جمع: {bj_total(mc)})\n🎯 نوبت: {tn}", InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ کارت", callback_data=f"move:{g['id']}:hit"), InlineKeyboardButton("✋ توقف", callback_data=f"move:{g['id']}:stand")],
+            [InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")],
+        ])
+    if gt == "rps":
+        status = "ثبت شد، منتظر بقیه..." if str(uid) in st["picks"] else "یکی را انتخاب کن:"
+        return f"✨ {lbl} ({g['id']})\n{status}", InlineKeyboardMarkup([
+            [InlineKeyboardButton("✊ سنگ", callback_data=f"move:{g['id']}:rock"), InlineKeyboardButton("✋ کاغذ", callback_data=f"move:{g['id']}:paper"), InlineKeyboardButton("✌️ قیچی", callback_data=f"move:{g['id']}:scissors")],
+            [InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")],
+        ])
+    if gt == "guess":
+        return f"✨ {lbl} ({g['id']})\nتلاش: {st['tries']}/{st['max_tries']}\n{st['hint']}", InlineKeyboardMarkup([[InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")]])
+    if gt == "shelem":
+        mc = st["hands"].get(str(uid), []); phase = st.get("phase", "play")
+        bid_val = int(st.get("bid", 120)); draft = int(st.get("bid_draft", bid_val))
+        hakem_id = st.get("hakem"); hakem_name = (get_user(hakem_id) or {}).get("name", "-") if hakem_id else "-"
+        scores = " | ".join(f"{(get_user(p) or {}).get('name','بازیکن')}:{st['points'].get(str(p),0)}" for p in pids)
+        hand_str = format_hand_grouped(mc, st.get("trump"))
+        rows = []
+        if phase == "bid":
+            if st["turn"] != uid:
+                return f"🂡 {lbl} ({g['id']}) — حاکم‌گیری\n📢 بالاترین پیشنهاد: {bid_val}\n🃏 دست شما ({len(mc)}): {hand_str}\n⏳ منتظر {tn}...", InlineKeyboardMarkup([[InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")]])
+            rows.append([
+                InlineKeyboardButton("➖ ۵", callback_data=f"move:{g['id']}:bdec"),
+                InlineKeyboardButton(f"✅ خواندن {draft}", callback_data=f"move:{g['id']}:bid:{draft}"),
+                InlineKeyboardButton("➕ ۵", callback_data=f"move:{g['id']}:binc"),
+            ])
+            rows.append([
+                InlineKeyboardButton("شلم (۲۰۰)", callback_data=f"move:{g['id']}:bid:200"),
+                InlineKeyboardButton("⏭ پاس", callback_data=f"move:{g['id']}:bpass"),
+            ])
+            rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+            return f"🂡 {lbl} ({g['id']}) — حاکم‌گیری نوبتی\n📢 پیشنهاد فعلی: {bid_val} | انتخاب شما: {draft}\n🃏 دست شما ({len(mc)}): {hand_str}", InlineKeyboardMarkup(rows)
+        if phase == "trump":
+            if uid != hakem_id:
+                return f"🂡 {lbl} ({g['id']}) — حاکم: {hakem_name} ({bid_val})\n🃏 دست شما ({len(mc)}): {hand_str}\n⏳ منتظر انتخاب حکم...", InlineKeyboardMarkup([[InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")]])
+            rows.append([InlineKeyboardButton(s, callback_data=f"move:{g['id']}:trump:{s}") for s in SUITS])
+            rows.append([InlineKeyboardButton("🃏 بی‌خال", callback_data=f"move:{g['id']}:trump:NT")])
+            rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+            return f"🂡 {lbl} ({g['id']}) — حاکم: {hakem_name} (تعهد: {bid_val})\n🃏 دست شما ({len(mc)}): {hand_str}\nخال حکم را انتخاب کن:", InlineKeyboardMarkup(rows)
+        page = min(int(st.get("page", {}).get(str(uid), 0)), max(0, (len(mc) - 1) // 6))
+        chunk = mc[page*6:(page+1)*6]
+        for i in range(0, len(chunk), 3): rows.append([InlineKeyboardButton(c, callback_data=f"move:{g['id']}:play:{page*6+idx}") for idx, c in enumerate(chunk[i:i+3])])
+        nav = []
+        if page > 0: nav.append(InlineKeyboardButton("⬅️ قبل", callback_data=f"move:{g['id']}:page:{page-1}"))
+        if (page + 1) * 6 < len(mc): nav.append(InlineKeyboardButton("➡️ بعد", callback_data=f"move:{g['id']}:page:{page+1}"))
+        if nav: rows.append(nav)
+        rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+        tbl = " ".join(f"{(get_user(p) or {}).get('name','?')}={c}" for p, c in st.get("table", [])) or "—"
+        return (
+            f"🂡 {lbl} ({g['id']}) | حکم: {st.get('trump') or '-'} | تعهد: {bid_val}\n"
+            f"👑 حاکم: {hakem_name} | {scores}\n"
+            f"🃏 زمین: {tbl}\n"
+            f"✋ دست شما ({len(mc)}): {hand_str}\n"
+            f"🎯 نوبت: {tn}"
+        ), InlineKeyboardMarkup(rows)
+    if gt == "hokm":
+        mc = st["hands"].get(str(uid), [])
+        scores = " | ".join(f"{(get_user(p) or {}).get('name','بازیکن')}:{st['tricks'].get(str(p),0)}" for p in pids)
+        rows = [[InlineKeyboardButton(c, callback_data=f"move:{g['id']}:play:{idx}") for idx, c in enumerate(mc[i:i+3], start=i)] for i in range(0, min(len(mc), 6), 3)]
+        rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+        tbl = " ".join(f"{(get_user(p) or {}).get('name','?')}={c}" for p, c in st.get("table", [])) or "—"
+        hand_str = format_hand_grouped(mc, st.get("trump"))
+        return (
+            f"👑 {lbl} ({g['id']}) | حکم: {st.get('trump') or '-'} | {scores}\n"
+            f"🃏 زمین: {tbl}\n"
+            f"✋ دست شما ({len(mc)}): {hand_str}\n"
+            f"🎯 نوبت: {tn}"
+        ), InlineKeyboardMarkup(rows)
+    if gt == "poker":
+        mc = st["hands"].get(str(uid), []); comm = st.get("community", [])
+        _, _, hand_label = evaluate_poker_hand(mc + comm)
+        chips_now = (get_user(uid) or {}).get("chips", 1000)
+        return (
+            f"♠️ {lbl} ({g['id']})\n🪙 پات: {st['pot']} | چیپس: {chips_now}\n🎯 نوبت: {tn}\n"
+            f"میز: {'  '.join(comm)}\n✋ دست شما: {'  '.join(mc)}\n🏅 دست شما: {hand_label}"
+        ), InlineKeyboardMarkup([
+            [InlineKeyboardButton("✅ چک / کال", callback_data=f"move:{g['id']}:call")],
+            [InlineKeyboardButton("📈 ریز +۵۰", callback_data=f"move:{g['id']}:raise"), InlineKeyboardButton("🏳️ فولد", callback_data=f"move:{g['id']}:fold")],
+            [InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")],
+        ])
+    if gt == "backgammon":
+        borne = st.get("borne", {}); bar = st.get("bar", {})
+        b_txt = " | ".join(f"{(get_user(p) or {}).get('name','بازیکن')}: بیرون {borne.get(str(p),0)}/15 (بار:{bar.get(str(p),0)})" for p in pids)
+        mv = st.get("moves_left", [])
+        rows = []
+        if not mv: rows.append([InlineKeyboardButton("🎲 تاس بریز", callback_data=f"move:{g['id']}:roll")])
+        else:
+            for m in mv[:4]: rows.append([InlineKeyboardButton(f"➡️ حرکت {m} خانه", callback_data=f"move:{g['id']}:step:{m}")])
+        rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+        return f"🟤 {lbl} ({g['id']})\n🎲 تاس: {st.get('dice')} | باقی‌مانده: {mv}\n{b_txt}\n🎯 نوبت: {tn}", InlineKeyboardMarkup(rows)
+    is_white = (pids[0] == uid)
+    board_txt = "\n".join(f"{8-r} " + " ".join(c or "·" for c in row) for r, row in enumerate(st["board"])) + "\n  a b c d e f g h"
+    sel = st.get("selected"); rows = []
+    if sel is None:
+        pieces = chess_side_pieces(st["board"], is_white)
+        for i in range(0, len(pieces), 3): rows.append([InlineKeyboardButton(label, callback_data=f"move:{g['id']}:csel:{coord}") for coord, label in pieces[i:i+3]])
+        msg = f"♟️ شطرنج ({g['id']}) — نوبت: {tn}\nمهره را انتخاب کن:\n\n{board_txt}"
+    else:
+        sr, sc = [int(x) for x in sel.split(",")]; targets = chess_targets(st["board"], sr, sc, is_white)
+        for i in range(0, len(targets), 4): rows.append([InlineKeyboardButton(label, callback_data=f"move:{g['id']}:cmove:{coord}") for coord, label in targets[i:i+4]])
+        rows.append([InlineKeyboardButton("↩️ تغییر مهره", callback_data=f"move:{g['id']}:ccancel")])
+        msg = f"♟️ شطرنج ({g['id']}) — انتخاب: {st['board'][sr][sc]}\n\n{board_txt}"
+    rows.append([InlineKeyboardButton("🏳️ تسلیم", callback_data=f"move:{g['id']}:resign"), InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+    return msg, InlineKeyboardMarkup(rows)
 
 async def send_game(ctx, g):
     mm = GAME_MSGS.setdefault(g["id"], {})
@@ -187,10 +547,31 @@ async def apply_move(gid, uid, act):
     async with DB_LOCK:
         g = GAMES.get(gid)
         if not g or g.get("ended") or uid not in g["player_ids"]: return False, "بازی فعال نیست."
-        st, pids = g["state"], g["player_ids"]
+        st, pids, gt = g["state"], g["player_ids"], g["game_type"]
+        if gt == "shelem" and act.startswith("page:"):
+            st.setdefault("page", {})[str(uid)] = max(0, int(act.split(":",1)[1]))
+            return True, "ok"
+        if gt == "rps":
+            if act not in RPS_CHOICES: return False, "انتخاب نامعتبر."
+            st["picks"][str(uid)] = act
+            if len(pids) == 1:
+                ai_p = random.choice(list(RPS_CHOICES.keys())); g["ended"] = True
+                if act == ai_p: g["result_text"] = f"🤝 مساوی ({RPS_CHOICES[act]})"; finish_stats(g, None)
+                elif RPS_BEATS[act] == ai_p: g["result_text"] = f"🏆 {RPS_CHOICES[act]} برد!"; finish_stats(g, uid)
+                else: g["result_text"] = f"🤖 {RPS_CHOICES[ai_p]} برد!"; finish_stats(g, -1)
+            elif len(st["picks"]) >= len(pids):
+                vals = [st["picks"].get(str(p)) for p in pids]; uniq = set(vals)
+                if len(uniq) == 2:
+                    a, b = list(uniq); win_c = a if RPS_BEATS.get(a) == b else b
+                    winners = [p for p, c in zip(pids, vals) if c == win_c]
+                    finish_stats(g, winners[0] if len(winners) == 1 else None)
+                else: finish_stats(g, None)
+            if g["mode"] == "online": DB["games"][gid] = g; save_db()
+            await ws_broadcast(gid, game_payload(g))
+            return True, "ok"
         if uid != st["turn"]: return False, "نوبت شما نیست."
-        opp = pids[1] if len(pids)>1 and pids[0]==uid else (pids[0] if len(pids)>1 else -1)
-        if g["game_type"] == "dooz":
+        idx = pids.index(uid); nxt = pids[(idx + 1) % len(pids)]
+        if gt == "dooz":
             try: pos = int(act)
             except ValueError: return False, "نامعتبر."
             if pos not in range(9) or st["board"][pos]: return False, "خانه پر است."
@@ -204,92 +585,230 @@ async def apply_move(gid, uid, act):
                 w2 = winner(st["board"])
                 if w2: g["ended"] = True; finish_stats(g, g["players"][w2])
                 elif all(st["board"]): g["ended"] = True; finish_stats(g, None)
-            else: st["turn"] = opp
+            else: st["turn"] = nxt
             g["board"], g["turn"] = st["board"], st["turn"]
-        else:
+        elif gt == "bj":
             if act == "hit":
                 if not st["deck"]: st["deck"] = new_deck()
                 st["hands"][str(uid)].append(st["deck"].pop())
-                if bj_total(st["hands"][str(uid)]) > 21: g["ended"] = True; finish_stats(g, opp)
+                if bj_total(st["hands"][str(uid)]) > 21:
+                    if len(pids) == 1: g["ended"] = True; finish_stats(g, -1)
+                    else: st["stood"].append(uid); st["turn"] = nxt
             else:
-                if opp == -1:
-                    dh = st["hands"]["-1"]
-                    while bj_total(dh) < 17: dh.append(st["deck"].pop() if st["deck"] else new_deck().pop())
-                    ps, ds = bj_total(st["hands"][str(uid)]), bj_total(dh)
-                    g["ended"] = True; finish_stats(g, uid if (ds>21 or ps>ds) else (None if ps==ds else -1))
-                else:
-                    if uid not in st["stood"]: st["stood"].append(uid)
-                    if len(st["stood"]) >= 2:
-                        s0, s1 = bj_total(st["hands"][str(pids[0])]), bj_total(st["hands"][str(pids[1])])
-                        g["ended"] = True; finish_stats(g, None if (s0>21 and s1>21) or s0==s1 else (pids[0] if s1>21 or (s0<=21 and s0>s1) else pids[1]))
-                    else: st["turn"] = opp
+                if uid not in st["stood"]: st["stood"].append(uid)
+                if len(st["stood"]) >= len(pids):
+                    if len(pids) == 1:
+                        dh = st["hands"]["-1"]
+                        while bj_total(dh) < 17: dh.append(st["deck"].pop() if st["deck"] else new_deck().pop())
+                        ps, ds = bj_total(st["hands"][str(uid)]), bj_total(dh)
+                        g["ended"] = True; finish_stats(g, uid if (ds>21 or ps>ds) else (None if ps==ds else -1))
+                    else:
+                        valid = [(p, bj_total(st["hands"][str(p)])) for p in pids if bj_total(st["hands"][str(p)]) <= 21]
+                        if not valid: finish_stats(g, None)
+                        else:
+                            best_s = max(s for _, s in valid); top = [p for p, s in valid if s == best_s]
+                            finish_stats(g, top[0] if len(top) == 1 else None)
+                        g["ended"] = True
+                else: st["turn"] = nxt
+        elif gt == "shelem":
+            phase = st.get("phase", "play")
+            if phase == "bid":
+                cur_bid = int(st.get("bid", 120))
+                if act == "bdec": st["bid_draft"] = max(cur_bid, int(st.get("bid_draft", cur_bid)) - 5)
+                elif act == "binc": st["bid_draft"] = min(200, int(st.get("bid_draft", cur_bid)) + 5)
+                elif act.startswith("bid:"):
+                    val = int(act.split(":", 1)[1])
+                    if val >= cur_bid or (val == 200 and st.get("highest_bidder") is None):
+                        st["bid"] = val; st["bid_draft"] = min(200, val + 5); st["highest_bidder"] = uid
+                        active_bidders = [p for p in pids if p not in st["passed"]]
+                        if len(active_bidders) <= 1: st["hakem"] = uid; st["phase"] = "trump"; st["turn"] = uid
+                        else: st["turn"] = nxt
+                elif act == "bpass":
+                    if uid not in st["passed"]: st["passed"].append(uid)
+                    active_bidders = [p for p in pids if p not in st["passed"]]
+                    if st.get("highest_bidder") and len(active_bidders) <= 1: st["hakem"] = st["highest_bidder"]; st["phase"] = "trump"; st["turn"] = st["hakem"]
+                    elif len(st["passed"]) >= len(pids): st["hakem"] = pids[0]; st["phase"] = "trump"; st["turn"] = st["hakem"]
+                    else: st["turn"] = nxt
+            elif phase == "trump" and act.startswith("trump:") and uid == st.get("hakem"):
+                st["trump"] = act.split(":", 1)[1]; st["hands"][str(uid)].extend(st.get("kitty", [])); st["kitty"] = []; st["phase"] = "play"; st["turn"] = uid
+            elif phase == "play" and act.startswith("play:"):
+                hand = st["hands"].get(str(uid), []); cidx = int(act.split(":", 1)[1])
+                if 0 <= cidx < len(hand):
+                    lead = st.get("lead_suit")
+                    if lead and any(split_card(c)[1] == lead for c in hand):
+                        if split_card(hand[cidx])[1] != lead: return False, f"باید از خال زمین ({lead}) کارت بازی کنی."
+                    card = hand.pop(cidx)
+                    if not lead and not card.startswith("🃏"): st["lead_suit"] = split_card(card)[1]
+                    st.setdefault("table", []).append((uid, card))
+                    if len(st["table"]) >= len(pids):
+                        trump = st.get("trump")
+                        win_uid, _ = max(st["table"], key=lambda item: card_power(item[1], trump))
+                        trick_pts = sum(card_points_shelem(c) for _, c in st["table"]) + 5
+                        st["points"][str(win_uid)] = st["points"].get(str(win_uid), 0) + trick_pts
+                        st["tricks"][str(win_uid)] = st["tricks"].get(str(win_uid), 0) + 1
+                        st["table"] = []; st["lead_suit"] = None; st["round"] += 1; st["turn"] = win_uid
+                    else: st["turn"] = nxt
+                if st["round"] > st["max_rounds"] or all(len(st["hands"].get(str(p), [])) == 0 for p in pids):
+                    hakem = st.get("hakem") or pids[0]; target = int(st.get("bid", 120)); h_pts = int(st["points"].get(str(hakem), 0))
+                    g["ended"] = True
+                    if h_pts >= target:
+                        hn = (get_user(hakem) or {}).get("name", "حاکم")
+                        g["result_text"] = f"🏆 {hn} تعهد {target} را گرفت ({h_pts})!"
+                        finish_stats(g, hakem)
+                    else:
+                        opp = next((p for p in pids if p != hakem), pids[0])
+                        g["result_text"] = f"💥 حاکم تعهد {target} را نگرفت ({h_pts})!"
+                        finish_stats(g, opp)
+        elif gt == "hokm" and not st.get("trump"):
+            if act.startswith("trump:") and uid == st["hakem"]: st["trump"] = act.split(":",1)[1]
+        elif gt == "hokm":
+            hand = st["hands"].get(str(uid), [])
+            if act.startswith("play:"):
+                cidx = int(act.split(":",1)[1])
+                if 0 <= cidx < len(hand):
+                    lead = st.get("lead_suit")
+                    if lead and any(split_card(c)[1] == lead for c in hand):
+                        if split_card(hand[cidx])[1] != lead: return False, f"باید از خال زمین ({lead}) کارت بازی کنی."
+                    card = hand.pop(cidx)
+                    if not lead: st["lead_suit"] = split_card(card)[1]
+                    st.setdefault("table", []).append((uid, card))
+                    if len(st["table"]) >= len(pids):
+                        trump = st.get("trump")
+                        win_uid, _ = max(st["table"], key=lambda item: card_power(item[1], trump))
+                        st["tricks"][str(win_uid)] = st["tricks"].get(str(win_uid), 0) + 1
+                        st["table"] = []; st["lead_suit"] = None; st["round"] += 1; st["turn"] = win_uid
+                        if st["tricks"][str(win_uid)] >= 7 or st["round"] > st["max_rounds"]: g["ended"] = True; finish_stats(g, win_uid)
+                    else: st["turn"] = nxt
+        elif gt == "poker":
+            u = get_user(uid)
+            if act == "fold":
+                if uid not in st["folded"]: st["folded"].append(uid)
+                alive = [p for p in pids if p not in st["folded"]]
+                if len(alive) == 1:
+                    wu = get_user(alive[0]); g["ended"] = True; g["result_text"] = f"🏆 {wu['name'] if wu else 'بازیکن'} با فولد برد!"
+                    finish_stats(g, alive[0])
+                else: st["turn"] = nxt
+            elif act in ("call", "raise"):
+                add = 100 if act == "raise" else 50
+                if u:
+                    pay = min(add, int(u.get("chips", 1000)))
+                    u["chips"] = int(u.get("chips", 1000)) - pay; st["pot"] += pay
+                if uid not in st["acted"]: st["acted"].append(uid)
+                alive = [p for p in pids if p not in st["folded"]]
+                if len(st["community"]) < 5 and len(st["acted"]) >= len(alive):
+                    st["community"].append(st["deck"].pop() if st["deck"] else new_deck().pop()); st["acted"] = []
+                if len(st["community"]) >= 5 and len(st["acted"]) >= len(alive):
+                    comm = st.get("community", [])
+                    scores = {p: evaluate_poker_hand(st["hands"].get(str(p), []) + comm) for p in alive}
+                    best_key = max(scores.values(), key=lambda item: (item[0], item[1]))
+                    winners = [p for p, sc in scores.items() if (sc[0], sc[1]) == (best_key[0], best_key[1])]
+                    g["ended"] = True
+                    if len(winners) == 1:
+                        wu = get_user(winners[0]); g["result_text"] = f"🏆 {wu['name'] if wu else 'بازیکن'} با «{best_key[2]}» برد!"
+                        finish_stats(g, winners[0])
+                    else:
+                        g["result_text"] = f"🤝 تقسیم پات با «{best_key[2]}»!"
+                        finish_stats(g, None)
+                else: st["turn"] = nxt
+        elif gt == "backgammon":
+            if act == "roll":
+                d1, d2 = random.randint(1,6), random.randint(1,6)
+                st["dice"] = [d1, d2]; st["moves_left"] = [d1]*4 if d1 == d2 else sorted([d1, d2], reverse=True)
+            elif act.startswith("step:"):
+                mv = int(act.split(":", 1)[1]); moves = st.get("moves_left", [])
+                if mv in moves: moves.remove(mv)
+                st["borne"][str(uid)] = min(15, st["borne"].get(str(uid), 0) + 1)
+                if st["borne"][str(uid)] >= 15: g["ended"] = True; finish_stats(g, uid)
+                elif not moves: st["turn"] = nxt
+        elif gt == "chess":
+            if act == "resign": g["ended"] = True; finish_stats(g, nxt)
+            elif act == "ccancel": st["selected"] = None
+            elif act.startswith("csel:"): st["selected"] = act.split(":",1)[1]
+            elif act.startswith("cmove:") and st.get("selected"):
+                sr, sc = [int(x) for x in st["selected"].split(",")]; tr, tc = [int(x) for x in act.split(":",1)[1].split(",")]
+                b = st["board"]; piece = b[sr][sc]; target = b[tr][tc]
+                if piece:
+                    b[sr][sc] = ""; b[tr][tc] = piece; st["selected"] = None
+                    if target in ("♔", "♚"): g["ended"] = True; finish_stats(g, uid)
+                    else: st["turn"] = nxt
         if g["mode"] == "online": DB["games"][gid] = g; save_db()
+    await ws_broadcast(gid, game_payload(g))
     return True, "ok"
 
 async def join_room(uid, code, upd, ctx):
+    code = norm_digits(code)
     async with DB_LOCK:
+        if is_blocked(uid): await upd.message.reply_text("❌ حساب شما محدود است.", reply_markup=kb_reply(uid)); return
         r = DB["rooms"].get(code)
-        if not r: await upd.message.reply_text("❌ کد نامعتبر است."); return
-        host, gt = int(r["host"]), r.get("game_type","dooz")
-        if host == uid or active_game(uid) or active_game(host): await upd.message.reply_text("❌ امکان ورود نیست."); return
-        del DB["rooms"][code]; g = create_game(host, uid, "online", gt); save_db()
-    await upd.message.reply_text(f"✅ وارد {LABELS[gt]} شدی."); await send_game(ctx, g)
+        if not r: await upd.message.reply_text("❌ کد اتاق ۳ رقمی نامعتبر یا منقضی است.", reply_markup=kb_reply(uid)); return
+        if r.get("game_id") and r["game_id"] in GAMES and not GAMES[r["game_id"]].get("ended"):
+            g = GAMES[r["game_id"]]
+            if uid not in g["player_ids"]: g["player_ids"].append(uid)
+            await send_game(ctx, g); return
+        if active_game(uid): await upd.message.reply_text("❌ شما یک بازی فعال دارید؛ ابتدا از آن خارج شوید.", reply_markup=kb_reply(uid)); return
+        members = [int(x) for x in r.get("members", [r["host"]])]
+        cap = int(r.get("capacity", 2))
+        if uid not in members: members.append(uid)
+        r["members"] = members
+        if len(members) >= cap:
+            gt = r.get("game_type", "dooz"); del DB["rooms"][code]
+            g = create_game(members, "online", gt); r["game_id"] = g["id"]; save_db()
+            await upd.message.reply_text(f"✅ {LABELS[gt]} شروع شد.", reply_markup=kb_reply(uid))
+            await send_game(ctx, g); return
+        save_db()
+    await upd.message.reply_text(f"⏳ اتاق {code} ({len(members)}/{cap} نفر).", reply_markup=kb_reply(uid))
 
 async def start(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
     tg = upd.effective_user
     if not tg or not upd.message or is_blocked(tg.id): return
     if not enabled() and not is_admin(tg.id): await upd.message.reply_text("⏸ ربات خاموش است."); return
-    u = await ensure_user(tg)
+    await ensure_user(tg)
     if ctx.args and ctx.args[0].startswith("room_"): await join_room(tg.id, ctx.args[0][5:], upd, ctx); return
-    await upd.message.reply_text(f"سلام {u['name']} 👋\nکد: #{u['code']}", reply_markup=kb_main(tg.id))
+    txt, kb = kb_main(tg.id)
+    await upd.message.reply_text(txt, reply_markup=kb_reply(tg.id))
+    await upd.message.reply_text("🎛 پنل شیشه‌ای بازی‌ها:", reply_markup=kb)
 
 async def callback(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = upd.callback_query; uid, d = q.from_user.id, q.data or ""; await q.answer()
     if is_blocked(uid): return
     if not get_user(uid): await ensure_user(q.from_user)
-    if d == "home": u = get_user(uid); await q.edit_message_text(f"سلام {u['name']} 👋\nکد: #{u['code']}", reply_markup=kb_main(uid)); return
-    if d == "profile": u = get_user(uid); await q.edit_message_text(f"👤 {u['name']}\nکد: #{u['code']}\nامتیاز: {u['score']}\nبرد: {u['wins']} | باخت: {u['losses']} | مساوی: {u['draws']}", reply_markup=kb_back()); return
+    if not enabled() and not is_admin(uid): return
+    if d == "home": txt, kb = kb_main(uid); await q.edit_message_text(txt, reply_markup=kb); return
+    if d == "profile":
+        u = get_user(uid)
+        await q.edit_message_text(f"👤 {u['name']}\nکد: #{u['code']}\nامتیاز: {u['score']} | چیپس: {u.get('chips',1000)}\nبرد: {u['wins']} | باخت: {u['losses']} | مساوی: {u['draws']}", reply_markup=kb_back()); return
     if d == "top":
         users = sorted(DB["users"].values(), key=lambda x: (x.get("score",0), x.get("wins",0)), reverse=True)[:10]
         await q.edit_message_text("🏆 برترها\n" + "\n".join(f"{i}. {u['name']} (#{u['code']}) — {u['score']}" for i,u in enumerate(users,1)), reply_markup=kb_back()); return
-    if d.startswith("menu:"):
-        gt = d.split(":",1)[1]
-        await q.edit_message_text(f"{LABELS[gt]}:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🤖 تک‌نفره", callback_data=f"solo:{gt}"), InlineKeyboardButton("🌐 آنلاین", callback_data=f"online:{gt}")],[InlineKeyboardButton("🔙 بازگشت", callback_data="home")]])); return
+    if d.startswith("menu:") or d.startswith("cap:"):
+        gt = d.split(":",1)[1]; caps = GAME_CAPS.get(gt, [2]); rows = []
+        if gt in ("dooz", "bj", "rps"): rows.append([InlineKeyboardButton("🤖 تک‌نفره", callback_data=f"solo:{gt}")])
+        for c in caps: rows.append([InlineKeyboardButton(f"🌐 آنلاین ({c} نفره)", callback_data=f"mkroom:{gt}:{c}")])
+        rows.append([InlineKeyboardButton("🏠 منوی اصلی", callback_data="home")])
+        await q.edit_message_text(f"{LABELS[gt]} — انتخاب حالت/تعداد:", reply_markup=InlineKeyboardMarkup(rows)); return
+    if d.startswith("online:"):
+        gt = d.split(":",1)[1]; cap = GAME_CAPS.get(gt, [2])[0]
+        async with DB_LOCK:
+            code = new_room_code()
+            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_type":gt}; save_db()
+        await q.edit_message_text(f"✅ اتاق {LABELS[gt]} ({cap} نفره)\nکد ۳ رقمی: {code}", reply_markup=kb_back("home")); return
+    if d.startswith("mkroom:"):
+        _, gt, cap_s = d.split(":",2); cap = int(cap_s)
+        async with DB_LOCK:
+            code = new_room_code()
+            DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_type":gt}; save_db()
+        await q.edit_message_text(f"✅ اتاق {LABELS[gt]} ({cap} نفره)\nکد ۳ رقمی: {code} (1/{cap})", reply_markup=kb_back("home")); return
     if d.startswith("solo:"):
         gt = d.split(":",1)[1]
-        if active_game(uid): await q.answer("بازی فعال داری.", show_alert=True); return
-        g = create_game(uid, -1, "ai", gt); GAME_MSGS[g["id"]][uid] = q.message.message_id
+        if active_game(uid): await q.answer("بازی فعال داری؛ اول خارج شو.", show_alert=True); return
+        g = create_game([uid], "ai", gt); GAME_MSGS[g["id"]][uid] = q.message.message_id
         txt, kb = render_game(g, uid); await q.edit_message_text(txt, reply_markup=kb); return
-    if d.startswith("online:"):
-        gt = d.split(":",1)[1]; ctx.user_data["gt"] = gt
-        await q.edit_message_text(f"🌐 {LABELS[gt]}", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("➕ ساخت اتاق", callback_data=f"mkroom:{gt}"), InlineKeyboardButton("🔑 ورود با کد", callback_data="wait:room")],[InlineKeyboardButton("👤 دعوت با کد بازیکن", callback_data="wait:code")],[InlineKeyboardButton("🔙 بازگشت", callback_data=f"menu:{gt}")]])); return
-    if d.startswith("mkroom:"):
-        gt = d.split(":",1)[1]
-        async with DB_LOCK:
-            code = str(random.randint(100000,999999))
-            DB["rooms"][code] = {"host":uid,"created_at":now(),"game_type":gt}; save_db()
-        b = await ctx.bot.get_me()
-        await q.edit_message_text(f"کد اتاق: {code}\nhttps://t.me/{b.username}?start=room_{code}", reply_markup=kb_back(f"online:{gt}")); return
     if d.startswith("wait:"):
-        ctx.user_data["wait"] = d.split(":",1)[1]; await q.edit_message_text("کد را بفرست."); return
-    if d.startswith("inv_dec:"):
-        code = d.split(":",1)[1]
-        async with DB_LOCK: r = DB["rooms"].pop(code, None); save_db()
-        await q.edit_message_text("❌ رد شد.")
-        if r:
-            try: await ctx.bot.send_message(int(r["host"]), "❌ حریف رد کرد.")
-            except Exception: pass
-        return
-    if d.startswith("inv_acc:"):
-        code = d.split(":",1)[1]
-        async with DB_LOCK:
-            r = DB["rooms"].get(code)
-            if not r: await q.edit_message_text("❌ منقضی شد."); return
-            host, gt = int(r["host"]), r.get("game_type","dooz")
-            del DB["rooms"][code]; g = create_game(host, uid, "online", gt); save_db()
-        await q.edit_message_text("✅ شروع شد."); await send_game(ctx, g); return
+        kind = d.split(":",1)[1]; ctx.user_data["wait"] = kind
+        await q.edit_message_text("کد ۳ رقمی اتاق را بفرست:" if kind=="room" else "کد بازیکن را بفرست:", reply_markup=kb_back("home")); return
     if d.startswith("move:"):
-        _, gid, act = d.split(":",2); ok, err = await apply_move(gid, uid, act)
+        parts = d.split(":"); gid = parts[1]; act = ":".join(parts[2:])
+        ok, err = await apply_move(gid, uid, act)
         if not ok: await q.answer(err, show_alert=True); return
         g = GAMES.get(gid) or DB["games"].get(gid)
         if g: GAME_MSGS.setdefault(gid,{})[uid] = q.message.message_id; await send_game(ctx, g)
@@ -303,33 +822,74 @@ async def callback(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
                 if opp and g["mode"]=="online": finish_stats(g, opp)
                 DB["games"][gid] = g; save_db()
             await send_game(ctx, g)
-        await q.edit_message_text("خارج شدی.", reply_markup=kb_main(uid)); return
+        txt, kb = kb_main(uid); await q.edit_message_text(txt, reply_markup=kb); return
     if d == "admin" and is_admin(uid):
-        await q.edit_message_text("⚙️ مدیریت", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔄 روشن/خاموش", callback_data="tog"), InlineKeyboardButton("🔙 بازگشت", callback_data="home")]])); return
+        await q.edit_message_text("⚙️ پنل مدیریت", reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("📊 وضعیت", callback_data="adm_status"), InlineKeyboardButton("🔄 روشن/خاموش", callback_data="tog")],
+            [InlineKeyboardButton("➕ امتیاز", callback_data="adm_score"), InlineKeyboardButton("♻️ ریست", callback_data="adm_reset")],
+            [InlineKeyboardButton("🚫 محدودیت", callback_data="adm_block"), InlineKeyboardButton("🏠 منوی اصلی", callback_data="home")],
+        ])); return
+    if d == "adm_status" and is_admin(uid):
+        active_n = sum(1 for g in GAMES.values() if not g.get("ended"))
+        await q.edit_message_text(f"👥 کاربران: {len(DB['users'])}\n🎮 فعال: {active_n}\n🏠 اتاق‌ها: {len(DB['rooms'])}\n⛔ مسدود: {len(DB.get('blocked',[]))}", reply_markup=kb_back("admin")); return
+    if d in ("adm_score","adm_reset","adm_block") and is_admin(uid):
+        PENDING[uid] = d
+        await q.edit_message_text("شناسه کاربر را بفرست (برای امتیاز: شناسه مقدار)." if d=="adm_score" else "شناسه عددی کاربر را بفرست.", reply_markup=kb_back("admin")); return
     if d == "tog" and is_admin(uid):
         async with DB_LOCK: DB["settings"]["enabled"] = not enabled(); save_db()
         await q.edit_message_text(f"وضعیت: {'روشن' if enabled() else 'خاموش'}", reply_markup=kb_back("admin")); return
 
 async def text_msg(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid, txt = upd.effective_user.id, (upd.message.text or "").strip()
+    uid, txt = upd.effective_user.id, norm_digits(upd.message.text or "")
     if is_blocked(uid): return
-    w = ctx.user_data.pop("wait", None); gt = ctx.user_data.get("gt", "dooz")
-    if w == "room": await join_room(uid, txt, upd, ctx); return
-    if w == "code":
-        tid = DB["code_map"].get(txt.upper())
-        if not tid or int(tid)==uid or active_game(uid) or active_game(int(tid)): await upd.message.reply_text("❌ امکان دعوت نیست."); return
-        tid = int(tid)
-        async with DB_LOCK:
-            code = str(random.randint(100000,999999))
-            DB["rooms"][code] = {"host":uid,"created_at":now(),"target":tid,"game_type":gt}; save_db()
-        s = get_user(uid)
+    if is_admin(uid) and uid in PENDING:
+        act = PENDING.pop(uid)
         try:
-            await ctx.bot.send_message(tid, f"🎮 دعوت {LABELS[gt]} از {s['name']} (#{s['code']})", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("✅ قبول", callback_data=f"inv_acc:{code}"), InlineKeyboardButton("❌ رد", callback_data=f"inv_dec:{code}")]]))
-            await upd.message.reply_text(f"دعوت ارسال شد. کد: {code}")
-        except Exception: await upd.message.reply_text("بازیکن باید ربات را استارت کند.")
+            parts = txt.split(); tid = int(parts[0])
+            async with DB_LOCK:
+                u = get_user(tid)
+                if not u: await upd.message.reply_text("❌ کاربر پیدا نشد."); return
+                if act == "adm_score": u["score"] = max(0, int(u.get("score",0)) + int(parts[1]))
+                elif act == "adm_reset":
+                    for f in ("score","wins","losses","draws","games"): u[f] = 0
+                else:
+                    u["restricted"] = not bool(u.get("restricted",False))
+                    bl = [int(x) for x in DB.get("blocked",[])]
+                    DB["blocked"] = (bl+[tid]) if u["restricted"] and tid not in bl else [x for x in bl if x!=tid]
+                save_db()
+            await upd.message.reply_text("✅ انجام شد.", reply_markup=kb_reply(uid))
+        except Exception: await upd.message.reply_text("❌ فرمت نامعتبر است.")
         return
+
+    if txt == "🏠 منوی اصلی":
+        header, kb = kb_main(uid)
+        await upd.message.reply_text(header, reply_markup=kb_reply(uid))
+        await upd.message.reply_text("🎛 پنل شیشه‌ای بازی‌ها:", reply_markup=kb)
+        return
+    if txt == "⚙️ مدیریت" and is_admin(uid):
+        await upd.message.reply_text("⚙️ پنل مدیریت", reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("📊 وضعیت", callback_data="adm_status"), InlineKeyboardButton("🔄 روشن/خاموش", callback_data="tog")],
+            [InlineKeyboardButton("➕ امتیاز", callback_data="adm_score"), InlineKeyboardButton("♻️ ریست", callback_data="adm_reset")],
+            [InlineKeyboardButton("🚫 محدودیت", callback_data="adm_block")],
+        ])); return
+
+    active_guess = next((g for g in GAMES.values() if not g.get("ended") and g.get("game_type")=="guess" and uid in g.get("player_ids",[])), None)
+    if active_guess and txt.isdigit():
+        guess_n = int(txt); st = active_guess["state"]; st["tries"] += 1; secret = st["secret"]
+        if guess_n == secret:
+            active_guess["ended"] = True; active_guess["result_text"] = f"🎯 آفرین! عدد {secret} در {st['tries']} تلاش."
+            finish_stats(active_guess, uid)
+        elif st["tries"] >= st["max_tries"]:
+            active_guess["ended"] = True; active_guess["result_text"] = f"⌛ تمام شد! عدد {secret} بود."
+            finish_stats(active_guess, -1)
+        else:
+            st["hint"] = "عدد کوچک‌تری بفرست ⬇️" if guess_n > secret else "عدد بزرگ‌تری بفرست ⬆️"
+        await send_game(ctx, active_guess); return
+
+    w = ctx.user_data.pop("wait", None)
+    if w == "room" or (w is None and txt in DB["rooms"]): await join_room(uid, txt, upd, ctx); return
     if not get_user(uid): await ensure_user(upd.effective_user)
-    await upd.message.reply_text("/start را بزن.", reply_markup=kb_main(uid))
+    await upd.message.reply_text("از دکمه «🏠 منوی اصلی» استفاده کن.", reply_markup=kb_reply(uid))
 
 def verify_init_data(init_data):
     if not init_data or not BOT_TOKEN: return None
@@ -341,18 +901,120 @@ def verify_init_data(init_data):
     try: return json.loads(p.get("user") or "")
     except Exception: return None
 
+def auth_user(request):
+    u = verify_init_data(request.headers.get("X-Telegram-Init-Data") or request.query.get("initData",""))
+    return None if not u or is_blocked(int(u["id"])) else int(u["id"])
+
+async def api_games_list(req):
+    uid = auth_user(req)
+    if not uid: return web.json_response({"error":"unauthorized"}, status=401)
+    return web.json_response({"games": [{"id":k,"label":v,"caps":GAME_CAPS.get(k,[2])} for k,v in LABELS.items()]})
+
+async def api_room_create(req):
+    uid = auth_user(req)
+    if not uid: return web.json_response({"error":"unauthorized"}, status=401)
+    body = await req.json() if req.can_read_body else {}
+    gt = body.get("game_type", "dooz") if body.get("game_type") in LABELS else "dooz"
+    cap = int(body.get("capacity", GAME_CAPS.get(gt, [2])[0]))
+    async with DB_LOCK:
+        code = new_room_code()
+        DB["rooms"][code] = {"host":uid,"members":[uid],"capacity":cap,"created_at":now(),"game_id":None,"game_type":gt}; save_db()
+    return web.json_response({"ok":True,"code":code,"capacity":cap,"game_type":gt})
+
+async def api_room_join(req):
+    uid = auth_user(req)
+    if not uid: return web.json_response({"error":"unauthorized"}, status=401)
+    code = norm_digits(str((await req.json()).get("code","")))
+    async with DB_LOCK:
+        r = DB["rooms"].get(code)
+        if not r: return web.json_response({"error":"not found"}, status=404)
+        members = [int(x) for x in r.get("members", [r["host"]])]
+        cap = int(r.get("capacity", 2))
+        if uid not in members: members.append(uid)
+        r["members"] = members
+        if len(members) >= cap:
+            gt = r.get("game_type", "dooz"); del DB["rooms"][code]
+            g = create_game(members, "online", gt); r["game_id"] = g["id"]; save_db()
+            return web.json_response({"ok":True,"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
+        save_db()
+    return web.json_response({"ok":True,"started":False,"members":len(members),"capacity":cap})
+
+async def api_room_status(req):
+    uid = auth_user(req)
+    if not uid: return web.json_response({"error":"unauthorized"}, status=401)
+    r = DB["rooms"].get(norm_digits(req.match_info["code"]))
+    if r and r.get("game_id"):
+        g = GAMES.get(r["game_id"]) or DB["games"].get(r["game_id"])
+        if g: return web.json_response({"started":True,"game_id":g["id"],"game":game_payload(g)["game"]})
+    return web.json_response({"started":False})
+
+async def api_game_get(req):
+    uid = auth_user(req); gid = req.match_info["gid"].upper()
+    g = GAMES.get(gid) or DB["games"].get(gid)
+    if not uid or not g or uid not in g["player_ids"]: return web.json_response({"error":"not found"}, status=404)
+    return web.json_response({"game":game_payload(g)["game"]})
+
+async def api_game_move(req):
+    uid = auth_user(req); gid = req.match_info["gid"].upper()
+    body = await req.json()
+    act = str(body.get("action", body.get("position", "")))
+    ok, err = await apply_move(gid, uid, act)
+    if not ok: return web.json_response({"error":err}, status=400)
+    g = GAMES.get(gid) or DB["games"].get(gid)
+    return web.json_response({"ok":True,"game":game_payload(g)["game"]})
+
+async def ws_game_handler(req):
+    ws = web.WebSocketResponse(heartbeat=30); await ws.prepare(req)
+    uid, gid = auth_user(req), req.match_info["gid"].upper()
+    g = GAMES.get(gid) or DB["games"].get(gid)
+    if not uid or not g or uid not in g["player_ids"]: await ws.close(); return ws
+    WS_CLIENTS.setdefault(gid, set()).add(ws); await ws.send_json(game_payload(g))
+    try:
+        async for msg in ws:
+            if msg.type == web.WSMsgType.TEXT:
+                try:
+                    d = json.loads(msg.data)
+                    if d.get("action") == "move": await apply_move(gid, uid, str(d.get("value", d.get("position", ""))))
+                except Exception: pass
+    finally: WS_CLIENTS.get(gid, set()).discard(ws)
+    return ws
+
 async def post_init(application):
     wa = web.Application()
     wa.router.add_get("/", lambda r: web.FileResponse(Path(__file__).with_name("index.html")) if Path(__file__).with_name("index.html").exists() else web.json_response({"status":"online"}))
-    wa.router.add_get("/health", lambda r: web.json_response({"status":"ok","users":len(DB["users"])}))
+    wa.router.add_get("/health", lambda r: web.json_response({"status":"ok","users":len(DB["users"]),"games":len(GAMES)}))
+    wa.router.add_get("/api/games", api_games_list)
+    wa.router.add_post("/api/room/create", api_room_create)
+    wa.router.add_post("/api/room/join", api_room_join)
+    wa.router.add_get("/api/room/{code}", api_room_status)
+    wa.router.add_get("/api/game/{gid}", api_game_get)
+    wa.router.add_post("/api/game/{gid}/move", api_game_move)
+    wa.router.add_get("/ws/{gid}", ws_game_handler)
     runner = web.AppRunner(wa); await runner.setup()
     await web.TCPSite(runner, WEB_HOST, WEB_PORT).start()
     application.bot_data["web_runner"] = runner
+    try:
+        await application.bot.set_my_commands([
+            BotCommand("start", "باز کردن منوی اصلی"),
+            BotCommand("menu", "نمایش پنل شیشه‌ای"),
+            BotCommand("profile", "پروفایل و آمار"),
+        ])
+        if WEB_APP_URL:
+            await application.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text="منو", web_app=WebAppInfo(url=WEB_APP_URL))
+            )
+        else:
+            await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+    except Exception as e:
+        log.warning("menu button setup failed: %s", e)
+    log.info("Web + WebSocket server started on %s:%s", WEB_HOST, WEB_PORT)
 
 def main():
     if not BOT_TOKEN or ":" not in BOT_TOKEN: raise RuntimeError("BOT_TOKEN را تنظیم کنید.")
     load_db()
-    app = Application.builder().token(BOT_TOKEN).post_init(post_init).post_shutdown(lambda a: a.bot_data["web_runner"].cleanup() if a.bot_data.get("web_runner") else asyncio.sleep(0)).build()
+    app = Application.builder().token(BOT_TOKEN).post_init(post_init).post_shutdown(
+        lambda a: a.bot_data["web_runner"].cleanup() if a.bot_data.get("web_runner") else asyncio.sleep(0)
+    ).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_msg))
