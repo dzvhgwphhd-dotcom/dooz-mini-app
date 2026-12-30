@@ -1,1114 +1,361 @@
 #!/usr/bin/env python3
-# DOOZ IRAN
-# Python 3.13
-# python-telegram-bot==22.5
-# aiohttp==3.13.2
-
-import os
-import json
-import hmac
-import hashlib
-import random
-import logging
-import secrets
-import asyncio
+import os, json, hmac, hashlib, random, logging, secrets, asyncio
 from urllib.parse import parse_qsl
 from pathlib import Path
 from datetime import datetime, timezone
-
 from aiohttp import web
-from telegram import (
-    Update,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    WebAppInfo,
-)
-from telegram.ext import (
-    Application,
-    CommandHandler,
-    CallbackQueryHandler,
-    MessageHandler,
-    ContextTypes,
-    filters,
-)
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 log = logging.getLogger("DOOZ-IRAN")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "795468583"))
 DATA_FILE = Path(os.getenv("DATA_FILE", "/home/container/users_data.json"))
-
 WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
 WEB_PORT = int(os.getenv("SERVER_PORT", "26848"))
 WEB_APP_URL = os.getenv("WEB_APP_URL", "").strip()
 
-DB = {
-    "users": {},
-    "settings": {"enabled": True},
-    "next_order": 1,
-    "blocked": [],
-    "rooms": {},
-    "games": {},
-    "code_map": {},
-    "next_code": 1,
-}
-
-GAMES: dict[str, dict] = {}
-GAME_MSGS: dict[str, dict[int, int]] = {}
-PENDING: dict[int, str] = {}
-WS_CLIENTS: dict[str, set[web.WebSocketResponse]] = {}
+DB = {"users": {}, "settings": {"enabled": True}, "next_order": 1, "blocked": [], "rooms": {}, "games": {}, "code_map": {}, "next_code": 1}
+GAMES, GAME_MSGS, PENDING, WS_CLIENTS = {}, {}, {}, {}
 DB_LOCK = asyncio.Lock()
+LABELS = {"dooz": "🟥 دوز", "bj": "🃏 بلک‌جک ۲۱"}
+LINES = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"]
+SUITS = ["♠","♥","♦","♣"]
 
-WIN_LINES = [
-    (0, 1, 2), (3, 4, 5), (6, 7, 8),
-    (0, 3, 6), (1, 4, 7), (2, 5, 8),
-    (0, 4, 8), (2, 4, 6),
-]
+now = lambda: datetime.now(timezone.utc).isoformat()
+key = lambda u: str(u)
+is_admin = lambda u: int(u) == ADMIN_ID
+enabled = lambda: bool(DB["settings"].get("enabled", True))
+get_user = lambda u: DB["users"].get(key(u))
+new_deck = lambda: (lambda d: (random.SystemRandom().shuffle(d), d)[1])([f"{r}{s}" for s in SUITS for r in RANKS])
 
-
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def key(uid: int | str) -> str:
-    return str(uid)
-
-
-def save_db_unlocked() -> None:
+def save_db():
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temp = DATA_FILE.with_suffix(".tmp")
-    with temp.open("w", encoding="utf-8") as f:
-        json.dump(DB, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    temp.replace(DATA_FILE)
+    tmp = DATA_FILE.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(DB, f, ensure_ascii=False, indent=2); f.flush(); os.fsync(f.fileno())
+    tmp.replace(DATA_FILE)
 
-
-def load_db() -> None:
+def load_db():
     if DATA_FILE.exists():
         with DATA_FILE.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            DB.update(data)
-
-    for name, default in {
-        "users": {},
-        "settings": {"enabled": True},
-        "next_order": 1,
-        "blocked": [],
-        "rooms": {},
-        "games": {},
-        "code_map": {},
-        "next_code": 1,
-    }.items():
-        DB.setdefault(name, default)
-
-    DB["settings"].setdefault("enabled", True)
+            d = json.load(f)
+        if isinstance(d, dict): DB.update(d)
+    for k, v in {"users":{},"settings":{"enabled":True},"next_order":1,"blocked":[],"rooms":{},"games":{},"code_map":{},"next_code":1}.items():
+        DB.setdefault(k, v)
     DB["code_map"] = {}
-
-    admin_key = key(ADMIN_ID)
-    max_order = 0
-
-    for uid_str, user in DB["users"].items():
-        user.setdefault("id", int(uid_str))
-        user.setdefault("name", "بازیکن")
-        user.setdefault("username", "")
-        user.setdefault("score", 0)
-        user.setdefault("wins", 0)
-        user.setdefault("losses", 0)
-        user.setdefault("draws", 0)
-        user.setdefault("games", 0)
-        user.setdefault("joined_at", now())
-        user.setdefault("restricted", False)
-        user.setdefault("banned", False)
-        user.setdefault("referrals", 0)
-        user.setdefault("referred_by", None)
-
-        if uid_str == admin_key:
-            user["order"] = 1
-            user["code_num"] = 1
-            user["code"] = "1"
+    ak, mo = key(ADMIN_ID), 0
+    for us, u in DB["users"].items():
+        for fk, fv in [("id",int(us)),("name","بازیکن"),("username",""),("score",0),("wins",0),("losses",0),("draws",0),("games",0),("joined_at",now()),("restricted",False),("banned",False),("referrals",0),("referred_by",None)]:
+            u.setdefault(fk, fv)
+        if us == ak: u["order"] = u["code_num"] = 1; u["code"] = "1"
         else:
-            user.setdefault("order", int(user.get("code_num", 0)) or int(DB["next_order"]))
-            if int(user["order"]) == 1:
-                user["order"] = max(2, int(DB["next_order"]))
-            user["code_num"] = int(user["order"])
-            user["code"] = str(user["order"])
-
-        user["id"] = int(user["id"])
-        user["order"] = int(user["order"])
-        max_order = max(max_order, user["order"])
-        DB["code_map"][str(user["code"]).upper()] = uid_str
-
-    DB["next_order"] = max(
-        int(DB["next_order"]),
-        max_order + 1,
-        2 if admin_key in DB["users"] else 1,
-    )
-    DB["next_code"] = DB["next_order"]
-
-    if not isinstance(DB["rooms"], dict):
-        DB["rooms"] = {}
-    if not isinstance(DB["games"], dict):
-        DB["games"] = {}
-    if not isinstance(DB["blocked"], list):
-        DB["blocked"] = []
-
+            u["order"] = int(u.get("order", u.get("code_num", DB["next_order"])) or DB["next_order"])
+            if u["order"] == 1: u["order"] = max(2, int(DB["next_order"]))
+            u["code_num"] = u["order"]; u["code"] = str(u["order"])
+        u["id"] = int(u["id"]); mo = max(mo, u["order"]); DB["code_map"][u["code"].upper()] = us
+    DB["next_order"] = DB["next_code"] = max(int(DB["next_order"]), mo + 1, 2 if ak in DB["users"] else 1)
     GAMES.clear()
-    for gid, game in DB["games"].items():
-        if not game.get("ended"):
-            GAMES[gid] = game
+    for gid, g in list(DB["games"].items()):
+        if isinstance(g, dict):
+            g.setdefault("game_type", "dooz")
+            if g["game_type"] not in LABELS: g["game_type"] = "dooz"
+            g.setdefault("player_ids", [int(v) for v in g.get("players", {}).values() if int(v) != -1])
+            g.setdefault("players", {"X": g["player_ids"][0] if g["player_ids"] else 0, "O": -1})
+            g.setdefault("board", [""]*9); g.setdefault("turn", g["player_ids"][0] if g["player_ids"] else 0)
+            g.setdefault("ended", False); g.setdefault("stats_done", False); g.setdefault("result_text", "")
+            if not isinstance(g.get("state"), dict):
+                g["state"] = {"players": dict(g["players"]), "board": list(g["board"])[:9], "turn": int(g["turn"])}
+            if not g["ended"]: GAMES[gid] = g
+    save_db()
 
-    save_db_unlocked()
-
-
-def get_user(uid: int | str) -> dict | None:
-    return DB["users"].get(key(uid))
-
-
-async def ensure_user(tg) -> dict:
+async def ensure_user(tg):
     async with DB_LOCK:
-        uid = key(tg.id)
-        is_owner = int(tg.id) == ADMIN_ID
-
+        uid, own = key(tg.id), int(tg.id) == ADMIN_ID
         if uid not in DB["users"]:
-            if is_owner:
-                order = 1
-            else:
-                order = max(2, int(DB["next_order"]))
-                while str(order) in DB["code_map"]:
-                    order += 1
-                DB["next_order"] = order + 1
-                DB["next_code"] = DB["next_order"]
-
-            code = str(order)
-            user = {
-                "id": tg.id,
-                "code_num": order,
-                "name": tg.full_name or "بازیکن",
-                "username": tg.username or "",
-                "score": 0,
-                "wins": 0,
-                "losses": 0,
-                "draws": 0,
-                "games": 0,
-                "banned": False,
-                "code": code,
-                "order": order,
-                "joined_at": now(),
-                "restricted": False,
-                "referrals": 0,
-                "referred_by": None,
-            }
-            DB["users"][uid] = user
-            DB["code_map"][code] = uid
+            o = 1 if own else max(2, int(DB["next_order"]))
+            while not own and str(o) in DB["code_map"]: o += 1
+            if not own: DB["next_order"] = DB["next_code"] = o + 1
+            DB["users"][uid] = {"id":tg.id,"code_num":o,"name":tg.full_name or "بازیکن","username":tg.username or "","score":0,"wins":0,"losses":0,"draws":0,"games":0,"banned":False,"code":str(o),"order":o,"joined_at":now(),"restricted":False,"referrals":0,"referred_by":None}
+            DB["code_map"][str(o)] = uid
         else:
-            user = DB["users"][uid]
-            user["name"] = tg.full_name or "بازیکن"
-            user["username"] = tg.username or ""
-            if is_owner:
-                user["order"] = 1
-                user["code_num"] = 1
-                user["code"] = "1"
-                DB["code_map"]["1"] = uid
+            u = DB["users"][uid]; u["name"] = tg.full_name or "بازیکن"; u["username"] = tg.username or ""
+            if own: u["order"] = u["code_num"] = 1; u["code"] = "1"; DB["code_map"]["1"] = uid
+        save_db(); return DB["users"][uid]
 
-        save_db_unlocked()
-        return DB["users"][uid]
+is_blocked = lambda uid: int(uid) in [int(x) for x in DB["blocked"]] or bool((get_user(uid) or {}).get("restricted") or (get_user(uid) or {}).get("banned"))
+active_game = lambda uid: any(not g.get("ended") and int(uid) in g.get("player_ids", []) for g in GAMES.values())
 
+def bj_total(cards):
+    t = a = 0
+    for c in cards:
+        r = c[:-1]
+        if r == "A": t += 11; a += 1
+        elif r in ("K","Q","J"): t += 10
+        else: t += int(r)
+    while t > 21 and a: t -= 10; a -= 1
+    return t
 
-def is_admin(uid: int) -> bool:
-    return int(uid) == ADMIN_ID
+def winner(b):
+    for x,y,z in LINES:
+        if b[x] and b[x] == b[y] == b[z]: return b[x]
+    return None
 
+def ai_move(b):
+    empty = [i for i, v in enumerate(b) if not v]
+    if not empty: return None
+    for mark in ("O", "X"):
+        for i in empty:
+            b[i] = mark
+            if winner(b) == mark: b[i] = ""; return i
+            b[i] = ""
+    return 4 if 4 in empty else random.choice(empty)
 
-def is_blocked(uid: int) -> bool:
-    user = get_user(uid)
-    return (
-        int(uid) in [int(x) for x in DB["blocked"]]
-        or bool(user and (user.get("restricted") or user.get("banned")))
-    )
-
-
-def enabled() -> bool:
-    return bool(DB["settings"].get("enabled", True))
-
-
-def active_game(uid: int) -> bool:
-    return any(
-        not game.get("ended") and int(uid) in [int(x) for x in game["players"].values()]
-        for game in GAMES.values()
-    )
-
-
-def verify_init_data(init_data: str) -> dict | None:
-    if not init_data or not BOT_TOKEN:
-        return None
-    pairs = dict(parse_qsl(init_data, keep_blank_values=True))
-    received_hash = pairs.pop("hash", None)
-    if not received_hash:
-        return None
-    check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
-    secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
-    computed_hash = hmac.new(secret_key, check_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(computed_hash, received_hash):
-        return None
-    user_raw = pairs.get("user")
-    if not user_raw:
-        return None
-    try:
-        return json.loads(user_raw)
-    except Exception:
-        return None
-
-
-def main_keyboard(uid: int) -> InlineKeyboardMarkup:
+def kb_main(uid):
     rows = []
-    if WEB_APP_URL:
-        rows.append([
-            InlineKeyboardButton(
-                "🚀 باز کردن مینی‌اپ نئونی",
-                web_app=WebAppInfo(url=WEB_APP_URL),
-            )
-        ])
-    rows.extend([
-        [InlineKeyboardButton("🤖 بازی با هوش مصنوعی", callback_data="ai")],
-        [
-            InlineKeyboardButton("🌐 بازی آنلاین", callback_data="online"),
-            InlineKeyboardButton("👤 پروفایل من", callback_data="profile"),
-        ],
-        [
-            InlineKeyboardButton("🏆 رتبه‌بندی", callback_data="leaderboard"),
-            InlineKeyboardButton("ℹ️ راهنما", callback_data="help"),
-        ],
-    ])
-    if is_admin(uid):
-        rows.append([InlineKeyboardButton("⚙️ پنل مدیریت", callback_data="admin")])
+    if WEB_APP_URL: rows.append([InlineKeyboardButton("🚀 مینی‌اپ", web_app=WebAppInfo(url=WEB_APP_URL))])
+    rows += [
+        [InlineKeyboardButton("🟥 دوز", callback_data="menu:dooz"), InlineKeyboardButton("🃏 بلک‌جک ۲۱", callback_data="menu:bj")],
+        [InlineKeyboardButton("👤 پروفایل", callback_data="profile"), InlineKeyboardButton("🏆 رتبه‌بندی", callback_data="top")],
+    ]
+    if is_admin(uid): rows.append([InlineKeyboardButton("⚙️ مدیریت", callback_data="admin")])
     return InlineKeyboardMarkup(rows)
 
+kb_back = lambda t="home": InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data=t)]])
 
-def back_keyboard(target: str = "home") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data=target)]])
-
-
-def winner(board: list[str]):
-    for line in WIN_LINES:
-        a, b, c = line
-        if board[a] and board[a] == board[b] == board[c]:
-            return board[a], line
-    return None, None
-
-
-def minimax(board: list[str], ai_turn: bool, depth: int = 0) -> int:
-    w, _ = winner(board)
-    if w == "O":
-        return 10 - depth
-    if w == "X":
-        return depth - 10
-    if all(board):
-        return 0
-
-    best = -100 if ai_turn else 100
-    for i in range(9):
-        if not board[i]:
-            board[i] = "O" if ai_turn else "X"
-            score = minimax(board, not ai_turn, depth + 1)
-            board[i] = ""
-            best = max(best, score) if ai_turn else min(best, score)
-    return best
-
-
-def ai_move(board: list[str]) -> int | None:
-    if board.count("") == 9:
-        return random.choice([0, 2, 4, 6, 8])
-    best = -10000
-    moves: list[int] = []
-    for i in range(9):
-        if not board[i]:
-            board[i] = "O"
-            score = minimax(board, False)
-            board[i] = ""
-            if score > best:
-                best = score
-                moves = [i]
-            elif score == best:
-                moves.append(i)
-    return random.choice(moves) if moves else None
-
-
-def board_keyboard(game: dict) -> InlineKeyboardMarkup:
-    rows = []
-    for r in range(3):
-        row = []
-        for c in range(3):
-            i = r * 3 + c
-            val = game["board"][i]
-            mark = "🟥" if val == "X" else ("🟩" if val == "O" else "⬛")
-            row.append(InlineKeyboardButton(mark, callback_data=f"move:{game['id']}:{i}"))
-        rows.append(row)
-    rows.append([InlineKeyboardButton("❌ خروج از بازی", callback_data=f"quit:{game['id']}")])
-    return InlineKeyboardMarkup(rows)
-
-
-def create_game(x_id: int, o_id: int, mode: str) -> dict:
+def create_game(p1, p2, mode, gt):
     gid = secrets.token_hex(4).upper()
-    game = {
-        "id": gid,
-        "mode": mode,
-        "players": {"X": int(x_id), "O": int(o_id)},
-        "board": [""] * 9,
-        "turn": int(x_id),
-        "ended": False,
-        "stats_done": False,
-        "created_at": now(),
-        "result_text": "",
-    }
-    GAMES[gid] = game
-    GAME_MSGS[gid] = {}
-    if mode == "online":
-        DB["games"][gid] = game
-        save_db_unlocked()
-    return game
-
-
-def finish_stats(game: dict, result: str) -> None:
-    if game.get("stats_done"):
-        return
-    game["stats_done"] = True
-
-    x = get_user(game["players"]["X"])
-    o = get_user(game["players"]["O"])
-    if not x:
-        return
-
-    x["games"] += 1
-    if game["mode"] == "ai":
-        if result == "X":
-            x["wins"] += 1
-            x["score"] += 10
-            game["result_text"] = "🏆 شما برنده شدید!"
-        elif result == "O":
-            x["losses"] += 1
-            x["score"] = max(0, x["score"] - 3)
-            game["result_text"] = "🤖 هوش مصنوعی برنده شد."
-        else:
-            x["draws"] += 1
-            x["score"] += 2
-            game["result_text"] = "🤝 بازی مساوی شد."
-        save_db_unlocked()
-        return
-
-    if not o:
-        return
-
-    o["games"] += 1
-    if result == "X":
-        x["wins"] += 1
-        x["score"] += 10
-        o["losses"] += 1
-        o["score"] = max(0, o["score"] - 3)
-        game["result_text"] = f"🏆 {x['name']} برنده شد!"
-    elif result == "O":
-        o["wins"] += 1
-        o["score"] += 10
-        x["losses"] += 1
-        x["score"] = max(0, x["score"] - 3)
-        game["result_text"] = f"🏆 {o['name']} برنده شد!"
+    pids = [int(p1)] if p2 == -1 else [int(p1), int(p2)]
+    if gt == "dooz": st = {"players":{"X":int(p1),"O":int(p2)},"board":[""]*9,"turn":int(p1)}
     else:
-        x["draws"] += 1
-        o["draws"] += 1
-        x["score"] += 2
-        o["score"] += 2
-        game["result_text"] = "🤝 بازی مساوی شد."
-    save_db_unlocked()
+        d = new_deck()
+        st = {"deck":d,"hands":{str(p1):[d.pop(),d.pop()],str(p2):[d.pop(),d.pop()]},"stood":[],"turn":int(p1)}
+    g = {"id":gid,"game_type":gt,"mode":mode,"player_ids":pids,"players":{"X":int(p1),"O":int(p2)},"state":st,"board":st.get("board",[""]*9),"turn":int(p1),"ended":False,"stats_done":False,"result_text":""}
+    GAMES[gid] = g; GAME_MSGS[gid] = {}
+    if mode == "online": DB["games"][gid] = g; save_db()
+    return g
 
+def finish_stats(g, win_uid):
+    if g.get("stats_done"): return
+    g["stats_done"] = True
+    pids = g["player_ids"]; u1 = get_user(pids[0])
+    if not u1: return
+    u1["games"] += 1
+    if len(pids) == 1:
+        if win_uid == pids[0]: u1["wins"]+=1; u1["score"]+=10; g["result_text"]="🏆 بردی!"
+        elif win_uid is None: u1["draws"]+=1; u1["score"]+=2; g["result_text"]="🤝 مساوی."
+        else: u1["losses"]+=1; u1["score"]=max(0,u1["score"]-3); g["result_text"]="🤖 دیلر برد."
+        save_db(); return
+    u2 = get_user(pids[1])
+    if not u2: return
+    u2["games"] += 1
+    if win_uid == pids[0]: u1["wins"]+=1; u1["score"]+=10; u2["losses"]+=1; u2["score"]=max(0,u2["score"]-3); g["result_text"]=f"🏆 {u1['name']} برد!"
+    elif win_uid == pids[1]: u2["wins"]+=1; u2["score"]+=10; u1["losses"]+=1; u1["score"]=max(0,u1["score"]-3); g["result_text"]=f"🏆 {u2['name']} برد!"
+    else: u1["draws"]+=1; u2["draws"]+=1; u1["score"]+=2; u2["score"]+=2; g["result_text"]="🤝 مساوی."
+    save_db()
 
-def status_text(game: dict) -> str:
-    x = get_user(game["players"]["X"])
-    o = get_user(game["players"]["O"])
-    xn = x["name"] if x else "بازیکن 🟥"
-    on = o["name"] if o else "هوش مصنوعی"
+def render_game(g, uid):
+    gt, lbl, pids = g["game_type"], LABELS[g["game_type"]], g["player_ids"]
+    names = [get_user(p)["name"] if get_user(p) else ("هوش مصنوعی" if p==-1 else "بازیکن") for p in pids]
+    if g["ended"]: return f"{lbl}\n{' vs '.join(names)}\n\n{g['result_text']}", kb_back("home")
+    st = g["state"]; tu = get_user(st["turn"]); tn = tu["name"] if tu else "بازیکن"
+    if gt == "dooz":
+        b = st["board"]
+        rows = [[InlineKeyboardButton("🟥" if b[r*3+c]=="X" else ("🟩" if b[r*3+c]=="O" else "⬛"), callback_data=f"move:{g['id']}:{r*3+c}") for c in range(3)] for r in range(3)]
+        rows.append([InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")])
+        return f"{lbl} ({g['id']})\nنوبت: {tn}", InlineKeyboardMarkup(rows)
+    mc = st["hands"].get(str(uid), [])
+    opp_txt = f"{st['hands']['-1'][0]} 🂠" if len(pids)==1 else "حریف در حال بازی"
+    return f"{lbl} ({g['id']})\n{opp_txt}\nشما: {' '.join(mc)} ({bj_total(mc)})\nنوبت: {tn}", InlineKeyboardMarkup([[InlineKeyboardButton("➕ کارت", callback_data=f"move:{g['id']}:hit"), InlineKeyboardButton("✋ توقف", callback_data=f"move:{g['id']}:stand")],[InlineKeyboardButton("❌ خروج", callback_data=f"quit:{g['id']}")]])
 
-    if game["ended"]:
-        return f"🎮 بازی تمام شد\n\n🟥 {xn}\n🟩 {on}\n\n{game['result_text']}"
-
-    current = get_user(game["turn"])
-    turn_name = current["name"] if current else "بازیکن"
-    return f"🎮 بازی دوز ایران\n\n🟥 X: {xn}\n🟩 O: {on}\n\nنوبت: {turn_name}"
-
-
-def game_payload(game: dict) -> dict:
-    return {
-        "type": "state",
-        "game": {
-            "id": game["id"],
-            "board": game["board"],
-            "turn": game["turn"],
-            "players": game["players"],
-            "ended": game["ended"],
-            "result_text": game["result_text"],
-        },
-    }
-
-
-async def ws_broadcast(gid: str, payload: dict) -> None:
-    clients = WS_CLIENTS.get(gid, set())
-    dead = set()
-    for ws in clients:
+async def send_game(ctx, g):
+    mm = GAME_MSGS.setdefault(g["id"], {})
+    for pid in g["player_ids"]:
+        if pid == -1: continue
+        txt, kb = render_game(g, pid)
         try:
-            await ws.send_json(payload)
+            if pid in mm: await ctx.bot.edit_message_text(chat_id=pid, message_id=mm[pid], text=txt, reply_markup=kb)
+            else: mm[pid] = (await ctx.bot.send_message(chat_id=pid, text=txt, reply_markup=kb)).message_id
         except Exception:
-            dead.add(ws)
-    clients.difference_update(dead)
+            try: mm[pid] = (await ctx.bot.send_message(chat_id=pid, text=txt, reply_markup=kb)).message_id
+            except Exception: pass
 
-
-async def apply_move(gid: str, uid: int, pos: int) -> bool:
+async def apply_move(gid, uid, act):
     async with DB_LOCK:
-        game = GAMES.get(gid)
-        if (
-            not game
-            or game.get("ended")
-            or uid != game["turn"]
-            or pos not in range(9)
-            or game["board"][pos]
-        ):
-            return False
-
-        mark = "X" if game["players"]["X"] == uid else "O"
-        game["board"][pos] = mark
-        w, _ = winner(game["board"])
-
-        if w:
-            game["ended"] = True
-            finish_stats(game, w)
-        elif all(game["board"]):
-            game["ended"] = True
-            finish_stats(game, "D")
+        g = GAMES.get(gid)
+        if not g or g.get("ended") or uid not in g["player_ids"]: return False, "بازی فعال نیست."
+        st, pids = g["state"], g["player_ids"]
+        if uid != st["turn"]: return False, "نوبت شما نیست."
+        opp = pids[1] if len(pids)>1 and pids[0]==uid else (pids[0] if len(pids)>1 else -1)
+        if g["game_type"] == "dooz":
+            try: pos = int(act)
+            except ValueError: return False, "نامعتبر."
+            if pos not in range(9) or st["board"][pos]: return False, "خانه پر است."
+            st["board"][pos] = "X" if g["players"]["X"]==uid else "O"
+            w = winner(st["board"])
+            if w: g["ended"] = True; finish_stats(g, g["players"][w])
+            elif all(st["board"]): g["ended"] = True; finish_stats(g, None)
+            elif g["mode"] == "ai":
+                ap = ai_move(st["board"])
+                if ap is not None: st["board"][ap] = "O"
+                w2 = winner(st["board"])
+                if w2: g["ended"] = True; finish_stats(g, g["players"][w2])
+                elif all(st["board"]): g["ended"] = True; finish_stats(g, None)
+            else: st["turn"] = opp
+            g["board"], g["turn"] = st["board"], st["turn"]
         else:
-            game["turn"] = game["players"]["O"] if mark == "X" else game["players"]["X"]
-
-        if game["mode"] == "online":
-            DB["games"][gid] = game
-            save_db_unlocked()
-
-    await ws_broadcast(gid, game_payload(game))
-    return True
-
-
-def home_text(user: dict) -> str:
-    return (
-        f"سلام {user['name']} 👋\n"
-        "به ربات دوز ایران خوش آمدی.\n\n"
-        f"کد بازیکن: #{user['code']}\n"
-        f"شماره ثبت‌نام: {user['order']}"
-    )
-
-
-async def send_game(context: ContextTypes.DEFAULT_TYPE, game: dict) -> None:
-    gid = game["id"]
-    msg_map = GAME_MSGS.setdefault(gid, {})
-    markup = board_keyboard(game) if not game["ended"] else back_keyboard()
-    text = status_text(game)
-
-    for player_id in game["players"].values():
-        if player_id == -1:
-            continue
-        mid = msg_map.get(player_id)
-        try:
-            if mid:
-                await context.bot.edit_message_text(
-                    chat_id=player_id,
-                    message_id=mid,
-                    text=text,
-                    reply_markup=markup,
-                )
+            if act == "hit":
+                if not st["deck"]: st["deck"] = new_deck()
+                st["hands"][str(uid)].append(st["deck"].pop())
+                if bj_total(st["hands"][str(uid)]) > 21: g["ended"] = True; finish_stats(g, opp)
             else:
-                sent = await context.bot.send_message(
-                    chat_id=player_id,
-                    text=text,
-                    reply_markup=markup,
-                )
-                msg_map[player_id] = sent.message_id
-        except Exception:
-            try:
-                sent = await context.bot.send_message(
-                    chat_id=player_id,
-                    text=text,
-                    reply_markup=markup,
-                )
-                msg_map[player_id] = sent.message_id
-            except Exception:
-                log.exception("Game update failed")
+                if opp == -1:
+                    dh = st["hands"]["-1"]
+                    while bj_total(dh) < 17: dh.append(st["deck"].pop() if st["deck"] else new_deck().pop())
+                    ps, ds = bj_total(st["hands"][str(uid)]), bj_total(dh)
+                    g["ended"] = True; finish_stats(g, uid if (ds>21 or ps>ds) else (None if ps==ds else -1))
+                else:
+                    if uid not in st["stood"]: st["stood"].append(uid)
+                    if len(st["stood"]) >= 2:
+                        s0, s1 = bj_total(st["hands"][str(pids[0])]), bj_total(st["hands"][str(pids[1])])
+                        g["ended"] = True; finish_stats(g, None if (s0>21 and s1>21) or s0==s1 else (pids[0] if s1>21 or (s0<=21 and s0>s1) else pids[1]))
+                    else: st["turn"] = opp
+        if g["mode"] == "online": DB["games"][gid] = g; save_db()
+    return True, "ok"
 
-
-async def join_room(uid: int, code: str, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def join_room(uid, code, upd, ctx):
     async with DB_LOCK:
-        room = DB["rooms"].get(code)
-        if not room:
-            await update.message.reply_text("❌ کد اتاق معتبر نیست.")
-            return
-        host = int(room["host"])
-        if host == uid:
-            await update.message.reply_text("نمی‌توانی وارد اتاق خودت شوی.")
-            return
-        target = room.get("target")
-        if target is not None and int(target) != uid:
-            await update.message.reply_text("⛔ این اتاق مخصوص بازیکن دیگری است.")
-            return
-        if is_blocked(host) or is_blocked(uid):
-            await update.message.reply_text("⛔ یکی از بازیکنان محدود شده است.")
-            return
-        if active_game(uid) or active_game(host):
-            await update.message.reply_text("یکی از بازیکنان بازی فعال دارد.")
-            return
-        if not get_user(host):
-            await update.message.reply_text("سازنده اتاق پیدا نشد.")
-            return
+        r = DB["rooms"].get(code)
+        if not r: await upd.message.reply_text("❌ کد نامعتبر است."); return
+        host, gt = int(r["host"]), r.get("game_type","dooz")
+        if host == uid or active_game(uid) or active_game(host): await upd.message.reply_text("❌ امکان ورود نیست."); return
+        del DB["rooms"][code]; g = create_game(host, uid, "online", gt); save_db()
+    await upd.message.reply_text(f"✅ وارد {LABELS[gt]} شدی."); await send_game(ctx, g)
 
-        del DB["rooms"][code]
-        game = create_game(host, uid, "online")
-        save_db_unlocked()
+async def start(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    tg = upd.effective_user
+    if not tg or not upd.message or is_blocked(tg.id): return
+    if not enabled() and not is_admin(tg.id): await upd.message.reply_text("⏸ ربات خاموش است."); return
+    u = await ensure_user(tg)
+    if ctx.args and ctx.args[0].startswith("room_"): await join_room(tg.id, ctx.args[0][5:], upd, ctx); return
+    await upd.message.reply_text(f"سلام {u['name']} 👋\nکد: #{u['code']}", reply_markup=kb_main(tg.id))
 
-    await update.message.reply_text("✅ وارد بازی شدی؛ شما 🟩 O هستی.")
-    await send_game(context, game)
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    tg = update.effective_user
-    if not tg or not update.message:
-        return
-    if is_blocked(tg.id):
-        await update.message.reply_text("⛔ دسترسی مسدود است.")
-        return
-    if not enabled() and not is_admin(tg.id):
-        await update.message.reply_text("⏸ ربات موقتاً غیرفعال است.")
-        return
-
-    user = await ensure_user(tg)
-
-    if context.args:
-        arg = context.args[0]
-        if arg.startswith("room_"):
-            await join_room(tg.id, arg[5:], update, context)
-            return
-        if arg.startswith("ref_"):
-            code = arg[4:].upper()
-            ref_id = DB["code_map"].get(code)
-            if ref_id and ref_id != key(tg.id) and not user.get("referred_by"):
-                async with DB_LOCK:
-                    user["referred_by"] = int(ref_id)
-                    ref = get_user(int(ref_id))
-                    if ref:
-                        ref["referrals"] += 1
-                        ref["score"] += 5
-                    save_db_unlocked()
-
-    await update.message.reply_text(home_text(user), reply_markup=main_keyboard(tg.id))
-
-
-async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(
-        "📘 راهنمای دوز ایران\n\n"
-        "🤖 بازی هوش مصنوعی: بازی با کامپیوتر\n"
-        "🌐 بازی آنلاین: بازی با دوست\n\n"
-        "🟥 X شروع‌کننده است.\n"
-        "سه علامت متوالی برنده است.\n"
-        "مساوی: پر شدن صفحه بدون برنده."
-    )
-
-
-async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    q = update.callback_query
-    uid = q.from_user.id
-    data = q.data or ""
-    await q.answer()
-
-    if is_blocked(uid):
-        await q.edit_message_text("⛔ دسترسی مسدود است.")
-        return
-    if not get_user(uid):
-        await ensure_user(q.from_user)
-    if not enabled() and not is_admin(uid):
-        await q.answer("ربات غیرفعال است.", show_alert=True)
-        return
-
-    if data == "home":
-        await q.edit_message_text(home_text(get_user(uid)), reply_markup=main_keyboard(uid))
-        return
-    if data == "help":
-        await q.edit_message_text(
-            "📘 در هر نوبت یک خانه خالی را انتخاب کن.\nسه علامت در یک ردیف، ستون یا قطر برنده است.",
-            reply_markup=back_keyboard(),
-        )
-        return
-    if data == "profile":
-        u = get_user(uid)
-        bot = await context.bot.get_me()
-        link = f"https://t.me/{bot.username}?start=ref_{u['code']}"
-        await q.edit_message_text(
-            f"👤 {u['name']}\n\nکد: #{u['code']}\nامتیاز: {u['score']}\n"
-            f"بازی‌ها: {u['games']}\nبرد: {u['wins']}\nباخت: {u['losses']}\n"
-            f"مساوی: {u['draws']}\nدعوت‌ها: {u['referrals']}\n\nلینک دعوت:\n{link}",
-            reply_markup=back_keyboard(),
-        )
-        return
-    if data == "leaderboard":
-        users = sorted(
-            DB["users"].values(),
-            key=lambda u: (u.get("score", 0), u.get("wins", 0)),
-            reverse=True,
-        )[:10]
-        lines = ["🏆 ۱۰ بازیکن برتر\n"]
-        for i, user in enumerate(users, 1):
-            lines.append(f"{i}. {user['name']} (#{user['code']}) — {user['score']} امتیاز")
-        await q.edit_message_text("\n".join(lines), reply_markup=back_keyboard())
-        return
-    if data == "ai":
-        if active_game(uid):
-            await q.answer("بازی فعال داری.", show_alert=True)
-            return
-        game = create_game(uid, -1, "ai")
-        GAME_MSGS[game["id"]][uid] = q.message.message_id
-        await q.edit_message_text(
-            status_text(game),
-            reply_markup=board_keyboard(game),
-        )
-        return
-    if data == "online":
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("➕ ساخت اتاق", callback_data="create_room")],
-            [InlineKeyboardButton("🔑 ورود با کد", callback_data="enter_room")],
-            [InlineKeyboardButton("👤 بازی با کد بازیکن", callback_data="player_code")],
-            [InlineKeyboardButton("🔙 بازگشت", callback_data="home")],
-        ])
-        await q.edit_message_text("🌐 بازی آنلاین", reply_markup=kb)
-        return
-    if data == "create_room":
-        if active_game(uid):
-            await q.answer("بازی فعال داری.", show_alert=True)
-            return
+async def callback(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    q = upd.callback_query; uid, d = q.from_user.id, q.data or ""; await q.answer()
+    if is_blocked(uid): return
+    if not get_user(uid): await ensure_user(q.from_user)
+    if d == "home": u = get_user(uid); await q.edit_message_text(f"سلام {u['name']} 👋\nکد: #{u['code']}", reply_markup=kb_main(uid)); return
+    if d == "profile": u = get_user(uid); await q.edit_message_text(f"👤 {u['name']}\nکد: #{u['code']}\nامتیاز: {u['score']}\nبرد: {u['wins']} | باخت: {u['losses']} | مساوی: {u['draws']}", reply_markup=kb_back()); return
+    if d == "top":
+        users = sorted(DB["users"].values(), key=lambda x: (x.get("score",0), x.get("wins",0)), reverse=True)[:10]
+        await q.edit_message_text("🏆 برترها\n" + "\n".join(f"{i}. {u['name']} (#{u['code']}) — {u['score']}" for i,u in enumerate(users,1)), reply_markup=kb_back()); return
+    if d.startswith("menu:"):
+        gt = d.split(":",1)[1]
+        await q.edit_message_text(f"{LABELS[gt]}:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🤖 تک‌نفره", callback_data=f"solo:{gt}"), InlineKeyboardButton("🌐 آنلاین", callback_data=f"online:{gt}")],[InlineKeyboardButton("🔙 بازگشت", callback_data="home")]])); return
+    if d.startswith("solo:"):
+        gt = d.split(":",1)[1]
+        if active_game(uid): await q.answer("بازی فعال داری.", show_alert=True); return
+        g = create_game(uid, -1, "ai", gt); GAME_MSGS[g["id"]][uid] = q.message.message_id
+        txt, kb = render_game(g, uid); await q.edit_message_text(txt, reply_markup=kb); return
+    if d.startswith("online:"):
+        gt = d.split(":",1)[1]; ctx.user_data["gt"] = gt
+        await q.edit_message_text(f"🌐 {LABELS[gt]}", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("➕ ساخت اتاق", callback_data=f"mkroom:{gt}"), InlineKeyboardButton("🔑 ورود با کد", callback_data="wait:room")],[InlineKeyboardButton("👤 دعوت با کد بازیکن", callback_data="wait:code")],[InlineKeyboardButton("🔙 بازگشت", callback_data=f"menu:{gt}")]])); return
+    if d.startswith("mkroom:"):
+        gt = d.split(":",1)[1]
         async with DB_LOCK:
-            code = str(random.randint(100000, 999999))
-            while code in DB["rooms"]:
-                code = str(random.randint(100000, 999999))
-            DB["rooms"][code] = {"host": uid, "created_at": now()}
-            save_db_unlocked()
-        bot = await context.bot.get_me()
-        link = f"https://t.me/{bot.username}?start=room_{code}"
-        await q.edit_message_text(
-            f"✅ اتاق ساخته شد.\n\nکد: {code}\n\nلینک:\n{link}",
-            reply_markup=back_keyboard("online"),
-        )
+            code = str(random.randint(100000,999999))
+            DB["rooms"][code] = {"host":uid,"created_at":now(),"game_type":gt}; save_db()
+        b = await ctx.bot.get_me()
+        await q.edit_message_text(f"کد اتاق: {code}\nhttps://t.me/{b.username}?start=room_{code}", reply_markup=kb_back(f"online:{gt}")); return
+    if d.startswith("wait:"):
+        ctx.user_data["wait"] = d.split(":",1)[1]; await q.edit_message_text("کد را بفرست."); return
+    if d.startswith("inv_dec:"):
+        code = d.split(":",1)[1]
+        async with DB_LOCK: r = DB["rooms"].pop(code, None); save_db()
+        await q.edit_message_text("❌ رد شد.")
+        if r:
+            try: await ctx.bot.send_message(int(r["host"]), "❌ حریف رد کرد.")
+            except Exception: pass
         return
-    if data in ("enter_room", "player_code"):
-        context.user_data["awaiting"] = data
-        msg = "کد ۶ رقمی اتاق را ارسال کن." if data == "enter_room" else "کد بازیکن دوستت را ارسال کن."
-        await q.edit_message_text(msg, reply_markup=back_keyboard("online"))
-        return
-    if data.startswith("inv_dec:"):
-        code = data.split(":", 1)[1]
+    if d.startswith("inv_acc:"):
+        code = d.split(":",1)[1]
         async with DB_LOCK:
-            room = DB["rooms"].pop(code, None)
-            save_db_unlocked()
-        await q.edit_message_text("❌ درخواست بازی رد شد.")
-        if room:
-            try:
-                await context.bot.send_message(int(room["host"]), "❌ حریف درخواست بازی را رد کرد.")
-            except Exception:
-                pass
+            r = DB["rooms"].get(code)
+            if not r: await q.edit_message_text("❌ منقضی شد."); return
+            host, gt = int(r["host"]), r.get("game_type","dooz")
+            del DB["rooms"][code]; g = create_game(host, uid, "online", gt); save_db()
+        await q.edit_message_text("✅ شروع شد."); await send_game(ctx, g); return
+    if d.startswith("move:"):
+        _, gid, act = d.split(":",2); ok, err = await apply_move(gid, uid, act)
+        if not ok: await q.answer(err, show_alert=True); return
+        g = GAMES.get(gid) or DB["games"].get(gid)
+        if g: GAME_MSGS.setdefault(gid,{})[uid] = q.message.message_id; await send_game(ctx, g)
         return
-    if data.startswith("inv_acc:"):
-        code = data.split(":", 1)[1]
-        async with DB_LOCK:
-            room = DB["rooms"].get(code)
-            if not room:
-                await q.edit_message_text("❌ این دعوت منقضی شده است.")
-                return
-            host = int(room["host"])
-            if active_game(uid) or active_game(host):
-                await q.edit_message_text("⚠️ یکی از بازیکنان بازی فعال دارد.")
-                return
-            del DB["rooms"][code]
-            game = create_game(host, uid, "online")
-            save_db_unlocked()
-        await q.edit_message_text("✅ بازی شروع شد؛ شما 🟩 O هستید.")
-        await send_game(context, game)
-        return
-    if data.startswith("move:"):
-        _, gid, pos_s = data.split(":")
-        pos = int(pos_s)
-        game = GAMES.get(gid)
-        if not game or game["ended"] or uid not in game["players"].values():
-            await q.answer("بازی فعال نیست.", show_alert=True)
-            return
-        if game["mode"] == "ai":
-            if uid != game["turn"] or pos not in range(9) or game["board"][pos]:
-                await q.answer("حرکت نامعتبر است.", show_alert=True)
-                return
-            game["board"][pos] = "X"
-            w, _ = winner(game["board"])
-            if w:
-                game["ended"] = True
-                finish_stats(game, w)
-            elif all(game["board"]):
-                game["ended"] = True
-                finish_stats(game, "D")
-            else:
-                ai_pos = ai_move(game["board"])
-                if ai_pos is not None:
-                    game["board"][ai_pos] = "O"
-                w, _ = winner(game["board"])
-                if w:
-                    game["ended"] = True
-                    finish_stats(game, w)
-                elif all(game["board"]):
-                    game["ended"] = True
-                    finish_stats(game, "D")
-            await q.edit_message_text(
-                status_text(game),
-                reply_markup=board_keyboard(game) if not game["ended"] else back_keyboard(),
-            )
-        else:
-            if await apply_move(gid, uid, pos):
-                GAME_MSGS.setdefault(gid, {})[uid] = q.message.message_id
-                await send_game(context, game)
-            else:
-                await q.answer("حرکت نامعتبر است.", show_alert=True)
-        return
-    if data.startswith("quit:"):
-        gid = data.split(":")[1]
-        game = GAMES.get(gid)
-        if game and uid in game["players"].values():
+    if d.startswith("quit:"):
+        gid = d.split(":",1)[1]; g = GAMES.get(gid)
+        if g and uid in g["player_ids"]:
+            opp = next((p for p in g["player_ids"] if p != uid), None)
             async with DB_LOCK:
-                game["ended"] = True
-                game["result_text"] = "بازی با خروج بازیکن متوقف شد."
-                DB["games"][gid] = game
-                save_db_unlocked()
-            await send_game(context, game)
-        await q.edit_message_text("از بازی خارج شدی.", reply_markup=main_keyboard(uid))
-        return
-    if data == "admin" and is_admin(uid):
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("📊 وضعیت", callback_data="admin_status")],
-            [InlineKeyboardButton("🔄 روشن / خاموش", callback_data="admin_toggle")],
-            [InlineKeyboardButton("➕ افزایش امتیاز", callback_data="admin_score")],
-            [InlineKeyboardButton("♻️ صفر کردن آمار", callback_data="admin_reset")],
-            [InlineKeyboardButton("🚫 محدودیت", callback_data="admin_restrict")],
-            [InlineKeyboardButton("🔙 بازگشت", callback_data="home")],
-        ])
-        await q.edit_message_text("⚙️ پنل مدیریت", reply_markup=kb)
-        return
-    if data.startswith("admin_") and not is_admin(uid):
-        return
-    if data == "admin_status":
-        await q.edit_message_text(
-            f"کاربران: {len(DB['users'])}\nبازی‌های فعال: {sum(not g['ended'] for g in GAMES.values())}\nاتاق‌ها: {len(DB['rooms'])}",
-            reply_markup=back_keyboard("admin"),
-        )
-        return
-    if data == "admin_toggle":
+                g["ended"] = True; g["result_text"] = "خروج بازیکن."
+                if opp and g["mode"]=="online": finish_stats(g, opp)
+                DB["games"][gid] = g; save_db()
+            await send_game(ctx, g)
+        await q.edit_message_text("خارج شدی.", reply_markup=kb_main(uid)); return
+    if d == "admin" and is_admin(uid):
+        await q.edit_message_text("⚙️ مدیریت", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔄 روشن/خاموش", callback_data="tog"), InlineKeyboardButton("🔙 بازگشت", callback_data="home")]])); return
+    if d == "tog" and is_admin(uid):
+        async with DB_LOCK: DB["settings"]["enabled"] = not enabled(); save_db()
+        await q.edit_message_text(f"وضعیت: {'روشن' if enabled() else 'خاموش'}", reply_markup=kb_back("admin")); return
+
+async def text_msg(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    uid, txt = upd.effective_user.id, (upd.message.text or "").strip()
+    if is_blocked(uid): return
+    w = ctx.user_data.pop("wait", None); gt = ctx.user_data.get("gt", "dooz")
+    if w == "room": await join_room(uid, txt, upd, ctx); return
+    if w == "code":
+        tid = DB["code_map"].get(txt.upper())
+        if not tid or int(tid)==uid or active_game(uid) or active_game(int(tid)): await upd.message.reply_text("❌ امکان دعوت نیست."); return
+        tid = int(tid)
         async with DB_LOCK:
-            DB["settings"]["enabled"] = not enabled()
-            save_db_unlocked()
-        await q.edit_message_text(f"ربات {'روشن' if enabled() else 'خاموش'} شد.", reply_markup=back_keyboard("admin"))
-        return
-    if data in ("admin_score", "admin_reset", "admin_restrict"):
-        PENDING[uid] = data
-        prompts = {
-            "admin_score": "شناسه تلگرام و مقدار امتیاز را بفرست.\nمثال: 123456789 10",
-            "admin_reset": "شناسه عددی تلگرام را بفرست.",
-            "admin_restrict": "شناسه عددی تلگرام را بفرست.",
-        }
-        await q.edit_message_text(prompts[data])
-
-
-async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    uid = update.effective_user.id
-    text = (update.message.text or "").strip()
-    if is_blocked(uid):
-        await update.message.reply_text("⛔ دسترسی مسدود است.")
-        return
-
-    if is_admin(uid) and uid in PENDING:
-        action = PENDING.pop(uid)
+            code = str(random.randint(100000,999999))
+            DB["rooms"][code] = {"host":uid,"created_at":now(),"target":tid,"game_type":gt}; save_db()
+        s = get_user(uid)
         try:
-            async with DB_LOCK:
-                if action == "admin_score":
-                    target_s, amount_s = text.split(maxsplit=1)
-                    user = get_user(int(target_s))
-                    if not user:
-                        raise ValueError()
-                    user["score"] = max(0, user["score"] + int(amount_s))
-                elif action == "admin_reset":
-                    user = get_user(int(text))
-                    if not user:
-                        raise ValueError()
-                    for field in ("score", "wins", "losses", "draws", "games"):
-                        user[field] = 0
-                elif action == "admin_restrict":
-                    target = int(text)
-                    user = get_user(target)
-                    if not user:
-                        raise ValueError()
-                    user["restricted"] = not user.get("restricted", False)
-                    if user["restricted"] and target not in DB["blocked"]:
-                        DB["blocked"].append(target)
-                    elif not user["restricted"]:
-                        DB["blocked"] = [x for x in DB["blocked"] if int(x) != target]
-                save_db_unlocked()
-            await update.message.reply_text("✅ عملیات انجام شد.")
-        except Exception:
-            await update.message.reply_text("❌ اطلاعات نامعتبر است.")
+            await ctx.bot.send_message(tid, f"🎮 دعوت {LABELS[gt]} از {s['name']} (#{s['code']})", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("✅ قبول", callback_data=f"inv_acc:{code}"), InlineKeyboardButton("❌ رد", callback_data=f"inv_dec:{code}")]]))
+            await upd.message.reply_text(f"دعوت ارسال شد. کد: {code}")
+        except Exception: await upd.message.reply_text("بازیکن باید ربات را استارت کند.")
         return
+    if not get_user(uid): await ensure_user(upd.effective_user)
+    await upd.message.reply_text("/start را بزن.", reply_markup=kb_main(uid))
 
-    awaiting = context.user_data.get("awaiting")
-    if awaiting == "enter_room":
-        context.user_data.pop("awaiting", None)
-        await join_room(uid, text, update, context)
-        return
-    if awaiting == "player_code":
-        context.user_data.pop("awaiting", None)
-        target_id = DB["code_map"].get(text.upper())
-        if not target_id:
-            await update.message.reply_text("❌ کد بازیکن پیدا نشد.")
-            return
-        target_id = int(target_id)
-        if target_id == uid or active_game(uid) or active_game(target_id) or is_blocked(target_id):
-            await update.message.reply_text("امکان ساخت درخواست وجود ندارد.")
-            return
-        async with DB_LOCK:
-            code = str(random.randint(100000, 999999))
-            while code in DB["rooms"]:
-                code = str(random.randint(100000, 999999))
-            DB["rooms"][code] = {"host": uid, "created_at": now(), "target": target_id}
-            save_db_unlocked()
-        await update.message.reply_text(f"درخواست بازی ساخته شد.\nکد اتاق: {code}")
-        sender = get_user(uid)
-        invite_kb = InlineKeyboardMarkup([
-            [
-                InlineKeyboardButton("✅ قبول بازی", callback_data=f"inv_acc:{code}"),
-                InlineKeyboardButton("❌ رد کردن", callback_data=f"inv_dec:{code}"),
-            ]
-        ])
-        try:
-            await context.bot.send_message(
-                target_id,
-                f"🎮 درخواست بازی از طرف {sender['name']} (#{sender['code']})\nکد اتاق: {code}",
-                reply_markup=invite_kb,
-            )
-        except Exception:
-            await update.message.reply_text("بازیکن باید ابتدا ربات را فعال کند.")
-        return
+def verify_init_data(init_data):
+    if not init_data or not BOT_TOKEN: return None
+    p = dict(parse_qsl(init_data, keep_blank_values=True)); rh = p.pop("hash", None)
+    if not rh: return None
+    cs = "\n".join(f"{k}={v}" for k, v in sorted(p.items()))
+    sk = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(hmac.new(sk, cs.encode(), hashlib.sha256).hexdigest(), rh): return None
+    try: return json.loads(p.get("user") or "")
+    except Exception: return None
 
-    if not get_user(uid):
-        await ensure_user(update.effective_user)
-    await update.message.reply_text("برای نمایش منوی اصلی /start را بزن.", reply_markup=main_keyboard(uid))
-
-
-async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_admin(update.effective_user.id):
-        await update.message.reply_text("⛔ دسترسی ندارید.")
-        return
-    await update.message.reply_text(
-        "⚙️ پنل مدیریت",
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("پنل مدیریت", callback_data="admin")]]),
-    )
-
-
-def json_err(msg: str, status: int = 400) -> web.Response:
-    return web.json_response({"error": msg, "message": msg}, status=status)
-
-
-def auth_user(request: web.Request) -> int | None:
-    init_data = request.headers.get("X-Telegram-Init-Data") or request.query.get("initData", "")
-    tg_user = verify_init_data(init_data)
-    if not tg_user:
-        return None
-    uid = int(tg_user["id"])
-    return None if is_blocked(uid) else uid
-
-
-async def api_room_create(request: web.Request) -> web.Response:
-    uid = auth_user(request)
-    if not uid:
-        return json_err("احراز هویت نامعتبر است.", 401)
-    async with DB_LOCK:
-        code = str(random.randint(100000, 999999))
-        while code in DB["rooms"]:
-            code = str(random.randint(100000, 999999))
-        DB["rooms"][code] = {"host": uid, "created_at": now(), "game_id": None}
-        save_db_unlocked()
-    return web.json_response({"ok": True, "code": code})
-
-
-async def api_room_status(request: web.Request) -> web.Response:
-    uid = auth_user(request)
-    if not uid:
-        return json_err("احراز هویت نامعتبر است.", 401)
-    code = request.match_info["code"]
-    room = DB["rooms"].get(code)
-    if room and room.get("game_id"):
-        gid = room["game_id"]
-        game = GAMES.get(gid) or DB["games"].get(gid)
-        if game:
-            mark = "X" if game["players"]["X"] == uid else "O"
-            return web.json_response({
-                "started": True,
-                "game_id": gid,
-                "you": mark,
-                "game": game_payload(game)["game"],
-            })
-    return web.json_response({"started": False})
-
-
-async def api_room_join(request: web.Request) -> web.Response:
-    uid = auth_user(request)
-    if not uid:
-        return json_err("احراز هویت نامعتبر است.", 401)
-    body = await request.json()
-    code = str(body.get("code", "")).strip()
-    async with DB_LOCK:
-        room = DB["rooms"].get(code)
-        if not room:
-            return json_err("اتاق پیدا نشد.", 404)
-        host = int(room["host"])
-        if host == uid:
-            return json_err("نمی‌توانی وارد اتاق خودت شوی.", 400)
-        target = room.get("target")
-        if target is not None and int(target) != uid:
-            return json_err("این اتاق مخصوص بازیکن دیگری است.", 403)
-        game = create_game(host, uid, "online")
-        room["game_id"] = game["id"]
-        save_db_unlocked()
-    return web.json_response({
-        "ok": True,
-        "game_id": game["id"],
-        "mark": "O",
-        "game": game_payload(game)["game"],
-    })
-
-
-async def api_game_get(request: web.Request) -> web.Response:
-    uid = auth_user(request)
-    if not uid:
-        return json_err("احراز هویت نامعتبر است.", 401)
-    gid = request.match_info["gid"].upper()
-    game = GAMES.get(gid) or DB["games"].get(gid)
-    if not game or uid not in game["players"].values():
-        return json_err("بازی پیدا نشد.", 404)
-    return web.json_response({"game": game_payload(game)["game"]})
-
-
-async def api_game_move(request: web.Request) -> web.Response:
-    uid = auth_user(request)
-    if not uid:
-        return json_err("احراز هویت نامعتبر است.", 401)
-    gid = request.match_info["gid"].upper()
-    body = await request.json()
-    pos = int(body.get("position", -1))
-    ok = await apply_move(gid, uid, pos)
-    if not ok:
-        return json_err("حرکت نامعتبر است.", 400)
-    game = GAMES.get(gid) or DB["games"].get(gid)
-    return web.json_response({"ok": True, "game": game_payload(game)["game"]})
-
-
-async def ws_game_handler(request: web.Request) -> web.WebSocketResponse:
-    ws = web.WebSocketResponse(heartbeat=30)
-    await ws.prepare(request)
-    gid = request.match_info["gid"].upper()
-    uid = auth_user(request)
-    game = GAMES.get(gid) or DB["games"].get(gid)
-    if not uid or not game or uid not in game["players"].values():
-        await ws.send_json({"type": "error", "message": "دسترسی غیرمجاز."})
-        await ws.close()
-        return ws
-
-    clients = WS_CLIENTS.setdefault(gid, set())
-    clients.add(ws)
-    await ws.send_json(game_payload(game))
-    try:
-        async for msg in ws:
-            if msg.type == web.WSMsgType.TEXT:
-                try:
-                    data = json.loads(msg.data)
-                    if data.get("action") == "move":
-                        await apply_move(gid, uid, int(data.get("position", -1)))
-                except Exception:
-                    pass
-    finally:
-        clients.discard(ws)
-    return ws
-
-
-async def index_handler(request: web.Request) -> web.Response:
-    html_path = Path(__file__).with_name("index.html")
-    if html_path.exists():
-        return web.FileResponse(html_path)
-    return web.json_response({"name": "DOOZ IRAN", "status": "online"})
-
-
-async def health_handler(request: web.Request) -> web.Response:
-    return web.json_response({
-        "status": "ok",
-        "users": len(DB["users"]),
-        "games": len(GAMES),
-        "rooms": len(DB["rooms"]),
-    })
-
-
-async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    log.error("UNHANDLED ERROR", exc_info=context.error)
-
-
-async def post_init(application: Application) -> None:
-    web_app = web.Application()
-    web_app.router.add_get("/", index_handler)
-    web_app.router.add_get("/health", health_handler)
-    web_app.router.add_post("/api/room/create", api_room_create)
-    web_app.router.add_get("/api/room/{code}", api_room_status)
-    web_app.router.add_post("/api/room/join", api_room_join)
-    web_app.router.add_get("/api/game/{gid}", api_game_get)
-    web_app.router.add_post("/api/game/{gid}/move", api_game_move)
-    web_app.router.add_get("/ws/{gid}", ws_game_handler)
-
-    runner = web.AppRunner(web_app)
-    await runner.setup()
-    site = web.TCPSite(runner, WEB_HOST, WEB_PORT)
-    await site.start()
+async def post_init(application):
+    wa = web.Application()
+    wa.router.add_get("/", lambda r: web.FileResponse(Path(__file__).with_name("index.html")) if Path(__file__).with_name("index.html").exists() else web.json_response({"status":"online"}))
+    wa.router.add_get("/health", lambda r: web.json_response({"status":"ok","users":len(DB["users"])}))
+    runner = web.AppRunner(wa); await runner.setup()
+    await web.TCPSite(runner, WEB_HOST, WEB_PORT).start()
     application.bot_data["web_runner"] = runner
-    log.info("Web + WebSocket server started on %s:%s", WEB_HOST, WEB_PORT)
 
-
-async def post_shutdown(application: Application) -> None:
-    runner = application.bot_data.get("web_runner")
-    if runner:
-        await runner.cleanup()
-
-
-def main() -> None:
-    if not BOT_TOKEN or ":" not in BOT_TOKEN:
-        raise RuntimeError("BOT_TOKEN را در متغیرهای محیطی تنظیم کنید.")
+def main():
+    if not BOT_TOKEN or ":" not in BOT_TOKEN: raise RuntimeError("BOT_TOKEN را تنظیم کنید.")
     load_db()
-
-    app = (
-        Application.builder()
-        .token(BOT_TOKEN)
-        .post_init(post_init)
-        .post_shutdown(post_shutdown)
-        .build()
-    )
+    app = Application.builder().token(BOT_TOKEN).post_init(post_init).post_shutdown(lambda a: a.bot_data["web_runner"].cleanup() if a.bot_data.get("web_runner") else asyncio.sleep(0)).build()
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CallbackQueryHandler(callback))
-    app.add_handler(CommandHandler("admin", admin_cmd))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_message))
-    app.add_error_handler(error_handler)
-
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_msg))
     app.run_polling(drop_pending_updates=False, allowed_updates=Update.ALL_TYPES)
 
-
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()
