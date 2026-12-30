@@ -7,147 +7,142 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
-            --bg-grad: radial-gradient(circle at top, #13382d 0%, #071612 58%, #030907 100%);
-            --glass-bg: rgba(13, 33, 27, 0.84);
-            --glass-border: rgba(52, 211, 153, 0.34);
-            --glass-glow: 0 12px 32px rgba(0, 0, 0, 0.5);
+            --bg-grad:
+                radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 85% 8%, rgba(245, 158, 11, 0.10) 0%, transparent 38%),
+                linear-gradient(180deg, #07110e 0%, #040908 55%, #020504 100%);
+            --glass-bg: rgba(10, 22, 19, 0.86);
+            --glass-border: rgba(110, 231, 183, 0.22);
+            --glass-glow: 0 14px 36px rgba(0, 0, 0, 0.62);
             --emerald: #10b981;
-            --emerald-glow: 0 0 16px rgba(16, 185, 129, 0.45);
-            --text-primary: #f0fdf4;
+            --emerald-glow: 0 0 18px rgba(16, 185, 129, 0.42);
+            --text-primary: #f1f5f9;
             --text-secondary: #94a3b8;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background: var(--bg-grad); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; padding-bottom: 36px; }
-        .app-shell { max-width: 780px; margin: 0 auto; }
-        .glass-card { background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 18px; box-shadow: var(--glass-glow); padding: 14px; margin-bottom: 12px; }
-        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--glass-border); margin-bottom: 12px; background: rgba(4, 14, 11, 0.78); position: sticky; top: 0; z-index: 20; }
-        .chips-badge { display: flex; align-items: center; gap: 6px; background: rgba(234, 179, 8, 0.16); border: 1px solid rgba(234, 179, 8, 0.4); padding: 6px 12px; border-radius: 20px; font-weight: bold; color: #fef08a; font-size: 13px; }
+        body { background: var(--bg-grad); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; padding-bottom: 40px; }
+        .app-shell { max-width: 820px; margin: 0 auto; }
+        .glass-card { background: var(--glass-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--glass-border); border-radius: 20px; box-shadow: var(--glass-glow); padding: 14px; margin-bottom: 12px; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--glass-border); margin-bottom: 12px; background: rgba(3, 8, 7, 0.84); position: sticky; top: 0; z-index: 25; }
+        .chips-badge { display: flex; align-items: center; gap: 6px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); padding: 6px 12px; border-radius: 20px; font-weight: 700; color: #fde68a; font-size: 13px; }
         .grid-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
         .game-btn { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 6px; text-align: center; color: var(--text-primary); cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; gap: 5px; }
         .game-btn:active { transform: scale(0.96); border-color: var(--emerald); box-shadow: var(--emerald-glow); }
         .game-btn .icon { font-size: 26px; }
-        .game-btn .title { font-size: 12px; font-weight: bold; }
+        .game-btn .title { font-size: 12px; font-weight: 700; }
         .game-btn .sub { font-size: 10px; color: var(--text-secondary); }
-        .action-btn { background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: bold; border: none; border-radius: 12px; padding: 10px 14px; cursor: pointer; transition: all 0.2s; box-shadow: var(--emerald-glow); font-size: 13px; }
-        .action-btn.secondary { background: rgba(255, 255, 255, 0.09); border: 1px solid var(--glass-border); box-shadow: none; }
+        .action-btn { background: linear-gradient(135deg, #10b981, #047857); color: #fff; font-weight: 700; border: none; border-radius: 12px; padding: 10px 15px; cursor: pointer; transition: all 0.2s; box-shadow: var(--emerald-glow); font-size: 13px; }
+        .action-btn.secondary { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-border); box-shadow: none; }
         .action-btn:active { transform: scale(0.97); opacity: 0.92; }
         .room-input { display: flex; gap: 8px; margin-top: 8px; }
-        .room-input input { flex: 1; background: rgba(0, 0, 0, 0.38); border: 1px solid var(--glass-border); border-radius: 12px; padding: 9px 12px; color: #fff; text-align: center; font-weight: bold; font-size: 16px; }
+        .room-input input { flex: 1; background: rgba(0, 0, 0, 0.42); border: 1px solid var(--glass-border); border-radius: 12px; padding: 9px 12px; color: #fff; text-align: center; font-weight: 700; font-size: 16px; }
         .screen { display: none; padding: 0 12px; }
         .screen.active { display: block; }
         .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; margin-bottom: 10px; font-size: 14px; }
         .status-note { font-size: 12px; color: var(--text-secondary); text-align: center; margin-top: 8px; line-height: 1.6; }
         .turn-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .turn-pill { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: bold; }
-        .zone-box { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+        .turn-pill { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(52, 211, 153, 0.5); color: #a7f3d0; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .zone-box { background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
 
-        /* میز سبز یکپارچه */
-        .casino-table {
-            background: radial-gradient(circle at center, #16a34a 0%, #14532d 68%, #052e16 100%);
-            border: 5px solid #5c3317;
-            outline: 2px solid rgba(167, 243, 208, 0.3);
-            border-radius: 36px;
-            padding: 18px 12px;
-            box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.6), 0 14px 28px rgba(0, 0, 0, 0.45);
-            display: flex; flex-direction: column; gap: 14px;
+        /* میز دایره‌ای ۴طرفه با وسط باز */
+        .circle-table {
+            position: relative;
+            background:
+                radial-gradient(circle at center, rgba(6, 24, 17, 0.62) 0%, rgba(15, 92, 52, 0.92) 56%, rgba(6, 46, 26, 0.98) 100%);
+            border: 6px solid #4a2812;
+            outline: 2px solid rgba(167, 243, 208, 0.24);
+            border-radius: 999px;
+            padding: 18px 16px;
+            min-height: 440px;
+            box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.72), 0 18px 36px rgba(0, 0, 0, 0.62);
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            gap: 10px;
+            align-items: center;
         }
-        .table-hud { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
-        .hud-chip { background: rgba(3, 18, 10, 0.72); border: 1px solid rgba(167, 243, 208, 0.3); color: #ecfdf5; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-        .table-seat { background: rgba(2, 16, 9, 0.34); border: 1px dashed rgba(187, 247, 208, 0.3); border-radius: 24px; padding: 12px 8px; }
-        .table-seat-label { font-size: 12px; color: #dcfce7; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
-        .table-played-item { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-        .played-owner { font-size: 11px; color: #fef08a; background: rgba(0, 0, 0, 0.55); padding: 2px 8px; border-radius: 999px; }
+        .table-hud { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+        .hud-chip { background: rgba(2, 12, 8, 0.78); border: 1px solid rgba(167, 243, 208, 0.25); color: #ecfdf5; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+        .ring-middle {
+            display: grid;
+            grid-template-columns: 74px 1fr 74px;
+            align-items: center;
+            gap: 8px;
+        }
+        .side-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .seat-tag { font-size: 10px; color: #fde68a; background: rgba(0,0,0,0.55); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+        .center-well {
+            background: rgba(2, 15, 10, 0.56);
+            border: 1.5px dashed rgba(167, 243, 208, 0.34);
+            border-radius: 28px;
+            padding: 12px 10px;
+            min-height: 168px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        .center-label { font-size: 11px; color: #bbf7d0; font-weight: 700; }
+        .played-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 
-        /* کارت پاسور واقعیِ درشت و تمیز (بدون متن اضافه) */
+        /* کارت‌ها: کوچک برای ۳ طرف میز، بزرگ برای وسط و دست خودتان */
         .cards-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
         .cards-row.fan { gap: 0; padding: 4px 8px; }
         .cards-row.fan .playing-card + .playing-card { margin-right: -24px; }
         .playing-card {
-            width: 86px; height: 124px; border-radius: 12px;
-            background:
-                radial-gradient(circle at 50% 50%, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.98) 72%, rgba(226,232,240,1) 100%);
-            color: #0f172a;
-            border: 1.5px solid #cbd5e1;
-            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.48), inset 0 0 0 2px rgba(15, 23, 42, 0.06);
+            width: 88px; height: 126px; border-radius: 12px;
+            background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f1f5f9 75%, #e2e8f0 100%);
+            color: #0f172a; border: 1.5px solid #cbd5e1;
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
             display: flex; flex-direction: column; justify-content: space-between;
-            padding: 7px 8px; cursor: pointer; position: relative;
-            transition: transform 0.16s ease, box-shadow 0.16s ease;
-            user-select: none;
+            padding: 7px 8px; cursor: pointer; position: relative; user-select: none;
+            transition: transform 0.16s ease;
         }
+        .playing-card.mini { width: 42px; height: 60px; border-radius: 7px; padding: 0; }
+        .playing-card.center-card { width: 94px; height: 134px; }
         .playing-card.red { color: #dc2626; }
-        .playing-card.joker {
-            background: radial-gradient(circle at 50% 35%, #fef9c3 0%, #fde047 68%, #eab308 100%);
-            border: 2px solid #b45309; color: #78350f;
-        }
-        .playing-card.back {
-            padding: 0; overflow: hidden;
-            border: 2.5px solid #f8fafc;
-            background: #14532d;
-        }
+        .playing-card.joker { background: radial-gradient(circle at 50% 35%, #fef9c3 0%, #fde047 68%, #eab308 100%); border: 2px solid #b45309; color: #78350f; }
+        .playing-card.back { padding: 0; overflow: hidden; border: 2px solid #f8fafc; background: #14532d; }
         .playing-card.back svg { width: 100%; height: 100%; display: block; }
-        .playing-card.playable:hover,
-        .playing-card.playable:active {
-            transform: translateY(-14px) scale(1.05);
-            z-index: 10;
-            box-shadow: 0 16px 28px rgba(0, 0, 0, 0.6);
-        }
-        .card-corner {
-            display: flex; flex-direction: column; align-items: center;
-            width: 22px; font-weight: 900; line-height: 1.02;
-        }
-        .card-corner .rank { font-size: 15px; letter-spacing: -0.5px; }
+        .playing-card.playable:hover, .playing-card.playable:active { transform: translateY(-14px) scale(1.05); z-index: 10; }
+        .card-corner { display: flex; flex-direction: column; align-items: center; width: 22px; font-weight: 900; line-height: 1.02; }
+        .card-corner .rank { font-size: 15px; }
         .card-corner .suit-sm { font-size: 13px; }
         .card-corner.bottom { transform: rotate(180deg); align-self: flex-end; }
-        .card-center {
-            position: absolute; inset: 0;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 44px; line-height: 1; pointer-events: none;
-            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.12));
-        }
-        .playing-card.joker .card-center { font-size: 48px; }
+        .card-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 44px; pointer-events: none; }
 
-        /* دوز بزرگ با X و O واضح */
-        .dooz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 400px; margin: 0 auto; }
-        .dooz-cell { aspect-ratio: 1; min-height: 102px; border-radius: 18px; border: 1.5px solid rgba(52, 211, 153, 0.35); background: rgba(3, 14, 10, 0.65); font-size: 48px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-        .dooz-cell.x { color: #fb7185; text-shadow: 0 0 16px rgba(251, 113, 133, 0.5); }
-        .dooz-cell.o { color: #34d399; text-shadow: 0 0 16px rgba(52, 211, 153, 0.5); }
+        /* دوز نئونی */
+        .dooz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 410px; margin: 0 auto; }
+        .dooz-cell { aspect-ratio: 1; min-height: 104px; border-radius: 18px; border: 1.5px solid rgba(110, 231, 183, 0.28); background: rgba(3, 10, 9, 0.85); font-size: 52px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .dooz-cell.x { color: #ff2a85; text-shadow: 0 0 10px #ff2a85, 0 0 26px rgba(255, 42, 133, 0.85); border-color: rgba(255, 42, 133, 0.55); }
+        .dooz-cell.o { color: #00f5d4; text-shadow: 0 0 10px #00f5d4, 0 0 26px rgba(0, 245, 212, 0.85); border-color: rgba(0, 245, 212, 0.55); }
 
-        /* تخته نرد دوطرفه چوبی با تاس سفید و مهره‌های قهوه‌ای/سفید */
-        .bg-header-row { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+        /* تخته نرد دوطرفه چوبی با مهره‌های واقعیِ قابل انتخاب */
+        .bg-header-row { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
         .dice-pair { display: flex; gap: 8px; }
-        .die-white {
-            width: 44px; height: 44px; border-radius: 10px;
-            background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%);
-            border: 2px solid #cbd5e1;
-            box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45), inset 0 1px 2px #fff;
-            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
-            padding: 6px; place-items: center;
-        }
+        .die-white { width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(145deg, #ffffff, #e2e8f0); border: 2px solid #cbd5e1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 6px; place-items: center; box-shadow: 0 5px 12px rgba(0,0,0,0.5); }
         .pip { width: 7px; height: 7px; border-radius: 50%; background: #0f172a; }
-        .bg-board {
-            background:
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 14px),
-                linear-gradient(180deg, #6b3a1a 0%, #46230d 50%, #6b3a1a 100%);
-            border: 4px solid #9a633b; border-radius: 18px; padding: 10px;
-            box-shadow: inset 0 0 28px rgba(0,0,0,0.6), 0 12px 24px rgba(0,0,0,0.45);
-        }
-        .bg-half { display: grid; grid-template-columns: repeat(6, 1fr) 22px repeat(6, 1fr); gap: 4px; align-items: stretch; }
-        .bg-bar { background: linear-gradient(180deg, #2d1507 0%, #170a03 100%); border: 1px solid rgba(253, 230, 138, 0.25); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fde68a; font-size: 10px; font-weight: 800; writing-mode: vertical-rl; }
-        .bg-point { min-height: 86px; border-radius: 8px; padding: 4px 2px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font-size: 10px; color: #fef3c7; border: 1px solid rgba(255,255,255,0.14); }
+        .bg-board { background: repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 14px), linear-gradient(180deg, #6b3a1a 0%, #44210c 50%, #6b3a1a 100%); border: 4px solid #9a633b; border-radius: 18px; padding: 10px; }
+        .bg-half { display: grid; grid-template-columns: repeat(6, 1fr) 22px repeat(6, 1fr); gap: 4px; }
+        .bg-bar { background: #220f05; border: 1px solid rgba(253,230,138,0.25); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fde68a; font-size: 10px; font-weight: 800; writing-mode: vertical-rl; }
+        .bg-point { min-height: 112px; border-radius: 8px; padding: 4px 2px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; border: 1px solid rgba(255,255,255,0.14); cursor: pointer; }
         .bg-point.dark { background: rgba(120, 53, 15, 0.78); }
         .bg-point.light { background: rgba(217, 119, 6, 0.34); }
-        .bg-checker { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; box-shadow: 0 3px 6px rgba(0,0,0,0.5); }
-        .bg-checker.white-piece { background: radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1); color: #0f172a; border: 2px solid #475569; }
-        .bg-checker.brown-piece { background: radial-gradient(circle at 35% 30%, #78350f, #3b1705); color: #fef3c7; border: 2px solid #d97706; }
-        .bg-mid { height: 14px; border-top: 1px dashed rgba(253,230,138,0.22); margin: 6px 0; }
+        .bg-point.selected { outline: 3px solid #34d399; box-shadow: inset 0 0 12px rgba(52,211,153,0.45); }
+        .bg-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .bg-checker { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 3px 6px rgba(0,0,0,0.55); }
+        .bg-checker.white-piece { background: radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1); border: 2px solid #475569; }
+        .bg-checker.brown-piece { background: radial-gradient(circle at 35% 30%, #78350f, #3b1705); border: 2px solid #d97706; }
+        .bg-extra { font-size: 10px; font-weight: 900; color: #fef08a; background: rgba(0,0,0,0.6); padding: 0 4px; border-radius: 6px; }
+        .bg-mid { height: 14px; border-top: 1px dashed rgba(253,230,138,0.24); margin: 6px 0; }
 
-        /* شطرنج سیاه‌وسفید با مهره‌های بزرگ و واضح */
+        /* شطرنج سیاه‌وسفید */
         .chess-wrap { width: 100%; max-width: 490px; margin: 0 auto; }
-        .chess-grid { display: grid; grid-template-columns: repeat(8, 1fr); border: 4px solid #111827; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 26px rgba(0,0,0,0.55); }
-        .chess-cell { aspect-ratio: 1; border: none; font-size: 34px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 900; }
-        .chess-cell.light { background: #f8fafc; color: #000000; text-shadow: 0 1px 0 rgba(255,255,255,0.8); }
-        .chess-cell.dark { background: #111827; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
-        .chess-cell.sel { outline: 4px solid #10b981; z-index: 2; box-shadow: inset 0 0 0 3px #10b981; }
+        .chess-grid { display: grid; grid-template-columns: repeat(8, 1fr); border: 4px solid #111827; border-radius: 12px; overflow: hidden; }
+        .chess-cell { aspect-ratio: 1; border: none; font-size: 34px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+        .chess-cell.light { background: #f8fafc; color: #000; }
+        .chess-cell.dark { background: #111827; color: #fff; }
+        .chess-cell.sel { outline: 4px solid #10b981; z-index: 2; }
 
         .controls-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
         .notice-box { font-size: 12px; color: #fde68a; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; text-align: center; line-height: 1.6; }
@@ -157,17 +152,17 @@
     <div class="app-shell">
         <div class="header">
             <div>
-                <div style="font-weight: bold; font-size: 16px;">Doz-bot Mini App</div>
+                <div style="font-weight: 800; font-size: 16px;">Doz-bot Mini App</div>
                 <div id="user-info" style="font-size: 12px; color: var(--text-secondary);">در حال اتصال...</div>
             </div>
             <div class="chips-badge">🪙 <span id="user-chips">1,000</span></div>
         </div>
 
         <div id="screen-main" class="screen active">
-            <div class="glass-card" style="text-align: center; font-size: 14px;">✨ به دنیای بازی‌های شیشه‌ای دوز ایران خوش آمدید!</div>
+            <div class="glass-card" style="text-align: center; font-size: 14px;">✨ میز حرفه‌ای بازی‌های دوز ایران</div>
             <div class="grid-games" id="games-container"></div>
             <div class="glass-card">
-                <div style="font-size: 13px; font-weight: bold;">🔑 ورود سریع به اتاق با کد:</div>
+                <div style="font-size: 13px; font-weight: 700;">🔑 ورود سریع به اتاق با کد:</div>
                 <div class="room-input">
                     <input type="text" id="room-code-input" maxlength="3" inputmode="numeric" placeholder="کد ۳ رقمی">
                     <button class="action-btn" onclick="joinRoom()">ورود</button>
@@ -180,7 +175,7 @@
             <div class="back-btn" onclick="exitGame()">⬅️ خروج از بازی</div>
             <div class="notice-box" id="mode-notice" style="display:none;"></div>
             <div class="glass-card turn-banner" id="game-status"></div>
-            <div class="glass-card" id="game-board-area" style="min-height: 220px;"></div>
+            <div class="glass-card" id="game-board-area" style="min-height: 240px;"></div>
             <div class="glass-card controls-row" id="game-controls"></div>
         </div>
     </div>
@@ -188,7 +183,6 @@
     <script>
         const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
         if (tg) { tg.ready(); tg.expand(); }
-
         const initData = tg ? (tg.initData || "") : "";
         const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
 
@@ -203,7 +197,6 @@
             if (clean.startsWith("http://")) return "https://" + clean.slice(7);
             return "";
         }
-
         function resolveApiBase() {
             const fromQuery = normalizeHttpsBase(queryApi);
             if (fromQuery) return fromQuery;
@@ -211,38 +204,36 @@
             if (saved && !saved.includes("github.io")) return saved;
             return DEFAULT_API_BASE;
         }
-
         const API_BASE = resolveApiBase();
         if (queryApi) localStorage.setItem("DOOZ_API_BASE", API_BASE);
 
         const FALLBACK_GAMES = [
-            { id: "dooz", label: "🟥 دوز", icon: "🟥", sub: "۲ نفره / ربات" },
-            { id: "bj", label: "🃏 بلک‌جک ۲۱", icon: "🃏", sub: "تا اتمام کارت‌ها" },
-            { id: "hokm", label: "👑 حکم", icon: "👑", sub: "مسابقه ۷ دست" },
-            { id: "poker", label: "♠️ پوکر هولدم", icon: "♠️", sub: "هولدم" },
-            { id: "shelem", label: "🂡 شلم با جوکر", icon: "🂡", sub: "۱۲۰+ با جوکر" },
-            { id: "backgammon", label: "🟤 تخته نرد", icon: "🟤", sub: "تخته دوطرفه" },
+            { id: "dooz", label: "🟥 دوز", icon: "🟥", sub: "نئونی" },
+            { id: "bj", label: "🃏 بلک‌جک ۲۱", icon: "🃏", sub: "میز ۴طرفه" },
+            { id: "hokm", label: "👑 حکم", icon: "👑", sub: "۷ دست" },
+            { id: "poker", label: "♠️ پوکر هولدم", icon: "♠️", sub: "میز ۴طرفه" },
+            { id: "shelem", label: "🂡 شلم با جوکر", icon: "🂡", sub: "تا ۱۲۰۰" },
+            { id: "backgammon", label: "🟤 تخته نرد", icon: "🟤", sub: "مهره‌محور" },
             { id: "chess", label: "♟️ شطرنج", icon: "♟️", sub: "سیاه‌وسفید" },
             { id: "rps", label: "✊ سنگ‌کاغذ‌قیچی", icon: "✊", sub: "سریع" },
             { id: "guess", label: "🔢 حدس عدد", icon: "🔢", sub: "تک‌نفره" }
         ];
 
         const CARD_BACK_SVG = `
-            <svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-label="پشت کارت شیر و خورشید">
+            <svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg">
                 <rect x="0" y="0" width="100" height="46.6" fill="#15803d"/>
                 <rect x="0" y="46.6" width="100" height="46.8" fill="#ffffff"/>
                 <rect x="0" y="93.4" width="100" height="46.6" fill="#dc2626"/>
                 <circle cx="50" cy="70" r="24" fill="#fef08a" stroke="#b45309" stroke-width="2.5"/>
                 <circle cx="50" cy="70" r="11" fill="none" stroke="#b45309" stroke-width="2"/>
-                <path d="M50 43 L52 50 L48 50 Z M50 97 L52 90 L48 90 Z M23 70 L30 68 L30 72 Z M77 70 L70 68 L70 72 Z" fill="#b45309"/>
                 <text x="50" y="75" text-anchor="middle" font-size="16" font-weight="900" fill="#78350f">♌</text>
             </svg>
         `;
 
-        let onlineMode = false, curGameId = null, ws = null, pollTimer = null, selectedChess = null, localGame = null;
+        let onlineMode = false, curGameId = null, ws = null, pollTimer = null, selectedChess = null, selectedBgPoint = null, localGame = null;
 
         function playerLabel(g, pid) {
-            if (pid === -1 || String(pid) === "-1") return "ربات / دیلر";
+            if (pid === -1 || String(pid) === "-1") return "دیلر / ربات";
             const info = (g && g.players_info) || {};
             if (info[String(pid)]) return info[String(pid)];
             if (tgUser && String(pid) === String(tgUser.id)) return [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "شما";
@@ -251,8 +242,7 @@
 
         function setUserHeader() {
             const info = document.getElementById("user-info");
-            if (tgUser) info.textContent = `${[tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "بازیکن"} • ID: ${tgUser.id}`;
-            else info.textContent = "حالت پیش‌نمایش";
+            info.textContent = tgUser ? `${[tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "بازیکن"} • ID: ${tgUser.id}` : "حالت پیش‌نمایش";
         }
 
         function renderGamesGrid(games) {
@@ -288,8 +278,8 @@
                     if (Array.isArray(res.games) && res.games.length) renderGamesGrid(res.games);
                     onlineMode = true;
                     statusEl.textContent = "متصل به سرور آنلاین ✅";
-                } else { onlineMode = false; statusEl.textContent = "سرور آنلاین پاسخ نامعتبر داد؛ حالت محلی فعال است."; }
-            } catch (_) { onlineMode = false; statusEl.textContent = "اتصال آنلاین برقرار نشد؛ حالت محلی فعال است."; }
+                } else { onlineMode = false; statusEl.textContent = "حالت محلی فعال است."; }
+            } catch (_) { onlineMode = false; statusEl.textContent = "حالت محلی فعال است."; }
         }
 
         function makeDeck(withJokers = false) {
@@ -303,6 +293,7 @@
         function bjScore(hand) {
             let total = 0, aces = 0;
             for (const c of hand || []) {
+                if (!c || c.startsWith("🃏") || c === "🂠") continue;
                 const r = c.slice(0, -1);
                 if (r === "A") { total += 11; aces++; }
                 else if (["K", "Q", "J"].includes(r)) total += 10;
@@ -312,11 +303,11 @@
             return total;
         }
 
-        function cardHtml(card, action = "") {
+        function cardHtml(card, action = "", extraClass = "") {
             const playable = Boolean(action);
             const clickAttr = playable ? `onclick="sendMove('${action}')"` : "";
             if (card === "🂠" || card === "BACK") {
-                return `<div class="playing-card back ${playable ? "playable" : ""}" ${clickAttr}>${CARD_BACK_SVG}</div>`;
+                return `<div class="playing-card back ${extraClass} ${playable ? "playable" : ""}" ${clickAttr}>${CARD_BACK_SVG}</div>`;
             }
             const isJoker = card.startsWith("🃏");
             const rank = isJoker ? (card === "🃏JR" ? "J★" : "J☆") : card.slice(0, -1);
@@ -324,7 +315,7 @@
             const isRed = suit === "♥" || suit === "♦" || card === "🃏JR";
             const cls = isJoker ? "joker" : (isRed ? "red" : "");
             return `
-                <div class="playing-card ${cls} ${playable ? "playable" : ""}" ${clickAttr}>
+                <div class="playing-card ${cls} ${extraClass} ${playable ? "playable" : ""}" ${clickAttr}>
                     <div class="card-corner"><span class="rank">${rank}</span><span class="suit-sm">${suit}</span></div>
                     <div class="card-center">${suit}</div>
                     <div class="card-corner bottom"><span class="rank">${rank}</span><span class="suit-sm">${suit}</span></div>
@@ -334,10 +325,7 @@
 
         function dieHtml(val) {
             const v = Math.max(0, Math.min(6, Number(val) || 0));
-            const map = {
-                0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8],
-                4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
-            };
+            const map = { 0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
             const active = new Set(map[v] || []);
             return `<div class="die-white">${Array.from({ length: 9 }, (_, i) => active.has(i) ? `<span class="pip"></span>` : `<span></span>`).join("")}</div>`;
         }
@@ -345,12 +333,17 @@
         function renderBackgammonBoard(pts, dice) {
             const arr = Array.from({ length: 24 }, (_, i) => Number((pts && pts[i]) || 0));
             const pointCell = (idx, isTop) => {
-                const val = arr[idx], tone = idx % 2 === 0 ? "dark" : "light", abs = Math.abs(val);
-                const cls = val > 0 ? "white-piece" : "brown-piece";
-                const checker = abs ? `<div class="bg-checker ${cls}">${abs}</div>` : `<span style="opacity:.45;">•</span>`;
+                const val = arr[idx], tone = idx % 2 === 0 ? "dark" : "light";
+                const abs = Math.abs(val), pieceCls = val > 0 ? "white-piece" : "brown-piece";
+                const selCls = selectedBgPoint === idx ? "selected" : "";
+                const shown = Math.min(abs, 4);
+                const extra = abs > 4 ? `<span class="bg-extra">+${abs - 4}</span>` : "";
+                const stack = abs
+                    ? `<div class="bg-stack">${Array.from({ length: shown }, () => `<span class="bg-checker ${pieceCls}"></span>`).join("")}${extra}</div>`
+                    : `<span style="opacity:.35;font-size:10px;">•</span>`;
                 return isTop
-                    ? `<div class="bg-point ${tone}"><span>${idx + 1}</span>${checker}</div>`
-                    : `<div class="bg-point ${tone}">${checker}<span>${idx + 1}</span></div>`;
+                    ? `<div class="bg-point ${tone} ${selCls}" onclick="handleBgPoint(${idx})"><span style="font-size:9px;">${idx+1}</span>${stack}</div>`
+                    : `<div class="bg-point ${tone} ${selCls}" onclick="handleBgPoint(${idx})">${stack}<span style="font-size:9px;">${idx+1}</span></div>`;
             };
             const d = dice || [0, 0];
             const topRow = [11,10,9,8,7,6].map(i => pointCell(i, true)).join("") + `<div class="bg-bar">BAR</div>` + [5,4,3,2,1,0].map(i => pointCell(i, true)).join("");
@@ -358,46 +351,76 @@
             return `
                 <div class="bg-header-row">
                     <div class="dice-pair">${dieHtml(d[0])}${dieHtml(d[1])}</div>
-                    <span class="hud-chip">⚪ سفید: ${arr.filter(x => x > 0).reduce((a,b) => a+b, 0)}</span>
-                    <span class="hud-chip">🟤 قهوه‌ای: ${arr.filter(x => x < 0).reduce((a,b) => a+Math.abs(b), 0)}</span>
+                    <span class="hud-chip">${selectedBgPoint !== null ? `انتخاب: خانه ${selectedBgPoint + 1}` : "یک مهره را انتخاب و به خانه مقصد بزنید"}</span>
                 </div>
-                <div class="bg-board">
-                    <div class="bg-half">${topRow}</div>
-                    <div class="bg-mid"></div>
-                    <div class="bg-half">${botRow}</div>
+                <div class="bg-board"><div class="bg-half">${topRow}</div><div class="bg-mid"></div><div class="bg-half">${botRow}</div></div>
+            `;
+        }
+
+        function handleBgPoint(idx) {
+            if (!localGame) return;
+            const pts = localGame.state.points;
+            if (selectedBgPoint === null) {
+                if (pts[idx] !== 0) selectedBgPoint = idx;
+            } else if (selectedBgPoint === idx) {
+                selectedBgPoint = null;
+            } else {
+                const val = pts[selectedBgPoint];
+                if (val > 0) { pts[selectedBgPoint] -= 1; pts[idx] += 1; }
+                else if (val < 0) { pts[selectedBgPoint] += 1; pts[idx] -= 1; }
+                selectedBgPoint = null;
+            }
+            renderState(localGame);
+        }
+
+        function renderCircleTable({ hudChips = [], topCards = [], leftCards = [], rightCards = [], centerItems = [], centerLabel = "وسط میز", myCards = [], myLabel = "دست شما", playablePrefix = "" }) {
+            return `
+                <div class="circle-table">
+                    <div class="table-hud">${hudChips.map(c => `<span class="hud-chip">${c}</span>`).join("")}</div>
+                    <div class="cards-row">${topCards.map(c => cardHtml(c, "", "mini")).join("")}</div>
+                    <div class="ring-middle">
+                        <div class="side-seat">
+                            <div class="cards-row">${leftCards.map(c => cardHtml(c, "", "mini")).join("")}</div>
+                            <span class="seat-tag">چپ</span>
+                        </div>
+                        <div class="center-well">
+                            <div class="center-label">${centerLabel}</div>
+                            <div class="cards-row">${centerItems.length ? centerItems.map(it => typeof it === "string" ? cardHtml(it, "", "center-card") : `<div class="played-item">${cardHtml(it.card, "", "center-card")}<span class="seat-tag">${it.owner}</span></div>`).join("") : cardHtml("🂠", "", "center-card")}</div>
+                        </div>
+                        <div class="side-seat">
+                            <div class="cards-row">${rightCards.map(c => cardHtml(c, "", "mini")).join("")}</div>
+                            <span class="seat-tag">راست</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="table-hud" style="margin-bottom:6px;"><span class="hud-chip">${myLabel}</span></div>
+                        <div class="cards-row fan">${myCards.map((c, i) => cardHtml(c, playablePrefix ? `${playablePrefix}${i}` : "")).join("")}</div>
+                    </div>
                 </div>
             `;
         }
 
         function createLocalGame(gt) {
             const myId = tgUser ? String(tgUser.id) : "me";
-            const info = { [myId]: tgUser ? (tgUser.first_name || "شما") : "شما", "-1": "ربات / دیلر" };
+            const info = { [myId]: tgUser ? (tgUser.first_name || "شما") : "شما", "-1": "دیلر / ربات" };
             if (gt === "bj") {
                 const d = makeDeck(false);
-                return { game_type: "bj", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { deck: d, hands: { [myId]: [d.pop(), d.pop()], "-1": [d.pop(), d.pop()] } } };
+                return { game_type: "bj", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { deck: d, hands: { [myId]: [d.pop(), d.pop()], "-1": [d.pop(), d.pop()] }, table: [] } };
             }
             if (gt === "dooz") return { game_type: "dooz", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { board: Array(9).fill("") } };
             if (gt === "backgammon") {
                 const pts = Array(24).fill(0); pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5; pts[0] = -2; pts[11] = -5; pts[16] = -3; pts[18] = -5;
-                return { game_type: "backgammon", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { points: pts, dice: [4, 2], moves_left: [], borne: 0 } };
+                return { game_type: "backgammon", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { points: pts, dice: [4, 2] } };
             }
             if (gt === "chess") {
                 return { game_type: "chess", mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { board: [["♜","♞","♝","♛","♚","♝","♞","♜"],["♟","♟","♟","♟","♟","♟","♟","♟"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["♙","♙","♙","♙","♙","♙","♙","♙"],["♖","♘","♗","♕","♔","♗","♘","♖"]] } };
             }
             const d = makeDeck(gt === "shelem");
-            return {
-                game_type: gt, mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "",
-                state: {
-                    deck: d, hands: { [myId]: d.splice(0, 8), "-1": d.splice(0, 8) },
-                    table: [["-1", "🂠"]], phase: "bid", bid: 120, bid_draft: 120, pot: 150,
-                    community: d.splice(0, 3), team_scores: { team_a: 0, team_b: 0 }, target_score: 1200,
-                    sets_won: { [myId]: 0, "-1": 0 }, target_sets: 7
-                }
-            };
+            return { game_type: gt, mode: "ai", players_info: info, player_ids: [myId, -1], turn: myId, ended: false, result_text: "", state: { deck: d, hands: { [myId]: d.splice(0, 8) }, table: [[myId, d.pop() || "A♠"]], phase: "bid", bid: 120, bid_draft: 120, pot: 150, community: d.splice(0, 3), team_scores: { team_a: 0, team_b: 0 }, sets_won: { [myId]: 0, "-1": 0 } } };
         }
 
         function openLocalGame(gt) {
-            curGameId = null; localGame = createLocalGame(gt); selectedChess = null;
+            curGameId = null; localGame = createLocalGame(gt); selectedChess = null; selectedBgPoint = null;
             document.getElementById("screen-main").classList.remove("active");
             document.getElementById("screen-game").classList.add("active");
             const notice = document.getElementById("mode-notice");
@@ -435,7 +458,7 @@
         }
 
         function connectGame(gid) {
-            curGameId = gid; localGame = null; selectedChess = null;
+            curGameId = gid; localGame = null; selectedChess = null; selectedBgPoint = null;
             document.getElementById("mode-notice").style.display = "none";
             document.getElementById("screen-main").classList.remove("active");
             document.getElementById("screen-game").classList.add("active");
@@ -457,36 +480,29 @@
                     }
                 } else if (g.game_type === "bj" && !g.ended) {
                     if (action === "hit") {
-                        if (!st.deck || !st.deck.length) { g.ended = true; g.result_text = "🃏 کارت‌های دست تمام شد!"; }
+                        if (!st.deck.length) { g.ended = true; g.result_text = "🃏 کارت‌های دست تمام شد!"; }
                         else {
-                            st.hands[myId].push(st.deck.pop());
-                            if (bjScore(st.hands[myId]) > 21) { g.ended = true; g.result_text = "💥 دست شما بالای ۲۱ شد!"; }
+                            const c = st.deck.pop();
+                            st.hands[myId].push(c); st.table.push(c);
+                            if (bjScore(st.hands[myId]) > 21) { g.ended = true; g.result_text = "💥 دست شما بالای ۲۱ رفت!"; }
                         }
                     } else if (action === "stand") {
-                        while (bjScore(st.hands["-1"]) < 17 && st.deck && st.deck.length) st.hands["-1"].push(st.deck.pop());
+                        while (bjScore(st.hands["-1"]) < 17 && st.deck.length) st.hands["-1"].push(st.deck.pop());
                         const ps = bjScore(st.hands[myId]), ds = bjScore(st.hands["-1"]);
                         g.ended = true;
                         g.result_text = ds > 21 || ps > ds ? `🏆 بردید! (${ps} در برابر ${ds})` : (ps === ds ? `🤝 مساوی (${ps})` : `🤖 دیلر برد (${ds} در برابر ${ps})`);
                     }
                 } else if (g.game_type === "shelem" && !g.ended) {
-                    const curBid = Number(st.bid || 120);
-                    const draft = Number(st.bid_draft || curBid);
+                    const curBid = Number(st.bid || 120), draft = Number(st.bid_draft || curBid);
                     if (action === "bdec") st.bid_draft = Math.max(curBid, draft - 5);
                     else if (action === "binc") st.bid_draft = Math.min(200, draft + 5);
-                    else if (action.startsWith("bid:")) {
-                        st.bid = Math.max(curBid, Number(action.split(":")[1]) || curBid);
-                        st.bid_draft = Math.min(200, st.bid + 5);
-                        st.phase = "trump";
-                    } else if (action === "bpass") st.phase = "trump";
+                    else if (action.startsWith("bid:")) { st.bid = Math.max(curBid, Number(action.split(":")[1]) || curBid); st.bid_draft = Math.min(200, st.bid + 5); st.phase = "trump"; }
+                    else if (action === "bpass") st.phase = "trump";
                     else if (action.startsWith("trump:")) { st.trump = action.split(":")[1]; st.phase = "play"; }
                     else if (action.startsWith("play:")) {
                         const idx = Number(action.split(":")[1]);
                         const card = (st.hands[myId] || []).splice(idx, 1)[0];
-                        if (card) {
-                            st.table = [...(st.table || []).slice(-3), [myId, card]];
-                            st.team_scores.team_a = (st.team_scores.team_a || 0) + 25;
-                            if (st.team_scores.team_a >= 1200) { g.ended = true; g.result_text = "🏆 تیم شما به ۱۲۰۰ امتیاز رسید!"; }
-                        }
+                        if (card) { st.table = [...(st.table || []).slice(-3), [myId, card]]; st.team_scores.team_a = (st.team_scores.team_a || 0) + 25; }
                     }
                 } else if (g.game_type === "hokm" && !g.ended) {
                     if (action.startsWith("trump:")) st.trump = action.split(":")[1];
@@ -496,8 +512,7 @@
                         if (card) st.table = [...(st.table || []).slice(-3), [myId, card]];
                     }
                 } else if (g.game_type === "backgammon" && action === "roll") {
-                    const d1 = Math.floor(Math.random() * 6) + 1, d2 = Math.floor(Math.random() * 6) + 1;
-                    st.dice = [d1, d2]; st.moves_left = [d1, d2];
+                    st.dice = [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
                 } else if (g.game_type === "chess" && action.startsWith("cmove:") && selectedChess) {
                     const [sr, sc] = selectedChess.split(",").map(Number), [tr, tc] = action.split(":")[1].split(",").map(Number);
                     const p = st.board[sr][sc]; if (p) { st.board[sr][sc] = ""; st.board[tr][tc] = p; }
@@ -517,7 +532,7 @@
             status.innerHTML = `<div><b>${g.game_type.toUpperCase()}</b> ${g.result_text ? "• " + g.result_text : ""}</div><div class="turn-pill">${g.ended ? "پایان بازی" : "🎯 نوبت: " + turnName}</div>`;
             controls.innerHTML = "";
             if (g.ended) {
-                board.innerHTML = `<div class="zone-box" style="text-align:center;font-size:16px;font-weight:bold;">${g.result_text || "بازی تمام شد."}</div>`;
+                board.innerHTML = `<div class="zone-box" style="text-align:center;font-size:16px;font-weight:800;">${g.result_text || "بازی تمام شد."}</div>`;
                 controls.innerHTML = `<button class="action-btn" onclick="sendMove('rematch')">🔄 بازی مجدد</button><button class="action-btn secondary" onclick="exitGame()">🏠 خروج</button>`;
                 return;
             }
@@ -527,92 +542,62 @@
                 return;
             }
             if (g.game_type === "bj") {
-                const hands = st.hands || {}, myHand = hands[myId] || [];
+                const hands = st.hands || {}, myHand = hands[myId] || [], dealerHand = hands["-1"] || [];
                 const deckLeft = typeof st.deck_left === "number" ? st.deck_left : (st.deck ? st.deck.length : 0);
-                const oppHtml = (g.player_ids || []).filter(p => String(p) !== myId).map(oid => {
-                    const oh = hands[String(oid)] || [];
-                    const shown = g.ended ? oh : [oh[0] || "🂠", "🂠"];
-                    return `<div class="table-seat"><div class="table-seat-label"><span>🃏 ${playerLabel(g, oid)}</span><span>${g.ended ? bjScore(oh) : "مخفی"}</span></div><div class="cards-row fan">${shown.map(c => cardHtml(c)).join("")}</div></div>`;
-                }).join("");
-                board.innerHTML = `
-                    <div class="casino-table">
-                        <div class="table-hud"><span class="hud-chip">🃏 بلک‌جک ۲۱</span><span class="hud-chip">📦 باقیمانده: ${deckLeft}</span><span class="hud-chip">🎯 نوبت: ${turnName}</span></div>
-                        ${oppHtml}
-                        <div class="table-seat"><div class="table-seat-label"><span>✋ دست شما</span><span>جمع: ${bjScore(myHand)}</span></div><div class="cards-row fan">${myHand.map(c => cardHtml(c)).join("")}</div></div>
-                    </div>
-                `;
-                controls.innerHTML = `<button class="action-btn" onclick="sendMove('hit')">➕ کارت</button><button class="action-btn secondary" onclick="sendMove('stand')">✋ توقف</button>`;
+                const centerCards = (st.table && st.table.length ? st.table.slice(-4) : (g.ended ? dealerHand : [dealerHand[0] || "🂠"]));
+                board.innerHTML = renderCircleTable({
+                    hudChips: [`🃏 ۲۱`, `📦 باقیمانده: ${deckLeft}`, `🎯 نوبت: ${turnName}`],
+                    topCards: ["🂠", "🂠"], leftCards: ["🂠"], rightCards: ["🂠"],
+                    centerLabel: `کارت‌های بازی‌شده / دیلر (${bjScore(dealerHand)})`,
+                    centerItems: centerCards,
+                    myLabel: `دست شما (${bjScore(myHand)})`, myCards: myHand
+                });
+                controls.innerHTML = `<button class="action-btn" onclick="sendMove('hit')">➕ کارت</button><button class="action-btn secondary" onclick="sendMove('stand')">✋ توقف</button><button class="action-btn secondary" onclick="sendMove('rematch')">🔄 دست نو</button>`;
                 return;
             }
             if (g.game_type === "poker") {
                 const hand = (st.hands && st.hands[myId]) || [], comm = st.community || [];
-                board.innerHTML = `
-                    <div class="casino-table">
-                        <div class="table-hud"><span class="hud-chip">🪙 پات: ${st.pot || 0}</span><span class="hud-chip">🎯 نوبت: ${turnName}</span></div>
-                        <div class="table-seat"><div class="table-seat-label"><span>🃏 کارت‌های مشترک میز</span><span>${comm.length}/5</span></div><div class="cards-row">${comm.length ? comm.map(c => cardHtml(c)).join("") : cardHtml("🂠")}</div></div>
-                        <div class="table-seat"><div class="table-seat-label"><span>✋ کارت‌های شما</span></div><div class="cards-row fan">${hand.map(c => cardHtml(c)).join("")}</div></div>
-                    </div>
-                `;
+                board.innerHTML = renderCircleTable({
+                    hudChips: [`🪙 پات: ${st.pot || 0}`, `🎯 نوبت: ${turnName}`],
+                    topCards: ["🂠", "🂠"], leftCards: ["🂠", "🂠"], rightCards: ["🂠", "🂠"],
+                    centerLabel: `کارت‌های مشترک میز (${comm.length}/5)`, centerItems: comm,
+                    myLabel: "دست شما", myCards: hand
+                });
                 controls.innerHTML = `<button class="action-btn" onclick="sendMove('call')">✅ چک / کال</button><button class="action-btn" onclick="sendMove('raise')">📈 ریز +۵۰</button><button class="action-btn secondary" onclick="sendMove('fold')">🏳️ فولد</button>`;
                 return;
             }
             if (g.game_type === "shelem") {
-                const hand = (st.hands && st.hands[myId]) || [];
-                const ts = st.team_scores || { team_a: 0, team_b: 0 };
-                const oppCount = (st.hands && st.hands["-1"]) ? st.hands["-1"].length : 0;
-                const oppBacks = Array.from({ length: Math.min(oppCount, 4) }, () => cardHtml("🂠")).join("");
-                const tableItems = (st.table || []).map(([pid, c]) => `<div class="table-played-item">${cardHtml(c)}<span class="played-owner">${playerLabel(g, pid)}</span></div>`).join("");
-                board.innerHTML = `
-                    <div class="casino-table">
-                        <div class="table-hud">
-                            <span class="hud-chip">🏆 تیم A: ${ts.team_a || 0}/1200</span>
-                            <span class="hud-chip">🏆 تیم B: ${ts.team_b || 0}/1200</span>
-                            <span class="hud-chip">📢 پیشنهاد: ${st.bid || 120}</span>
-                            <span class="hud-chip">👑 حکم: ${st.trump || "-"}</span>
-                        </div>
-                        <div class="table-seat"><div class="table-seat-label"><span>🂠 حریف</span><span>${oppCount} کارت</span></div><div class="cards-row fan">${oppBacks || cardHtml("🂠")}</div></div>
-                        <div class="table-seat"><div class="table-seat-label"><span>🃏 وسط میز</span></div><div class="cards-row">${tableItems || cardHtml("🂠")}</div></div>
-                        <div class="table-seat"><div class="table-seat-label"><span>✋ دست شما</span><span>${hand.length} کارت</span></div><div class="cards-row fan">${hand.map((c, i) => cardHtml(c, `play:${i}`)).join("")}</div></div>
-                    </div>
-                `;
+                const hand = (st.hands && st.hands[myId]) || [], ts = st.team_scores || { team_a: 0, team_b: 0 };
+                const centerItems = (st.table || []).map(([pid, c]) => ({ card: c, owner: playerLabel(g, pid) }));
+                board.innerHTML = renderCircleTable({
+                    hudChips: [`🏆 A: ${ts.team_a || 0}/1200`, `🏆 B: ${ts.team_b || 0}/1200`, `📢 ${st.bid || 120}`, `👑 ${st.trump || "-"}`],
+                    topCards: ["🂠", "🂠"], leftCards: ["🂠", "🂠"], rightCards: ["🂠", "🂠"],
+                    centerLabel: "برگ‌های بازی‌شده وسط میز", centerItems,
+                    myLabel: `دست شما (${hand.length} برگ)`, myCards: hand, playablePrefix: "play:"
+                });
                 if (st.phase === "bid") {
                     const draft = Number(st.bid_draft || st.bid || 120);
-                    controls.innerHTML = `
-                        <button class="action-btn secondary" onclick="sendMove('bdec')">➖ ۵</button>
-                        <button class="action-btn" onclick="sendMove('bid:${draft}')">خواندن ${draft}</button>
-                        <button class="action-btn secondary" onclick="sendMove('binc')">➕ ۵</button>
-                        <button class="action-btn" onclick="sendMove('bid:200')">شلم ۲۰۰</button>
-                        <button class="action-btn secondary" onclick="sendMove('bpass')">پاس</button>
-                    `;
+                    controls.innerHTML = `<button class="action-btn secondary" onclick="sendMove('bdec')">➖ ۵</button><button class="action-btn" onclick="sendMove('bid:${draft}')">خواندن ${draft}</button><button class="action-btn secondary" onclick="sendMove('binc')">➕ ۵</button><button class="action-btn" onclick="sendMove('bid:200')">شلم ۲۰۰</button><button class="action-btn secondary" onclick="sendMove('bpass')">پاس</button>`;
                 } else if (!st.trump) {
                     controls.innerHTML = ["♠","♥","♦","♣","NT"].map(s => `<button class="action-btn" onclick="sendMove('trump:${s}')">${s}</button>`).join("");
                 }
                 return;
             }
             if (g.game_type === "hokm") {
-                const hand = (st.hands && st.hands[myId]) || [];
-                const setsWon = st.sets_won || {};
-                const mySets = setsWon[myId] || 0;
-                const oppId = (g.player_ids || []).find(p => String(p) !== myId);
-                const oppSets = oppId ? (setsWon[String(oppId)] || 0) : 0;
-                const tableItems = (st.table || []).map(([pid, c]) => `<div class="table-played-item">${cardHtml(c)}<span class="played-owner">${playerLabel(g, pid)}</span></div>`).join("");
-                board.innerHTML = `
-                    <div class="casino-table">
-                        <div class="table-hud">
-                            <span class="hud-chip">👑 دست‌های شما: ${mySets}/7</span>
-                            <span class="hud-chip">⚔️ حریف: ${oppSets}/7</span>
-                            <span class="hud-chip">حکم: ${st.trump || "-"}</span>
-                        </div>
-                        <div class="table-seat"><div class="table-seat-label"><span>🃏 وسط میز</span></div><div class="cards-row">${tableItems || cardHtml("🂠")}</div></div>
-                        <div class="table-seat"><div class="table-seat-label"><span>✋ دست شما</span></div><div class="cards-row fan">${hand.map((c, i) => cardHtml(c, `play:${i}`)).join("")}</div></div>
-                    </div>
-                `;
+                const hand = (st.hands && st.hands[myId]) || [], setsWon = st.sets_won || {};
+                const centerItems = (st.table || []).map(([pid, c]) => ({ card: c, owner: playerLabel(g, pid) }));
+                board.innerHTML = renderCircleTable({
+                    hudChips: [`👑 شما: ${setsWon[myId] || 0}/7`, `⚔️ حریف: ${setsWon["-1"] || 0}/7`, `حکم: ${st.trump || "-"}`],
+                    topCards: ["🂠", "🂠"], leftCards: ["🂠", "🂠"], rightCards: ["🂠", "🂠"],
+                    centerLabel: "برگ‌های بازی‌شده وسط میز", centerItems,
+                    myLabel: "دست شما", myCards: hand, playablePrefix: "play:"
+                });
                 if (!st.trump) controls.innerHTML = ["♠","♥","♦","♣"].map(s => `<button class="action-btn" onclick="sendMove('trump:${s}')">${s}</button>`).join("");
                 return;
             }
             if (g.game_type === "backgammon") {
                 board.innerHTML = `<div class="zone-box">${renderBackgammonBoard(st.points, st.dice)}</div>`;
-                controls.innerHTML = `<button class="action-btn" onclick="sendMove('roll')">🎲 تاس بریز</button>`;
+                controls.innerHTML = `<button class="action-btn" onclick="sendMove('roll')">🎲 تاس بریز</button><button class="action-btn secondary" onclick="sendMove('rematch')">🔄 بازی مجدد</button>`;
                 return;
             }
             if (g.game_type === "chess") {
@@ -621,7 +606,7 @@
                     const coord = `${r},${c}`, tone = (r + c) % 2 === 0 ? "light" : "dark", sel = selectedChess === coord ? "sel" : "";
                     return `<button class="chess-cell ${tone} ${sel}" onclick="handleChess('${coord}')">${p || ""}</button>`;
                 })).join("")}</div></div>`;
-                controls.innerHTML = `<button class="action-btn secondary" onclick="sendMove('resign')">🏳️ تسلیم</button>`;
+                controls.innerHTML = `<button class="action-btn secondary" onclick="sendMove('resign')">🏳️ تسلیم</button><button class="action-btn secondary" onclick="sendMove('rematch')">🔄 بازی مجدد</button>`;
                 return;
             }
             board.innerHTML = `<pre style="color:#e2e8f0;font-size:12px;overflow:auto;text-align:left;direction:ltr;">${JSON.stringify(st, null, 2)}</pre>`;
