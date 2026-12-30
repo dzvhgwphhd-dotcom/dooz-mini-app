@@ -58,6 +58,7 @@ DB = {
 }
 
 GAMES: dict[str, dict] = {}
+GAME_MSGS: dict[str, dict[int, int]] = {}
 PENDING: dict[int, str] = {}
 WS_CLIENTS: dict[str, set[web.WebSocketResponse]] = {}
 DB_LOCK = asyncio.Lock()
@@ -143,7 +144,11 @@ def load_db() -> None:
         max_order = max(max_order, user["order"])
         DB["code_map"][str(user["code"]).upper()] = uid_str
 
-    DB["next_order"] = max(int(DB["next_order"]), max_order + 1, 2 if admin_key in DB["users"] else 1)
+    DB["next_order"] = max(
+        int(DB["next_order"]),
+        max_order + 1,
+        2 if admin_key in DB["users"] else 1,
+    )
     DB["next_code"] = DB["next_order"]
 
     if not isinstance(DB["rooms"], dict):
@@ -361,6 +366,7 @@ def create_game(x_id: int, o_id: int, mode: str) -> dict:
         "result_text": "",
     }
     GAMES[gid] = game
+    GAME_MSGS[gid] = {}
     if mode == "online":
         DB["games"][gid] = game
         save_db_unlocked()
@@ -501,17 +507,40 @@ def home_text(user: dict) -> str:
 
 
 async def send_game(context: ContextTypes.DEFAULT_TYPE, game: dict) -> None:
+    gid = game["id"]
+    msg_map = GAME_MSGS.setdefault(gid, {})
+    markup = board_keyboard(game) if not game["ended"] else back_keyboard()
+    text = status_text(game)
+
     for player_id in game["players"].values():
         if player_id == -1:
             continue
+        mid = msg_map.get(player_id)
         try:
-            await context.bot.send_message(
-                chat_id=player_id,
-                text=status_text(game),
-                reply_markup=board_keyboard(game) if not game["ended"] else back_keyboard(),
-            )
+            if mid:
+                await context.bot.edit_message_text(
+                    chat_id=player_id,
+                    message_id=mid,
+                    text=text,
+                    reply_markup=markup,
+                )
+            else:
+                sent = await context.bot.send_message(
+                    chat_id=player_id,
+                    text=text,
+                    reply_markup=markup,
+                )
+                msg_map[player_id] = sent.message_id
         except Exception:
-            log.exception("Game update failed")
+            try:
+                sent = await context.bot.send_message(
+                    chat_id=player_id,
+                    text=text,
+                    reply_markup=markup,
+                )
+                msg_map[player_id] = sent.message_id
+            except Exception:
+                log.exception("Game update failed")
 
 
 async def join_room(uid: int, code: str, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -626,7 +655,11 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         return
     if data == "leaderboard":
-        users = sorted(DB["users"].values(), key=lambda u: (u.get("score", 0), u.get("wins", 0)), reverse=True)[:10]
+        users = sorted(
+            DB["users"].values(),
+            key=lambda u: (u.get("score", 0), u.get("wins", 0)),
+            reverse=True,
+        )[:10]
         lines = ["🏆 ۱۰ بازیکن برتر\n"]
         for i, user in enumerate(users, 1):
             lines.append(f"{i}. {user['name']} (#{user['code']}) — {user['score']} امتیاز")
@@ -637,7 +670,11 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             await q.answer("بازی فعال داری.", show_alert=True)
             return
         game = create_game(uid, -1, "ai")
-        await q.edit_message_text("🤖 بازی شروع شد. شما 🟥 X هستید.", reply_markup=board_keyboard(game))
+        GAME_MSGS[game["id"]][uid] = q.message.message_id
+        await q.edit_message_text(
+            status_text(game),
+            reply_markup=board_keyboard(game),
+        )
         return
     if data == "online":
         kb = InlineKeyboardMarkup([
@@ -660,12 +697,44 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             save_db_unlocked()
         bot = await context.bot.get_me()
         link = f"https://t.me/{bot.username}?start=room_{code}"
-        await q.edit_message_text(f"✅ اتاق ساخته شد.\n\nکد: {code}\n\nلینک:\n{link}", reply_markup=back_keyboard("online"))
+        await q.edit_message_text(
+            f"✅ اتاق ساخته شد.\n\nکد: {code}\n\nلینک:\n{link}",
+            reply_markup=back_keyboard("online"),
+        )
         return
     if data in ("enter_room", "player_code"):
         context.user_data["awaiting"] = data
         msg = "کد ۶ رقمی اتاق را ارسال کن." if data == "enter_room" else "کد بازیکن دوستت را ارسال کن."
         await q.edit_message_text(msg, reply_markup=back_keyboard("online"))
+        return
+    if data.startswith("inv_dec:"):
+        code = data.split(":", 1)[1]
+        async with DB_LOCK:
+            room = DB["rooms"].pop(code, None)
+            save_db_unlocked()
+        await q.edit_message_text("❌ درخواست بازی رد شد.")
+        if room:
+            try:
+                await context.bot.send_message(int(room["host"]), "❌ حریف درخواست بازی را رد کرد.")
+            except Exception:
+                pass
+        return
+    if data.startswith("inv_acc:"):
+        code = data.split(":", 1)[1]
+        async with DB_LOCK:
+            room = DB["rooms"].get(code)
+            if not room:
+                await q.edit_message_text("❌ این دعوت منقضی شده است.")
+                return
+            host = int(room["host"])
+            if active_game(uid) or active_game(host):
+                await q.edit_message_text("⚠️ یکی از بازیکنان بازی فعال دارد.")
+                return
+            del DB["rooms"][code]
+            game = create_game(host, uid, "online")
+            save_db_unlocked()
+        await q.edit_message_text("✅ بازی شروع شد؛ شما 🟩 O هستید.")
+        await send_game(context, game)
         return
     if data.startswith("move:"):
         _, gid, pos_s = data.split(":")
@@ -703,6 +772,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             )
         else:
             if await apply_move(gid, uid, pos):
+                GAME_MSGS.setdefault(gid, {})[uid] = q.message.message_id
                 await send_game(context, game)
             else:
                 await q.answer("حرکت نامعتبر است.", show_alert=True)
@@ -815,8 +885,19 @@ async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             DB["rooms"][code] = {"host": uid, "created_at": now(), "target": target_id}
             save_db_unlocked()
         await update.message.reply_text(f"درخواست بازی ساخته شد.\nکد اتاق: {code}")
+        sender = get_user(uid)
+        invite_kb = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton("✅ قبول بازی", callback_data=f"inv_acc:{code}"),
+                InlineKeyboardButton("❌ رد کردن", callback_data=f"inv_dec:{code}"),
+            ]
+        ])
         try:
-            await context.bot.send_message(target_id, f"🎮 درخواست بازی دریافت کردی.\nکد ورود: {code}")
+            await context.bot.send_message(
+                target_id,
+                f"🎮 درخواست بازی از طرف {sender['name']} (#{sender['code']})\nکد اتاق: {code}",
+                reply_markup=invite_kb,
+            )
         except Exception:
             await update.message.reply_text("بازیکن باید ابتدا ربات را فعال کند.")
         return
@@ -836,7 +917,6 @@ async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
-# --- REST API + WebSocket برای Mini App ---
 def json_err(msg: str, status: int = 400) -> web.Response:
     return web.json_response({"error": msg, "message": msg}, status=status)
 
@@ -874,7 +954,12 @@ async def api_room_status(request: web.Request) -> web.Response:
         game = GAMES.get(gid) or DB["games"].get(gid)
         if game:
             mark = "X" if game["players"]["X"] == uid else "O"
-            return web.json_response({"started": True, "game_id": gid, "you": mark, "game": game_payload(game)["game"]})
+            return web.json_response({
+                "started": True,
+                "game_id": gid,
+                "you": mark,
+                "game": game_payload(game)["game"],
+            })
     return web.json_response({"started": False})
 
 
@@ -897,7 +982,12 @@ async def api_room_join(request: web.Request) -> web.Response:
         game = create_game(host, uid, "online")
         room["game_id"] = game["id"]
         save_db_unlocked()
-    return web.json_response({"ok": True, "game_id": game["id"], "mark": "O", "game": game_payload(game)["game"]})
+    return web.json_response({
+        "ok": True,
+        "game_id": game["id"],
+        "mark": "O",
+        "game": game_payload(game)["game"],
+    })
 
 
 async def api_game_get(request: web.Request) -> web.Response:
@@ -961,7 +1051,12 @@ async def index_handler(request: web.Request) -> web.Response:
 
 
 async def health_handler(request: web.Request) -> web.Response:
-    return web.json_response({"status": "ok", "users": len(DB["users"]), "games": len(GAMES), "rooms": len(DB["rooms"])})
+    return web.json_response({
+        "status": "ok",
+        "users": len(DB["users"]),
+        "games": len(GAMES),
+        "rooms": len(DB["rooms"]),
+    })
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
