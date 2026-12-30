@@ -46,6 +46,12 @@
 
     }
 
+    button {
+
+      font-family: inherit;
+
+    }
+
     .app {
 
       width: 100%;
@@ -81,8 +87,6 @@
       font-size: 37px;
 
       font-weight: bold;
-
-      color: #fff;
 
       background: linear-gradient(135deg, #3268ff, #a23cff);
 
@@ -252,6 +256,14 @@
 
     }
 
+    .cell:disabled {
+
+      cursor: default;
+
+      opacity: 1;
+
+    }
+
     .cell.x {
 
       color: #52b8ff;
@@ -309,8 +321,6 @@
       border-radius: 13px;
 
       color: white;
-
-      font-family: inherit;
 
       font-size: 14px;
 
@@ -458,6 +468,18 @@
 
       font-size: 13px;
 
+      white-space: pre-line;
+
+    }
+
+    @media (max-width: 350px) {
+
+      .panel { padding: 12px; }
+
+      .board { gap: 7px; }
+
+      .cell { border-radius: 12px; }
+
     }
 
   </style>
@@ -466,340 +488,570 @@
 
 <body>
 
-  <main class="app">
+<main class="app">
 
-    <header class="header">
+  <header class="header">
 
-      <div class="logo">دوز</div>
+    <div class="logo">دوز</div>
 
-      <h1>DOOZ IRAN</h1>
+    <h1>DOOZ IRAN</h1>
 
-      <div class="subtitle">بازی دوز ایرانی | هوشمند، سریع و سرگرم‌کننده</div>
+    <div class="subtitle">
 
-    </header>
+      بازی دوز ایرانی | هوشمند، سریع و سرگرم‌کننده
 
-    <section class="panel">
+    </div>
 
-      <div class="players">
+  </header>
 
-        <div class="player active" id="playerX">
+  <section class="panel">
 
-          <div class="player-symbol x-color">X</div>
+    <div class="players">
 
-          <div class="player-name">بازیکن اول</div>
+      <div class="player active" id="playerX">
 
-        </div>
+        <div class="player-symbol x-color">X</div>
 
-        <div class="player" id="playerO">
-
-          <div class="player-symbol o-color">O</div>
-
-          <div class="player-name">بازیکن دوم</div>
-
-        </div>
+        <div class="player-name">بازیکن اول</div>
 
       </div>
 
-      <div class="status" id="status">نوبت بازیکن اول است</div>
+      <div class="player" id="playerO">
 
-      <div class="board" id="board">
+        <div class="player-symbol o-color">O</div>
 
-        <button class="cell" data-index="0"></button>
-
-        <button class="cell" data-index="1"></button>
-
-        <button class="cell" data-index="2"></button>
-
-        <button class="cell" data-index="3"></button>
-
-        <button class="cell" data-index="4"></button>
-
-        <button class="cell" data-index="5"></button>
-
-        <button class="cell" data-index="6"></button>
-
-        <button class="cell" data-index="7"></button>
-
-        <button class="cell" data-index="8"></button>
+        <div class="player-name">بازیکن دوم</div>
 
       </div>
 
-      <div class="buttons">
+    </div>
 
-        <button class="btn primary" onclick="resetGame()">
+    <div class="status" id="status">
 
-          بازی جدید
+      نوبت بازیکن اول است
 
-        </button>
+    </div>
 
-        <button class="btn secondary" onclick="showHelp()">
+    <div class="board" id="board">
 
-          راهنمای بازی
+      <button class="cell" data-index="0" aria-label="خانه ۱"></button>
 
-        </button>
+      <button class="cell" data-index="1" aria-label="خانه ۲"></button>
 
-      </div>
+      <button class="cell" data-index="2" aria-label="خانه ۳"></button>
 
-    </section>
+      <button class="cell" data-index="3" aria-label="خانه ۴"></button>
 
-    <section class="panel">
+      <button class="cell" data-index="4" aria-label="خانه ۵"></button>
 
-      <div class="stats">
+      <button class="cell" data-index="5" aria-label="خانه ۶"></button>
 
-        <div class="stat">
+      <button class="cell" data-index="6" aria-label="خانه ۷"></button>
 
-          <div class="stat-number" id="xWins">0</div>
+      <button class="cell" data-index="7" aria-label="خانه ۸"></button>
 
-          <div class="stat-label">برد X</div>
+      <button class="cell" data-index="8" aria-label="خانه ۹"></button>
 
-        </div>
+    </div>
 
-        <div class="stat">
+    <div class="buttons">
 
-          <div class="stat-number" id="oWins">0</div>
+      <button class="btn primary" id="newGameBtn">
 
-          <div class="stat-label">برد O</div>
+        بازی جدید
 
-        </div>
+      </button>
 
-        <div class="stat">
+      <button class="btn secondary" id="helpBtn">
 
-          <div class="stat-number" id="draws">0</div>
-
-          <div class="stat-label">مساوی</div>
-
-        </div>
-
-      </div>
-
-    </section>
-
-    <footer class="footer">
-
-      DOOZ IRAN © 2026
-
-    </footer>
-
-  </main>
-
-  <div class="modal" id="modal">
-
-    <div class="modal-content">
-
-      <h2 id="modalTitle">نتیجه بازی</h2>
-
-      <p id="modalText"></p>
-
-      <button class="btn primary" onclick="closeModal(); resetGame()">
-
-        بازی دوباره
+        راهنمای بازی
 
       </button>
 
     </div>
 
+  </section>
+
+  <section class="panel">
+
+    <div class="stats">
+
+      <div class="stat">
+
+        <div class="stat-number" id="xWins">0</div>
+
+        <div class="stat-label">برد X</div>
+
+      </div>
+
+      <div class="stat">
+
+        <div class="stat-number" id="oWins">0</div>
+
+        <div class="stat-label">برد O</div>
+
+      </div>
+
+      <div class="stat">
+
+        <div class="stat-number" id="draws">0</div>
+
+        <div class="stat-label">مساوی</div>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <footer class="footer">
+
+    DOOZ IRAN © 2026
+
+  </footer>
+
+</main>
+
+<div class="modal" id="modal">
+
+  <div class="modal-content">
+
+    <h2 id="modalTitle">نتیجه بازی</h2>
+
+    <p id="modalText"></p>
+
+    <button class="btn primary" id="modalButton">
+
+      بازی دوباره
+
+    </button>
+
   </div>
 
-  <script>
+</div>
 
-    const tg = window.Telegram?.WebApp;
+<script>
 
-    if (tg) {
+"use strict";
 
-      tg.ready();
+// اتصال به Telegram Mini App
 
-      tg.expand();
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+
+  tg.ready();
+
+  tg.expand();
+
+}
+
+// دریافت عناصر صفحه
+
+const cells = [...document.querySelectorAll(".cell")];
+
+const statusText = document.getElementById("status");
+
+const playerX = document.getElementById("playerX");
+
+const playerO = document.getElementById("playerO");
+
+const modal = document.getElementById("modal");
+
+const modalTitle = document.getElementById("modalTitle");
+
+const modalText = document.getElementById("modalText");
+
+// خطوط برنده
+
+const winningLines = [
+
+  [0, 1, 2],
+
+  [3, 4, 5],
+
+  [6, 7, 8],
+
+  [0, 3, 6],
+
+  [1, 4, 7],
+
+  [2, 5, 8],
+
+  [0, 4, 8],
+
+  [2, 4, 6]
+
+];
+
+// وضعیت بازی
+
+let board = Array(9).fill("");
+
+let turn = "X";
+
+let ended = false;
+
+// آمار بازی
+
+let xWins = 0;
+
+let oWins = 0;
+
+let draws = 0;
+
+// بارگذاری آمار ذخیره‌شده
+
+function loadStats() {
+
+  try {
+
+    const saved = JSON.parse(
+
+      localStorage.getItem("doozIranStats")
+
+    );
+
+    if (saved && typeof saved === "object") {
+
+      xWins = Number.isSafeInteger(saved.xWins) && saved.xWins >= 0
+
+        ? saved.xWins : 0;
+
+      oWins = Number.isSafeInteger(saved.oWins) && saved.oWins >= 0
+
+        ? saved.oWins : 0;
+
+      draws = Number.isSafeInteger(saved.draws) && saved.draws >= 0
+
+        ? saved.draws : 0;
 
     }
 
-    const cells = [...document.querySelectorAll(".cell")];
+  } catch (error) {
 
-    const statusText = document.getElementById("status");
+    console.warn("خطا در خواندن آمار:", error);
 
-    const winningLines = [
+  }
 
-      [0,1,2], [3,4,5], [6,7,8],
+  updateStats();
 
-      [0,3,6], [1,4,7], [2,5,8],
+}
 
-      [0,4,8], [2,4,6]
+// ذخیره آمار
 
-    ];
+function saveStats() {
 
-    let board = Array(9).fill("");
+  try {
 
-    let turn = "X";
+    localStorage.setItem(
 
-    let ended = false;
+      "doozIranStats",
 
-    let xWins = 0;
+      JSON.stringify({
 
-    let oWins = 0;
+        xWins,
 
-    let draws = 0;
+        oWins,
 
-    cells.forEach(cell => {
+        draws
 
-      cell.addEventListener("click", () => {
+      })
 
-        const index = Number(cell.dataset.index);
+    );
 
-        play(index);
+  } catch (error) {
 
-      });
+    console.warn("ذخیره آمار امکان‌پذیر نبود:", error);
+
+  }
+
+}
+
+// نمایش آمار
+
+function updateStats() {
+
+  document.getElementById("xWins").textContent = xWins;
+
+  document.getElementById("oWins").textContent = oWins;
+
+  document.getElementById("draws").textContent = draws;
+
+}
+
+// شروع بازی
+
+function play(index) {
+
+  if (ended) return;
+
+  if (index < 0 || index > 8) return;
+
+  if (board[index] !== "") return;
+
+  board[index] = turn;
+
+  const cell = cells[index];
+
+  cell.textContent = turn;
+
+  cell.classList.add(turn.toLowerCase());
+
+  cell.disabled = true;
+
+  // بررسی برنده
+
+  const result = checkWinner();
+
+  if (result) {
+
+    ended = true;
+
+    result.forEach(i => {
+
+      cells[i].classList.add("winner");
 
     });
 
-    function play(index) {
+    if (turn === "X") {
 
-      if (ended || board[index] !== "") return;
+      xWins++;
 
-      board[index] = turn;
+    } else {
 
-      cells[index].textContent = turn;
-
-      cells[index].classList.add(turn.toLowerCase());
-
-      const result = checkWinner();
-
-      if (result) {
-
-        ended = true;
-
-        result.forEach(index => {
-
-          cells[index].classList.add("winner");
-
-        });
-
-        if (turn === "X") {
-
-          xWins++;
-
-          document.getElementById("xWins").textContent = xWins;
-
-        } else {
-
-          oWins++;
-
-          document.getElementById("oWins").textContent = oWins;
-
-        }
-
-        statusText.textContent = "بازیکن " + turn + " برنده شد!";
-
-        showResult("تبریک!", "بازیکن " + turn + " برنده این مسابقه شد.");
-
-        return;
-
-      }
-
-      if (board.every(value => value !== "")) {
-
-        ended = true;
-
-        draws++;
-
-        document.getElementById("draws").textContent = draws;
-
-        statusText.textContent = "بازی مساوی شد!";
-
-        showResult("بازی مساوی شد", "هیچ‌کدام از بازیکنان برنده نشدند.");
-
-        return;
-
-      }
-
-      turn = turn === "X" ? "O" : "X";
-
-      updateTurn();
+      oWins++;
 
     }
 
-    function checkWinner() {
+    saveStats();
 
-      for (const line of winningLines) {
+    updateStats();
 
-        const [a,b,c] = line;
+    statusText.textContent =
 
-        if (
+      "بازیکن " + turn + " برنده شد!";
 
-          board[a] &&
+    showResult(
 
-          board[a] === board[b] &&
+      "تبریک!",
 
-          board[a] === board[c]
+      "بازیکن " + turn + " برنده این مسابقه شد."
 
-        ) {
+    );
 
-          return line;
+    return;
 
-        }
+  }
 
-      }
+  // بررسی مساوی
 
-      return null;
+  if (board.every(value => value !== "")) {
 
-    }
+    ended = true;
 
-    function updateTurn() {
+    draws++;
 
-      statusText.textContent =
+    saveStats();
 
-        "نوبت بازیکن " + turn + " است";
+    updateStats();
 
-      document.getElementById("playerX")
+    statusText.textContent = "بازی مساوی شد!";
 
-        .classList.toggle("active", turn === "X");
+    showResult(
 
-      document.getElementById("playerO")
+      "بازی مساوی شد",
 
-        .classList.toggle("active", turn === "O");
+      "هیچ‌کدام از بازیکنان برنده نشدند."
 
-    }
+    );
 
-    function resetGame() {
+    return;
 
-      board = Array(9).fill("");
+  }
 
-      turn = "X";
+  // تغییر نوبت
 
-      ended = false;
+  turn = turn === "X" ? "O" : "X";
 
-      cells.forEach(cell => {
+  updateTurn();
 
-        cell.textContent = "";
+}
 
-        cell.className = "cell";
+// بررسی خطوط برنده
 
-      });
+function checkWinner() {
 
-      closeModal();
+  for (const line of winningLines) {
 
-      updateTurn();
+    const [a, b, c] = line;
 
-    }
+    if (
 
-    function showResult(title, message) {
+      board[a] !== "" &&
 
-      document.getElementById("modalTitle").textContent = title;
+      board[a] === board[b] &&
 
-      document.getElementById("modalText").textContent = message;
+      board[a] === board[c]
 
-      document.getElementById("modal").classList.add("show");
+    ) {
 
-    }
-
-    function closeModal() {
-
-      document.getElementById("modal").classList.remove("show");
+      return line;
 
     }
 
-    function showHelp() {
+  }
 
-      showResult(
+  return null;
 
-        "راهنمای بازی",
+}
 
-        "دو بازیکن به نوبت خانه‌های جدول را انتخاب می‌کنند. هرکس زودتر سه علامت خود را در یک ردیف، ستون یا قطر قرار دهد برنده 
+// به‌روزرسانی نوبت
+
+function updateTurn() {
+
+  statusText.textContent =
+
+    turn === "X"
+
+      ? "نوبت بازیکن اول است"
+
+      : "نوبت بازیکن دوم است";
+
+  playerX.classList.toggle(
+
+    "active",
+
+    turn === "X"
+
+  );
+
+  playerO.classList.toggle(
+
+    "active",
+
+    turn === "O"
+
+  );
+
+}
+
+// شروع مجدد بازی
+
+function resetGame() {
+
+  board = Array(9).fill("");
+
+  turn = "X";
+
+  ended = false;
+
+  cells.forEach(cell => {
+
+    cell.textContent = "";
+
+    cell.className = "cell";
+
+    cell.disabled = false;
+
+  });
+
+  closeModal();
+
+  updateTurn();
+
+}
+
+// نمایش نتیجه یا راهنما
+
+function showResult(title, message) {
+
+  modalTitle.textContent = title;
+
+  modalText.textContent = message;
+
+  modal.classList.add("show");
+
+}
+
+// بستن پنجره
+
+function closeModal() {
+
+  modal.classList.remove("show");
+
+}
+
+// راهنمای بازی
+
+function showHelp() {
+
+  showResult(
+
+    "راهنمای بازی",
+
+    "۱. بازی بین دو بازیکن انجام می‌شود.\n\n" +
+
+    "۲. بازیکن اول با علامت X بازی می‌کند.\n\n" +
+
+    "۳. بازیکن دوم با علامت O بازی می‌کند.\n\n" +
+
+    "۴. بازیکنان به نوبت یک خانه خالی را انتخاب می‌کنند.\n\n" +
+
+    "۵. هر بازیکنی که سه علامت یکسان را در یک ردیف، ستون یا قطر قرار دهد، برنده است.\n\n" +
+
+    "۶. اگر تمام خانه‌ها پر شوند و کسی برنده نشود، بازی مساوی است."
+
+  );
+
+}
+
+// اتصال رویدادها
+
+cells.forEach(cell => {
+
+  cell.addEventListener("click", () => {
+
+    const index = Number(cell.dataset.index);
+
+    play(index);
+
+  });
+
+});
+
+document.getElementById("newGameBtn")
+
+  .addEventListener("click", resetGame);
+
+document.getElementById("helpBtn")
+
+  .addEventListener("click", showHelp);
+
+document.getElementById("modalButton")
+
+  .addEventListener("click", resetGame);
+
+// بستن پنجره با لمس فضای بیرون
+
+modal.addEventListener("click", event => {
+
+  if (event.target === modal) {
+
+    closeModal();
+
+  }
+
+});
+
+// بارگذاری اولیه
+
+loadStats();
+
+updateTurn();
+
+</script>
+
+</body>
+
+</html>
