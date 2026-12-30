@@ -8,141 +8,293 @@
     <style>
         :root {
             --bg-grad: linear-gradient(135deg, #0b1915 0%, #06100d 50%, #030806 100%);
-            --glass-bg: rgba(13, 27, 23, 0.65);
-            --glass-border: rgba(34, 197, 94, 0.25);
-            --glass-glow: rgba(34, 197, 94, 0.15);
+            --glass-bg: rgba(13, 27, 23, 0.72);
+            --glass-border: rgba(34, 197, 94, 0.28);
+            --glass-glow: rgba(34, 197, 94, 0.16);
             --emerald: #10b981;
             --emerald-glow: 0 0 12px rgba(16, 185, 129, 0.45);
             --text-primary: #f0fdf4;
             --text-secondary: #94a3b8;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-        body { background: var(--bg-grad); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; padding-bottom: 24px; }
-        .glass-card { background: var(--glass-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), var(--glass-glow); padding: 16px; margin-bottom: 14px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg-grad); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; padding-bottom: 28px; }
+        .glass-card { background: var(--glass-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), var(--glass-glow); padding: 14px; margin-bottom: 12px; }
         .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--glass-border); margin-bottom: 12px; }
-        .chips-badge { display: flex; align-items: center; gap: 6px; background: rgba(234, 179, 8, 0.15); border: 1px solid rgba(234, 179, 8, 0.3); padding: 6px 12px; border-radius: 20px; font-weight: bold; color: #fef08a; }
-        .grid-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-        .game-btn { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 12px 6px; text-align: center; color: var(--text-primary); cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .chips-badge { display: flex; align-items: center; gap: 6px; background: rgba(234, 179, 8, 0.16); border: 1px solid rgba(234, 179, 8, 0.35); padding: 6px 12px; border-radius: 20px; font-weight: bold; color: #fef08a; font-size: 13px; }
+        .grid-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .game-btn { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px 6px; text-align: center; color: var(--text-primary); cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; gap: 5px; }
         .game-btn:active { transform: scale(0.96); border-color: var(--emerald); box-shadow: var(--emerald-glow); }
         .game-btn .icon { font-size: 26px; }
-        .game-btn .title { font-size: 11px; font-weight: bold; }
-        .game-btn .sub { font-size: 8px; color: var(--text-secondary); }
-        .action-btn { background: var(--emerald); color: #fff; font-weight: bold; border: none; border-radius: 10px; padding: 10px 16px; cursor: pointer; text-align: center; transition: all 0.2s; box-shadow: var(--emerald-glow); }
+        .game-btn .title { font-size: 12px; font-weight: bold; }
+        .game-btn .sub { font-size: 10px; color: var(--text-secondary); }
+        .action-btn { background: var(--emerald); color: #fff; font-weight: bold; border: none; border-radius: 10px; padding: 10px 14px; cursor: pointer; transition: all 0.2s; box-shadow: var(--emerald-glow); font-size: 13px; }
+        .action-btn.secondary { background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-border); box-shadow: none; }
         .action-btn:active { transform: scale(0.97); opacity: 0.9; }
         .room-input { display: flex; gap: 8px; margin-top: 8px; }
-        .room-input input { flex: 1; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--glass-border); border-radius: 10px; padding: 8px 12px; color: #fff; text-align: center; font-weight: bold; font-size: 16px; }
-        .screen { display: none; padding: 12px; }
+        .room-input input { flex: 1; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border); border-radius: 10px; padding: 8px 12px; color: #fff; text-align: center; font-weight: bold; font-size: 16px; }
+        .screen { display: none; padding: 0 12px; }
         .screen.active { display: block; }
-        .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; margin-bottom: 12px; font-size: 14px; }
-        .card-view { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0; }
-        .playing-card { background: #fff; color: #000; border-radius: 6px; width: 44px; height: 60px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 12px; border: 1px solid #ccc; cursor: pointer; position: relative; }
-        .playing-card.red { color: #dc2626; }
-        .playing-card.trump { border: 2px solid var(--emerald); box-shadow: var(--emerald-glow); }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; margin-bottom: 10px; font-size: 14px; }
+        .status-note { font-size: 12px; color: var(--text-secondary); text-align: center; margin-top: 6px; }
+        .bg-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; font-size: 11px; text-align: center; margin-top: 8px; }
+        .bg-cell { background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 2px; }
+        .cards-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+        .card-chip { background: #f8fafc; color: #0f172a; border-radius: 8px; padding: 6px 8px; font-weight: bold; font-size: 13px; border: none; cursor: pointer; }
+        .card-chip.red { color: #dc2626; }
+        .controls-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     </style>
 </head>
 <body>
     <div class="header">
         <div>
             <div style="font-weight: bold; font-size: 16px;">Doz-bot Mini App</div>
-            <div id="user-info" style="font-size: 12px; color: var(--text-secondary);">کد: #...</div>
+            <div id="user-info" style="font-size: 12px; color: var(--text-secondary);">در حال اتصال...</div>
         </div>
         <div class="chips-badge">🪙 <span id="user-chips">1,000</span></div>
     </div>
 
-    <!-- صفحه اصلی -->
     <div id="screen-main" class="screen active">
-        <div class="glass-card" style="text-align: center; font-size: 14px; margin-bottom: 12px;">
+        <div class="glass-card" style="text-align: center; font-size: 14px;">
             ✨ به دنیای بازی‌های شیشه‌ای دوز ایران خوش آمدید!
         </div>
-        <div class="grid-games" id="games-container">
-            <!-- بازی‌ها توسط JS لود می‌شوند -->
-        </div>
+        <div class="grid-games" id="games-container"></div>
         <div class="glass-card">
-            <div style="font-size: 13px; font-weight: bold; margin-bottom: 6px;">🔑 ورود سریع به اتاق با کد:</div>
+            <div style="font-size: 13px; font-weight: bold;">🔑 ورود سریع به اتاق با کد:</div>
             <div class="room-input">
-                <input type="text" id="room-code-input" placeholder="کد ۳ رقمی">
+                <input type="text" id="room-code-input" maxlength="3" inputmode="numeric" placeholder="کد ۳ رقمی">
                 <button class="action-btn" onclick="joinRoom()">ورود</button>
             </div>
+            <div class="status-note" id="conn-status">منتظر بررسی اتصال سرور...</div>
         </div>
     </div>
 
-    <!-- صفحه بازی -->
     <div id="screen-game" class="screen">
         <div class="back-btn" onclick="exitGame()">⬅️ خروج از بازی</div>
         <div class="glass-card" id="game-status" style="text-align: center; font-weight: bold;"></div>
-        <div class="glass-card" id="game-board-area" style="min-height: 180px;"></div>
-        <div class="glass-card" id="game-controls" style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;"></div>
+        <div class="glass-card" id="game-board-area" style="min-height: 160px;"></div>
+        <div class="glass-card controls-row" id="game-controls"></div>
     </div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
-        const initData = tg.initData || "";
-        const API_BASE = window.location.origin;
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) { tg.ready(); tg.expand(); }
+
+        const initData = tg ? (tg.initData || "") : "";
+        const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+
+        // اگر آدرس عمومی سرور را داشتی، اینجا یا در API_BASE ست کن
+        const DEFAULT_API_BASE = window.location.origin.includes("github.io") ? "" : window.location.origin;
+        const API_BASE = localStorage.getItem("DOOZ_API_BASE") || DEFAULT_API_BASE;
+
+        const FALLBACK_GAMES = [
+            { id: "dooz", label: "🟥 دوز", icon: "🟥", sub: "۲ نفره / ربات" },
+            { id: "bj", label: "🃏 بلک‌جک ۲۱", icon: "🃏", sub: "۲۱ کلاسیک" },
+            { id: "hokm", label: "👑 حکم", icon: "👑", sub: "۲-۴ نفره" },
+            { id: "poker", label: "♠️ پوکر هولدم", icon: "♠️", sub: "هولدم" },
+            { id: "shelem", label: "🂡 شلم با جوکر", icon: "🂡", sub: "۱۲۰+ با جوکر" },
+            { id: "backgammon", label: "🟤 تخته نرد", icon: "🟤", sub: "۲۴ خانه" },
+            { id: "chess", label: "♟️ شطرنج", icon: "♟️", sub: "دکمه‌ای" },
+            { id: "rps", label: "✊ سنگ‌کاغذ‌قیچی", icon: "✊", sub: "سریع" },
+            { id: "guess", label: "🔢 حدس عدد", icon: "🔢", sub: "تک‌نفره" }
+        ];
 
         let curGameId = null;
         let ws = null;
+        let pollTimer = null;
+
+        function setUserHeader() {
+            const info = document.getElementById("user-info");
+            if (tgUser) {
+                const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "بازیکن";
+                info.textContent = `${name} • ID: ${tgUser.id}`;
+            } else {
+                info.textContent = "حالت پیش‌نمایش";
+            }
+        }
+
+        function renderGamesGrid(games) {
+            const grid = document.getElementById("games-container");
+            grid.innerHTML = "";
+            games.forEach(g => {
+                const meta = FALLBACK_GAMES.find(x => x.id === g.id) || { icon: "🎮", sub: "آنلاین" };
+                const title = (g.label || "").replace(/^[^\s]+\s*/, "") || g.id;
+                const btn = document.createElement("div");
+                btn.className = "game-btn";
+                btn.onclick = () => startGame(g.id);
+                btn.innerHTML = `
+                    <div class="icon">${meta.icon}</div>
+                    <div class="title">${title}</div>
+                    <div class="sub">${meta.sub}</div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
 
         async function fetchAPI(path, opts = {}) {
-            opts.headers = opts.headers || {};
-            opts.headers["X-Telegram-Init-Data"] = initData;
-            opts.headers["Content-Type"] = "application/json";
+            if (!API_BASE) throw new Error("NO_BACKEND_URL");
+            opts.headers = Object.assign({
+                "X-Telegram-Init-Data": initData,
+                "Content-Type": "application/json"
+            }, opts.headers || {});
             const res = await fetch(`${API_BASE}${path}`, opts);
-            return res.json();
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || `HTTP_${res.status}`);
+            return data;
         }
 
         async function init() {
+            setUserHeader();
+            renderGamesGrid(FALLBACK_GAMES);
+            const statusEl = document.getElementById("conn-status");
+            if (!API_BASE) {
+                statusEl.textContent = "آدرس عمومی سرور (HTTPS) تنظیم نشده؛ منو به صورت آفلاین نمایش داده می‌شود.";
+                return;
+            }
             try {
                 const res = await fetchAPI("/api/games");
-                const grid = document.getElementById("games-container");
-                grid.innerHTML = "";
-                const icons = { dooz: "🟥", bj: "🃏", rps: "✊", guess: "🔢", shelem: "🂡", hokm: "👑", poker: "♠️", backgammon: "🟤", chess: "♟️" };
-                const subs = { shelem: "۱۲۰+ با جوکر", backgammon: "۲۴ خانه", hokm: "۲-۴ نفره", bj: "بلک‌جک ۲۱", poker: "هولدم", dooz: "دوز کلاسیک", rps: "سنگ کاغذ", guess: "حدس عدد", chess: "شطرنج" };
-
-                res.games.forEach(g => {
-                    const btn = document.createElement("div");
-                    btn.className = "game-btn";
-                    btn.onclick = () => startGame(g.id);
-                    btn.innerHTML = `
-                        <div class="icon">${icons[g.id] || "🎮"}</div>
-                        <div class="title">${g.label.split(" ")[1] || g.label}</div>
-                        <div class="sub">${subs[g.id] || "۲ نفره"}</div>
-                    `;
-                    grid.appendChild(btn);
-                });
-            } catch(e) { console.error(e); }
+                if (Array.isArray(res.games) && res.games.length) {
+                    renderGamesGrid(res.games);
+                    statusEl.textContent = "متصل به سرور بازی‌ها ✅";
+                }
+            } catch (e) {
+                statusEl.textContent = "اتصال به سرور برقرار نشد (منوی آفلاین فعال است).";
+            }
         }
 
         async function startGame(gt) {
-            const res = await fetchAPI("/api/room/create", { method: "POST", body: JSON.stringify({ game_type: gt }) });
-            if (res.code) alert(`اتاق ساخته شد! کد اتاق: ${res.code}`);
+            if (!API_BASE) {
+                alert("برای ساخت اتاق آنلاین از داخل مینی‌اپ، ابتدا آدرس عمومی HTTPS سرور را به app.py وصل کنید.");
+                return;
+            }
+            try {
+                const res = await fetchAPI("/api/room/create", {
+                    method: "POST",
+                    body: JSON.stringify({ game_type: gt })
+                });
+                if (res.code) {
+                    alert(`اتاق ساخته شد! کد ۳ رقمی: ${res.code}`);
+                    waitForRoom(res.code);
+                }
+            } catch (e) {
+                alert("خطا در ساخت اتاق: " + e.message);
+            }
+        }
+
+        function waitForRoom(code) {
+            clearInterval(pollTimer);
+            pollTimer = setInterval(async () => {
+                try {
+                    const st = await fetchAPI(`/api/room/${encodeURIComponent(code)}`);
+                    if (st.started && st.game_id) {
+                        clearInterval(pollTimer);
+                        connectGame(st.game_id);
+                    }
+                } catch (_) {}
+            }, 2500);
         }
 
         async function joinRoom() {
-            const code = document.getElementById("room-code-input").value;
-            const res = await fetchAPI("/api/room/join", { method: "POST", body: JSON.stringify({ code }) });
-            if (res.game_id) connectGame(res.game_id);
+            const code = document.getElementById("room-code-input").value.trim();
+            if (!code) return;
+            if (!API_BASE) {
+                alert("آدرس عمومی HTTPS سرور تنظیم نشده است.");
+                return;
+            }
+            try {
+                const res = await fetchAPI("/api/room/join", {
+                    method: "POST",
+                    body: JSON.stringify({ code })
+                });
+                if (res.started && res.game_id) {
+                    connectGame(res.game_id);
+                } else {
+                    alert(`وارد اتاق ${code} شدید (${res.members}/${res.capacity}). منتظر شروع بازی...`);
+                    waitForRoom(code);
+                }
+            } catch (e) {
+                alert("ورود به اتاق ناموفق بود: " + e.message);
+            }
         }
 
         function connectGame(gid) {
             curGameId = gid;
             document.getElementById("screen-main").classList.remove("active");
             document.getElementById("screen-game").classList.add("active");
-            ws = new WebSocket(`${API_BASE.replace(/^http/, "ws")}/ws/${gid}?initData=${encodeURIComponent(initData)}`);
+            if (ws) ws.close();
+            const wsUrl = API_BASE.replace(/^http/, "ws") + `/ws/${gid}?initData=${encodeURIComponent(initData)}`;
+            ws = new WebSocket(wsUrl);
             ws.onmessage = e => {
                 const data = JSON.parse(e.data);
                 if (data.type === "state") renderState(data.game);
             };
         }
 
+        async function sendMove(action) {
+            if (!curGameId || !API_BASE) return;
+            try {
+                const res = await fetchAPI(`/api/game/${curGameId}/move`, {
+                    method: "POST",
+                    body: JSON.stringify({ action })
+                });
+                if (res.game) renderState(res.game);
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
         function renderState(g) {
             const status = document.getElementById("game-status");
-            status.innerText = `${g.result_text || 'بازی در جریان • نوبت: ' + g.turn}`;
             const board = document.getElementById("game-board-area");
-            board.innerHTML = `<pre style="color:#fff; font-size:14px; text-align:center;">${JSON.stringify(g.state, null, 2)}</pre>`;
+            const controls = document.getElementById("game-controls");
+            const st = g.state || {};
+            const myId = tgUser ? String(tgUser.id) : "";
+
+            status.textContent = g.result_text || `${g.game_type} • نوبت: ${g.turn}`;
+            controls.innerHTML = "";
+
+            if (g.game_type === "backgammon") {
+                const pts = st.points || [];
+                board.innerHTML = `
+                    <div style="text-align:center;font-size:13px;">🎲 تاس: ${(st.dice || [0,0]).join(" و ")} | حرکات: ${(st.moves_left || []).join(", ") || "—"}</div>
+                    <div class="bg-grid">${pts.map((v, i) => `<div class="bg-cell">${i+1}<br><b>${v}</b></div>`).join("")}</div>
+                `;
+                if (!(st.moves_left || []).length) {
+                    controls.innerHTML = `<button class="action-btn" onclick="sendMove('roll')">🎲 تاس بریز</button>`;
+                } else {
+                    (st.moves_left || []).forEach(m => {
+                        controls.innerHTML += `<button class="action-btn" onclick="sendMove('step:${m}')">➡️ حرکت ${m}</button>`;
+                    });
+                }
+                return;
+            }
+
+            if (g.game_type === "shelem") {
+                const hand = (st.hands && st.hands[myId]) || [];
+                board.innerHTML = `
+                    <div style="text-align:center;font-size:13px;">مرحله: ${st.phase || "-"} | حکم: ${st.trump || "-"} | تعهد: ${st.bid || 120}</div>
+                    <div class="cards-row">${hand.map((c, i) => {
+                        const isRed = c.includes("♥") || c.includes("♦") || c === "🃏JR";
+                        return `<button class="card-chip ${isRed ? "red" : ""}" onclick="sendMove('play:${i}')">${c}</button>`;
+                    }).join("")}</div>
+                `;
+                if (st.phase === "bid") {
+                    const draft = st.bid_draft || st.bid || 120;
+                    controls.innerHTML = `
+                        <button class="action-btn secondary" onclick="sendMove('bdec')">➖ ۵</button>
+                        <button class="action-btn" onclick="sendMove('bid:${draft}')">خواندن ${draft}</button>
+                        <button class="action-btn secondary" onclick="sendMove('binc')">➕ ۵</button>
+                        <button class="action-btn" onclick="sendMove('bid:200')">شلم ۲۰۰</button>
+                        <button class="action-btn secondary" onclick="sendMove('bpass')">پاس</button>
+                    `;
+                }
+                return;
+            }
+
+            board.innerHTML = `<pre style="color:#e2e8f0;font-size:12px;overflow:auto;text-align:left;direction:ltr;">${JSON.stringify(st, null, 2)}</pre>`;
         }
 
         function exitGame() {
+            clearInterval(pollTimer);
             if (ws) ws.close();
             document.getElementById("screen-game").classList.remove("active");
             document.getElementById("screen-main").classList.add("active");
