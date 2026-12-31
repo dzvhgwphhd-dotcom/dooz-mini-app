@@ -63,10 +63,59 @@
       box-shadow: inset 0 0 0 3px rgba(255,209,102,0.42), inset 0 0 58px rgba(0,0,0,0.74), 0 16px 34px rgba(0,0,0,0.65);
       padding: 16px 10px 20px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px;
     }
+    .poker-table {
+      position: relative;
+      width: 100%; min-height: 505px; border-radius: 156px / 96px;
+      background:
+        radial-gradient(ellipse at 50% 44%, rgba(56, 212, 138, 0.34) 0%, rgba(18, 118, 72, 0.96) 46%, rgba(8, 56, 35, 0.99) 84%, rgba(4, 28, 18, 1) 100%);
+      border: 10px solid #241914;
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 215, 128, 0.42),
+        inset 0 0 70px rgba(0, 0, 0, 0.72),
+        0 18px 36px rgba(0, 0, 0, 0.7);
+      padding: 12px 10px 10px;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px;
+      overflow: hidden;
+    }
+    .poker-table::before {
+      content: "";
+      position: absolute; inset: 18px 22px;
+      border-radius: 136px / 76px;
+      border: 1.5px dashed rgba(255, 224, 148, 0.32);
+      pointer-events: none;
+    }
+    .poker-felt-mark {
+      position: absolute; top: 47%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 11px; letter-spacing: 3px; font-weight: 900;
+      color: rgba(255, 236, 179, 0.16); pointer-events: none; user-select: none;
+    }
+    .poker-dealer-row {
+      position: relative; z-index: 2;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(5, 18, 13, 0.72);
+      border: 1px solid rgba(255, 215, 128, 0.38);
+      border-radius: 999px; padding: 3px 10px 3px 4px;
+    }
+    .poker-dealer-row svg { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; }
+    .poker-comm-spot {
+      position: relative; z-index: 2;
+      padding: 8px 10px; border-radius: 14px;
+      background: radial-gradient(circle at 50% 50%, rgba(190, 255, 218, 0.22), rgba(0, 0, 0, 0.18));
+      box-shadow: 0 0 28px rgba(134, 239, 172, 0.22);
+    }
+    .poker-player-spot {
+      position: relative; z-index: 2; width: 100%;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 8px 4px; border-radius: 18px;
+      background: linear-gradient(180deg, rgba(2, 10, 7, 0.25) 0%, rgba(1, 6, 4, 0.76) 100%);
+      box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.52);
+    }
+    .poker-controls-dock { width: 100%; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
     .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 84px; }
     .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 4px 2px; }
     .svg-card { width: 56px; height: 82px; border-radius: 8px; overflow: hidden; cursor: pointer; user-select: none; flex-shrink: 0; box-shadow: 0 6px 12px rgba(0,0,0,0.48); transition: transform 0.14s ease; }
+    .svg-card.poker-card { width: 58px; height: 84px; border-radius: 2px; box-shadow: 0 5px 11px rgba(0,0,0,0.62); }
     .svg-card:hover { transform: translateY(-5px); }
     .svg-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 14px rgba(0,0,0,0.6); }
     .svg-card svg { width: 100%; height: 100%; display: block; }
@@ -74,10 +123,10 @@
     .trump-btn { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22); background: #162038; color: #f8fafc; font-weight: 900; font-size: 12px; cursor: pointer; }
     .trump-btn.red { color: #ff6b6b; }
     .trump-btn.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,102,0.45); }
-    .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 310px; background: rgba(0,0,0,0.48); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
+    .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 320px; background: rgba(0,0,0,0.48); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
     .poker-seats { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
-    .poker-seat { padding: 4px 7px; border-radius: 9px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.16); }
+    .poker-seat { padding: 3px 7px; border-radius: 9px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.16); }
     .poker-seat.active { border-color: var(--gold); color: var(--gold); }
     .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
 
@@ -294,6 +343,7 @@
               current.mySeat = 0;
               current.seats = this.buildLiveSeats(current.cap);
               renderGame();
+              if (current.type === "poker") schedulePokerBotIfNeeded();
             }
             peer.on("connection", (conn) => this.attachHostConnection(conn, code));
           });
@@ -380,6 +430,7 @@
                 current.seats = this.buildLiveSeats(current.cap);
                 this.broadcast({ event: "room_seats", code, seats: current.seats });
                 renderGame();
+                if (current.type === "poker") schedulePokerBotIfNeeded();
               }
             });
 
@@ -669,17 +720,24 @@
         }
         return pts;
       }
-      function cardSvg(c, back = false, extraClass = "") {
-        const cls = `svg-card ${extraClass}`;
+      function cardSvg(c, back = false, extraClass = "", crispPoker = false) {
+        const cls = `svg-card ${crispPoker ? "poker-card" : ""} ${extraClass}`;
         if (back) {
-          return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#7f1d1d" stroke="#f8fafc" stroke-width="4"/><rect x="10" y="10" width="80" height="120" rx="6" fill="none" stroke="#ffd166" stroke-width="2.5"/><path d="M50 48 L66 70 L50 92 L34 70 Z" fill="#ffd166"/></svg></div>`;
+          const rx = crispPoker ? 2 : 10;
+          return `<div class="${cls}"><svg viewBox="0 0 100 140"><defs><linearGradient id="pkBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></linearGradient></defs><rect width="100" height="140" rx="${rx}" fill="${crispPoker ? "url(#pkBack)" : "#7f1d1d"}" stroke="#f8fafc" stroke-width="${crispPoker ? 2.5 : 4}"/><rect x="9" y="9" width="82" height="122" rx="${crispPoker ? 1 : 6}" fill="none" stroke="${crispPoker ? "#94a3b8" : "#ffd166"}" stroke-width="2"/><path d="M50 46 L67 70 L50 94 L33 70 Z" fill="${crispPoker ? "#cbd5e1" : "#ffd166"}"/></svg></div>`;
         }
         const j = isJoker(c);
         const suit = j ? "★" : c.slice(-1);
         const rank = c === "🃏JR" ? "JR" : c === "🃏JB" ? "JB" : c.slice(0, -1);
         const red = suit === "♥" || suit === "♦" || c === "🃏JR";
-        const col = red ? "#d61f26" : "#111827";
+        const col = red ? "#c81e2b" : "#0f172a";
+        if (crispPoker) {
+          return `<div class="${cls}"><svg viewBox="0 0 100 140"><defs><linearGradient id="pkFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#eef2f6"/></linearGradient></defs><rect width="100" height="140" rx="2" fill="url(#pkFace)" stroke="#cbd5e1" stroke-width="2"/><rect x="7" y="7" width="86" height="126" rx="1" fill="none" stroke="#e2e8f0" stroke-width="1"/><text x="11" y="29" fill="${col}" font-size="24" font-weight="900" font-family="Georgia,serif">${rank}</text><text x="13" y="49" fill="${col}" font-size="20">${suit}</text><text x="50" y="98" text-anchor="middle" fill="${col}" font-size="54">${suit}</text><text x="89" y="129" text-anchor="end" fill="${col}" font-size="18" font-weight="900" font-family="Georgia,serif">${rank}</text></svg></div>`;
+        }
         return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="22" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="18">${suit}</text><text x="56" y="106" text-anchor="middle" fill="${col}" font-size="56">${suit}</text></svg></div>`;
+      }
+      function femaleDealerSvg() {
+        return `<svg viewBox="0 0 64 64" aria-label="دیلر خانم"><defs><linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b1d14"/><stop offset="100%" stop-color="#190b07"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#134e38" stroke="#ffd166" stroke-width="2"/><path d="M14 54c1-12 8-18 18-18s17 6 18 18z" fill="#111827"/><path d="M23 36l9 8 9-8" fill="#f8fafc"/><path d="M17 31c0-13 6-22 15-22s15 9 15 22c0 6-2 10-4 13l-21-1c-2-3-4-7-4-12z" fill="url(#hairGrad)"/><circle cx="32" cy="25" r="10.5" fill="#f7cbb0"/><path d="M22 23c1-8 6-12 10-12s9 4 10 12c-3-4-6-6-10-6s-7 2-10 6z" fill="url(#hairGrad)"/><circle cx="28.5" cy="25" r="1.4" fill="#1f2937"/><circle cx="35.5" cy="25" r="1.4" fill="#1f2937"/><path d="M29.5 30.5q2.5 2.5 5 0" stroke="#be185d" stroke-width="1.8" fill="none" stroke-linecap="round"/><rect x="40" y="42" width="14" height="10" rx="1" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" transform="rotate(14 47 47)"/></svg>`;
       }
       function chessPieceSvg(p) {
         if (!p) return "";
@@ -888,7 +946,7 @@
         const sb = 50, bb = 100;
         const sbIdx = (dealerIdx + 1) % cap;
         const bbIdx = (dealerIdx + 2) % cap;
-        const stacks = Array(cap).fill(2000);
+        const stacks = Array(cap).fill(15000);
         const bets = Array(cap).fill(0);
         const folded = Array(cap).fill(false);
         const allIn = Array(cap).fill(false);
@@ -905,7 +963,7 @@
         return {
           deck: d, hands, fullBoard, comm: [],
           pot, stacks, bets, currentBet: bb, minRaise: bb,
-          folded, allIn, acted, raiseAmt: 300,
+          folded, allIn, acted, raiseAmt: 500,
           stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn,
           showdownScores: null, lastAction: `بلایندها (${sb}/${bb}) گذاشته شدند.`
         };
@@ -970,6 +1028,7 @@
         if (!opts.skipSync) {
           RoomSync.connect(code, { type: resolvedType, cap });
         }
+        if (resolvedType === "poker") schedulePokerBotIfNeeded();
       }
       window.switchCap = (nextCap) => {
         if (!current) return;
@@ -1076,25 +1135,31 @@
             const handInfo = showAllHands && !st.folded[i] && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
             return `<span class="${cls}">${name}${tag}: ${st.stacks[i]} (شرط ${st.bets[i]})${handInfo}</span>`;
           }).join("");
-          stage.innerHTML = `<div class="casino-table">
+          stage.innerHTML = `<div class="poker-table">
+            <div class="poker-felt-mark">TEXAS HOLD'EM</div>
             <div class="table-zone">
-              <div class="pill">پات: ${st.pot} • ${st.stage} • شرط میز: ${st.currentBet}</div>
-              <div class="muted">${st.lastAction || ""}</div>
+              <div class="poker-dealer-row">${femaleDealerSvg()}<span class="muted" style="color:#fef3c7;font-weight:800;">دیلر در حال پخش • ${st.stage}</span></div>
+              <div class="pill">پات: ${st.pot} • شرط میز: ${st.currentBet}</div>
+              <div class="muted" style="color:#d1fae5;">${st.lastAction || ""}</div>
               <div class="poker-seats">${seatsHtml}</div>
             </div>
-            <div class="cards-row">${st.comm.length ? st.comm.map(c=>cardSvg(c)).join("") : `<span class="muted">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div>
-            <div class="table-zone">
-              <div class="cards-row">${(st.hands[seat]||st.hands[0]||[]).map(c=>cardSvg(c, st.folded[seat])).join("")}</div>
-              <div class="raise-bar" style="margin:6px 0;">
-                <span class="muted">افزایش:</span>
-                <input type="range" min="100" max="1000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" />
-                <span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span>
-              </div>
-              <div class="row-center">
-                <button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button>
-                <button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button>
-                <button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button>
-                <button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button>
+            <div class="poker-comm-spot">
+              <div class="cards-row">${st.comm.length ? st.comm.map(c=>cardSvg(c,false,"",true)).join("") : `<span class="muted" style="color:#ecfdf5;">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div>
+            </div>
+            <div class="poker-player-spot">
+              <div class="cards-row">${(st.hands[seat]||st.hands[0]||[]).map(c=>cardSvg(c, st.folded[seat], "", true)).join("")}</div>
+              <div class="poker-controls-dock">
+                <div class="raise-bar" style="margin:0 auto;">
+                  <span class="muted">ریز:</span>
+                  <input type="range" min="50" max="10000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" />
+                  <span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span>
+                </div>
+                <div class="row-center">
+                  <button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button>
+                  <button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button>
+                  <button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button>
+                  <button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button>
+                </div>
               </div>
             </div>
           </div>`;
@@ -1547,7 +1612,8 @@
           st.acted[seat] = true;
           st.lastAction = need === 0 ? `${name} چک کرد.` : `${name} کال کرد (${paid}).`;
         } else if (act === "raise") {
-          const inc = Math.max(100, Number(customRaise || st.raiseAmt || 200));
+          const rawInc = Math.max(50, Number(customRaise || st.raiseAmt || 500));
+          const inc = Math.round(rawInc / 50) * 50;
           const targetBet = st.currentBet + inc;
           const need = Math.max(0, targetBet - st.bets[seat]);
           const paid = Math.min(st.stacks[seat], need);
@@ -1602,17 +1668,22 @@
           const ev = evalPokerHand([...st.hands[seat], ...st.comm]);
           const strong = ev.score >= 200000000;
           if (need === 0) {
-            pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 150);
+            pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 250);
           } else if (need > st.stacks[seat] * 0.6 && !strong && Math.random() < 0.65) {
             pokerApplySeatAction(seat, "fold");
           } else if (strong && Math.random() < 0.25) {
-            pokerApplySeatAction(seat, "raise", 150);
+            pokerApplySeatAction(seat, "raise", 250);
           } else {
             pokerApplySeatAction(seat, "call");
           }
         }, 550);
       }
-      window.updatePokerRaise = (v) => { current.state.raiseAmt=Number(v); const el=document.getElementById("pokerRaiseVal"); if(el)el.textContent=String(v); };
+      window.updatePokerRaise = (v) => {
+        const stepped = Math.min(10000, Math.max(50, Math.round((Number(v) || 50) / 50) * 50));
+        current.state.raiseAmt = stepped;
+        const el = document.getElementById("pokerRaiseVal");
+        if (el) el.textContent = String(stepped);
+      };
       window.pokerAct = (act) => {
         if (!current || current.type !== "poker" || current.ended || !isMyTurn()) return;
         pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt);
