@@ -91,12 +91,12 @@
     }
     .poker-dealer-row {
       position: relative; z-index: 2;
-      display: flex; align-items: center; gap: 9px;
-      background: rgba(6, 16, 26, 0.86);
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(6, 16, 26, 0.88);
       border: 1px solid rgba(255, 215, 128, 0.52);
       border-radius: 18px; padding: 4px 12px 4px 5px;
     }
-    .poker-dealer-row svg { width: 66px; height: 56px; flex-shrink: 0; border-radius: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.55); }
+    .poker-dealer-row svg { width: 70px; height: 60px; flex-shrink: 0; border-radius: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.55); }
     .poker-comm-spot {
       position: relative; z-index: 2;
       padding: 8px 10px; border-radius: 14px;
@@ -125,10 +125,10 @@
     }
     .poker-controls-dock { width: 100%; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
     .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 84px; }
+    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 84px; }
     .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 4px 2px; }
     .svg-card { width: 56px; height: 82px; border-radius: 8px; overflow: hidden; cursor: pointer; user-select: none; flex-shrink: 0; box-shadow: 0 6px 12px rgba(0,0,0,0.48); transition: transform 0.14s ease; }
-    .svg-card.poker-card { width: 66px; height: 96px; border-radius: 6px; box-shadow: 0 7px 16px rgba(0,0,0,0.72); }
+    .svg-card.poker-card { width: 70px; height: 98px; border-radius: 8px; box-shadow: 0 7px 16px rgba(0,0,0,0.72); }
     .svg-card:hover { transform: translateY(-5px); }
     .svg-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 14px rgba(0,0,0,0.6); }
     .svg-card svg { width: 100%; height: 100%; display: block; }
@@ -612,25 +612,25 @@
         return pts;
       }
 
-      /* خال‌های گرافیکی اختصاصی برای کارت‌های پوکر (2 تا 10، J، Q، K، A) */
+      /* خال‌های گرافیکی اختصاصی با مختصات دقیق درون کادر */
       function suitGraphic(suit, color, x, y, size) {
         if (suit === "♠") {
-          return `<path d="M${x} ${y-size*0.52} C${x-size*0.48} ${y-size*0.05} ${x-size*0.56} ${y+size*0.26} ${x-size*0.24} ${y+size*0.36} L${x-size*0.34} ${y+size*0.56} L${x+size*0.34} ${y+size*0.56} L${x+size*0.24} ${y+size*0.36} C${x+size*0.56} ${y+size*0.26} ${x+size*0.48} ${y-size*0.05} ${x} ${y-size*0.52} Z" fill="${color}"/>`;
+          return `<path d="M${x} ${y-size*0.48} C${x-size*0.44} ${y-size*0.04} ${x-size*0.52} ${y+size*0.24} ${x-size*0.22} ${y+size*0.34} L${x-size*0.32} ${y+size*0.54} L${x+size*0.32} ${y+size*0.54} L${x+size*0.22} ${y+size*0.34} C${x+size*0.52} ${y+size*0.24} ${x+size*0.44} ${y-size*0.04} ${x} ${y-size*0.48} Z" fill="${color}"/>`;
         }
         if (suit === "♥") {
-          return `<path d="M${x} ${y+size*0.5} C${x-size*0.58} ${y+size*0.12} ${x-size*0.54} ${y-size*0.42} ${x-size*0.24} ${y-size*0.44} C${x-size*0.08} ${y-size*0.45} ${x} ${y-size*0.32} ${x} ${y-size*0.22} C${x} ${y-size*0.32} ${x+size*0.08} ${y-size*0.45} ${x+size*0.24} ${y-size*0.44} C${x+size*0.54} ${y-size*0.42} ${x+size*0.58} ${y+size*0.12} ${x} ${y+size*0.5} Z" fill="${color}"/>`;
+          return `<path d="M${x} ${y+size*0.48} C${x-size*0.54} ${y+size*0.12} ${x-size*0.5} ${y-size*0.38} ${x-size*0.22} ${y-size*0.4} C${x-size*0.08} ${y-size*0.41} ${x} ${y-size*0.29} ${x} ${y-size*0.2} C${x} ${y-size*0.29} ${x+size*0.08} ${y-size*0.41} ${x+size*0.22} ${y-size*0.4} C${x+size*0.5} ${y-size*0.38} ${x+size*0.54} ${y+size*0.12} ${x} ${y+size*0.48} Z" fill="${color}"/>`;
         }
         if (suit === "♦") {
-          return `<polygon points="${x},${y-size*0.52} ${x+size*0.42},${y} ${x},${y+size*0.52} ${x-size*0.42},${y}" fill="${color}"/>`;
+          return `<polygon points="${x},${y-size*0.48} ${x+size*0.38},${y} ${x},${y+size*0.48} ${x-size*0.38},${y}" fill="${color}"/>`;
         }
-        return `<circle cx="${x}" cy="${y-size*0.22}" r="${size*0.22}" fill="${color}"/><circle cx="${x-size*0.24}" cy="${y+size*0.12}" r="${size*0.22}" fill="${color}"/><circle cx="${x+size*0.24}" cy="${y+size*0.12}" r="${size*0.22}" fill="${color}"/><path d="M${x-size*0.1} ${y+size*0.14} L${x-size*0.25} ${y+size*0.54} L${x+size*0.25} ${y+size*0.54} L${x+size*0.1} ${y+size*0.14} Z" fill="${color}"/>`;
+        return `<circle cx="${x}" cy="${y-size*0.2}" r="${size*0.2}" fill="${color}"/><circle cx="${x-size*0.22}" cy="${y+size*0.12}" r="${size*0.2}" fill="${color}"/><circle cx="${x+size*0.22}" cy="${y+size*0.12}" r="${size*0.2}" fill="${color}"/><path d="M${x-size*0.09} ${y+size*0.14} L${x-size*0.24} ${y+size*0.52} L${x+size*0.24} ${y+size*0.52} L${x+size*0.09} ${y+size*0.14} Z" fill="${color}"/>`;
       }
 
+      /* طراحی جدید کارت‌ها با حاشیه امن داخلی برای 2 تا 10، J، Q، K، A */
       function cardSvg(c, back = false, extraClass = "", crispPoker = false) {
         const cls = `svg-card ${crispPoker ? "poker-card" : ""} ${extraClass}`;
         if (back) {
-          const rx = crispPoker ? 6 : 10;
-          return `<div class="${cls}"><svg viewBox="0 0 110 156"><rect width="110" height="156" rx="${rx}" fill="#4a0e18" stroke="#f8fafc" stroke-width="3"/><rect x="8" y="8" width="94" height="140" rx="${Math.max(2, rx-2)}" fill="none" stroke="#ffd166" stroke-width="2"/><circle cx="55" cy="78" r="24" fill="none" stroke="#ffd166" stroke-width="2"/><path d="M55 59 L69 78 L55 97 L41 78 Z" fill="#ffd166"/></svg></div>`;
+          return `<div class="${cls}"><svg viewBox="0 0 120 168"><rect width="120" height="168" rx="8" fill="#5b0f1b" stroke="#f8fafc" stroke-width="3"/><rect x="8" y="8" width="104" height="152" rx="5" fill="none" stroke="#ffd166" stroke-width="2"/><circle cx="60" cy="84" r="24" fill="none" stroke="#ffd166" stroke-width="2"/><path d="M60 64 L75 84 L60 104 L45 84 Z" fill="#ffd166"/></svg></div>`;
         }
         const j = isJoker(c);
         const suit = j ? "♠" : c.slice(-1);
@@ -641,50 +641,55 @@
         if (crispPoker) {
           const isCourt = rank === "K" || rank === "Q" || rank === "J";
           const isAce = rank === "A";
-          const rankSize = rank === "10" ? 21 : 25;
-          const cornerPip = suitGraphic(suit, col, 18, 52, 16);
-          const botCornerPip = `<g transform="rotate(180 92 104)">${suitGraphic(suit, col, 92, 104, 16)}</g>`;
+          const rankFont = rank === "10" ? 21 : 25;
+          const cornerIndex = `
+            <text x="12" y="34" fill="${col}" font-size="${rankFont}" font-weight="900" font-family="Arial Black,sans-serif">${rank}</text>
+            ${suitGraphic(suit, col, 21, 52, 16)}
+          `;
+          const bottomIndex = `
+            <g transform="translate(108, 156) rotate(180)">
+              <text x="0" y="22" fill="${col}" font-size="${rankFont}" font-weight="900" font-family="Arial Black,sans-serif">${rank}</text>
+              ${suitGraphic(suit, col, 9, 40, 16)}
+            </g>
+          `;
           let centerArt = "";
           if (isCourt) {
             const crown = rank === "K"
-              ? `<path d="M31 61 L39 45 L55 56 L71 45 L79 61 L75 72 L35 72 Z" fill="#facc15" stroke="#78350f" stroke-width="1.8"/>`
+              ? `<path d="M38 64 L46 48 L60 58 L74 48 L82 64 L78 74 L42 74 Z" fill="#facc15" stroke="#78350f" stroke-width="1.8"/>`
               : rank === "Q"
-              ? `<path d="M33 61 L42 47 L55 58 L68 47 L77 61 L73 72 L37 72 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.8"/>`
-              : `<path d="M36 62 L46 49 L55 58 L64 49 L74 62 L70 72 L40 72 Z" fill="#eab308" stroke="#78350f" stroke-width="1.8"/>`;
+              ? `<path d="M40 64 L48 50 L60 60 L72 50 L80 64 L76 74 L44 74 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.8"/>`
+              : `<path d="M42 65 L51 52 L60 60 L69 52 L78 65 L74 74 L46 74 Z" fill="#eab308" stroke="#78350f" stroke-width="1.8"/>`;
             centerArt = `
-              <rect x="25" y="34" width="60" height="88" rx="4" fill="${red ? "#fff5f6" : "#f8fafc"}" stroke="${red ? "#e11d48" : "#334155"}" stroke-width="1.6"/>
+              <rect x="33" y="38" width="54" height="92" rx="5" fill="${red ? "#fff5f6" : "#f8fafc"}" stroke="${red ? "#e11d48" : "#334155"}" stroke-width="1.6"/>
               ${crown}
-              <circle cx="55" cy="87" r="14" fill="${col}" opacity="0.14"/>
-              <text x="55" y="96" text-anchor="middle" fill="${col}" font-size="30" font-weight="900" font-family="Georgia,serif">${rank}</text>
-              ${suitGraphic(suit, col, 55, 111, 14)}
+              <circle cx="60" cy="95" r="15" fill="${col}" opacity="0.13"/>
+              <text x="60" y="105" text-anchor="middle" fill="${col}" font-size="31" font-weight="900" font-family="Georgia,serif">${rank}</text>
+              ${suitGraphic(suit, col, 60, 120, 14)}
             `;
           } else if (isAce) {
             centerArt = `
-              <circle cx="55" cy="78" r="28" fill="${col}" opacity="0.08"/>
-              ${suitGraphic(suit, col, 55, 78, 56)}
+              <circle cx="60" cy="84" r="30" fill="${col}" opacity="0.08"/>
+              ${suitGraphic(suit, col, 60, 84, 58)}
             `;
           } else {
             centerArt = `
-              ${suitGraphic(suit, col, 55, 78, 46)}
-              <text x="55" y="128" text-anchor="middle" fill="${col}" font-size="14" font-weight="900" opacity="0.72">${rank}</text>
+              ${suitGraphic(suit, col, 60, 84, 52)}
             `;
           }
           return `
             <div class="${cls}">
-              <svg viewBox="0 0 110 156">
+              <svg viewBox="0 0 120 168">
                 <defs>
-                  <linearGradient id="pkPaper" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="pkCardBg" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#ffffff"/>
-                    <stop offset="100%" stop-color="#f1f5f9"/>
+                    <stop offset="100%" stop-color="#eef2f6"/>
                   </linearGradient>
                 </defs>
-                <rect width="110" height="156" rx="6" fill="url(#pkPaper)" stroke="#cbd5e1" stroke-width="2.5"/>
-                <rect x="4" y="4" width="102" height="148" rx="4" fill="none" stroke="${red ? "rgba(200,30,43,0.22)" : "rgba(15,23,42,0.18)"}" stroke-width="1"/>
-                <text x="10" y="31" fill="${col}" font-size="${rankSize}" font-weight="900" font-family="Arial Black,sans-serif">${rank}</text>
-                ${cornerPip}
+                <rect width="120" height="168" rx="8" fill="url(#pkCardBg)" stroke="#cbd5e1" stroke-width="2.5"/>
+                <rect x="5" y="5" width="110" height="158" rx="5" fill="none" stroke="${red ? "rgba(200,30,43,0.18)" : "rgba(15,23,42,0.15)"}" stroke-width="1"/>
+                ${cornerIndex}
                 ${centerArt}
-                ${botCornerPip}
-                <text x="100" y="143" text-anchor="end" fill="${col}" font-size="${rankSize}" font-weight="900" font-family="Arial Black,sans-serif">${rank}</text>
+                ${bottomIndex}
               </svg>
             </div>
           `;
@@ -692,48 +697,45 @@
         return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="22" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="18">${suit}</text><text x="56" y="106" text-anchor="middle" fill="${col}" font-size="56">${suit}</text></svg></div>`;
       }
 
-      /* آواتار دیلر خانم با رندر گرافیکی پرجزئیات */
+      /* طراحی جدید آواتار دیلر خانم (کاملاً درون کادر و بدون بریدگی) */
       function femaleDealerSvg() {
         return `
-          <svg viewBox="0 0 128 108" aria-label="دیلر خانم">
+          <svg viewBox="0 0 140 120" aria-label="دیلر خانم">
             <defs>
-              <radialGradient id="dlBg" cx="50%" cy="35%" r="65%">
-                <stop offset="0%" stop-color="#2b1b4e"/>
-                <stop offset="100%" stop-color="#091322"/>
+              <radialGradient id="dlStageGlow" cx="50%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#3b2667"/>
+                <stop offset="100%" stop-color="#0b1320"/>
               </radialGradient>
-              <linearGradient id="dlHairMain" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#f7d37a"/>
-                <stop offset="55%" stop-color="#c68b2c"/>
-                <stop offset="100%" stop-color="#6b4210"/>
+              <linearGradient id="dlGoldHair" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fde08d"/>
+                <stop offset="55%" stop-color="#d49b35"/>
+                <stop offset="100%" stop-color="#7c4d12"/>
               </linearGradient>
-              <linearGradient id="dlSkin" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ffe0cc"/>
-                <stop offset="100%" stop-color="#e3a887"/>
+              <linearGradient id="dlFaceTone" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffe4d1"/>
+                <stop offset="100%" stop-color="#e5aa89"/>
               </linearGradient>
-              <linearGradient id="dlVestGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#5b21b6"/>
+              <linearGradient id="dlSuit" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6d28d9"/>
                 <stop offset="100%" stop-color="#1e1b4b"/>
               </linearGradient>
             </defs>
-            <rect width="128" height="108" fill="url(#dlBg)"/>
-            <circle cx="64" cy="40" r="34" fill="rgba(255,209,102,0.12)"/>
-            <path d="M18 108 C22 72 38 62 64 62 C90 62 106 72 110 108 Z" fill="#f8fafc"/>
-            <path d="M36 108 L44 65 L84 65 L92 108 Z" fill="url(#dlVestGrad)"/>
-            <polygon points="56,65 72,65 64,84" fill="#ffd166"/>
-            <path d="M40 36 C36 62 34 74 44 82 L84 82 C94 74 92 62 88 36 C86 14 42 14 40 36 Z" fill="url(#dlHairMain)"/>
-            <path d="M57 54 L71 54 L73 68 L55 68 Z" fill="url(#dlSkin)"/>
-            <ellipse cx="64" cy="38" rx="16.5" ry="19.5" fill="url(#dlSkin)"/>
-            <path d="M46 34 C49 17 79 17 82 34 C76 26 70 23 64 23 C58 23 52 26 46 34 Z" fill="url(#dlHairMain)"/>
-            <path d="M52 34 Q57 31 61 34" stroke="#5c3a16" stroke-width="1.6" fill="none"/>
-            <path d="M67 34 Q71 31 76 34" stroke="#5c3a16" stroke-width="1.6" fill="none"/>
-            <ellipse cx="57" cy="38" rx="2.6" ry="2.1" fill="#1e293b"/>
-            <ellipse cx="71" cy="38" rx="2.6" ry="2.1" fill="#1e293b"/>
-            <circle cx="56.2" cy="37.2" r="0.9" fill="#fff"/>
-            <circle cx="70.2" cy="37.2" r="0.9" fill="#fff"/>
-            <path d="M64 40 L62.5 46 L65.5 46" stroke="#c88d6e" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-            <path d="M57 50 Q64 56 71 50 Q64 53 57 50 Z" fill="#e11d48"/>
-            <rect x="86" y="76" width="28" height="20" rx="2.5" fill="#fff" stroke="#cbd5e1" stroke-width="1.4" transform="rotate(14 100 86)"/>
-            <text x="97" y="90" fill="#c81e2b" font-size="11" font-weight="900" transform="rotate(14 100 86)">A♥</text>
+            <rect width="140" height="120" fill="url(#dlStageGlow)"/>
+            <circle cx="70" cy="44" r="36" fill="rgba(255,209,102,0.14)"/>
+            <path d="M24 120 C30 82 46 72 70 72 C94 72 110 82 116 120 Z" fill="#f8fafc"/>
+            <path d="M44 120 L52 75 L88 75 L96 120 Z" fill="url(#dlSuit)"/>
+            <polygon points="62,75 78,75 70,96" fill="#ffd166"/>
+            <path d="M46 42 C42 68 42 82 54 90 L86 90 C98 82 98 68 94 42 C90 18 50 18 46 42 Z" fill="url(#dlGoldHair)"/>
+            <rect x="63" y="62" width="14" height="14" rx="5" fill="url(#dlFaceTone)"/>
+            <ellipse cx="70" cy="44" rx="17" ry="20" fill="url(#dlFaceTone)"/>
+            <path d="M52 40 C56 22 84 22 88 40 C82 32 76 29 70 29 C64 29 58 32 52 40 Z" fill="url(#dlGoldHair)"/>
+            <circle cx="63" cy="44" r="2.4" fill="#1e293b"/>
+            <circle cx="77" cy="44" r="2.4" fill="#1e293b"/>
+            <circle cx="62.3" cy="43.2" r="0.9" fill="#ffffff"/>
+            <circle cx="76.3" cy="43.2" r="0.9" fill="#ffffff"/>
+            <path d="M58 39 Q63 36 67 39" stroke="#6b4418" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <path d="M73 39 Q77 36 82 39" stroke="#6b4418" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <path d="M64 55 Q70 61 76 55 Q70 58 64 55 Z" fill="#e11d48"/>
           </svg>
         `;
       }
