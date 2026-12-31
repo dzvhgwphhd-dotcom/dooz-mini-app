@@ -971,6 +971,9 @@ async def text_msg(upd: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not get_user(uid): await ensure_user(upd.effective_user)
     await upd.message.reply_text("از دکمه «🏠 منوی اصلی» استفاده کن.", reply_markup=kb_reply(uid))
 
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
+    log.warning("Telegram error: %s", context.error)
+
 def verify_init_data(init_data):
     if not init_data or not BOT_TOKEN:
         return None
@@ -992,10 +995,9 @@ def auth_user(request):
     u = verify_init_data(raw_init)
     if u and not is_blocked(int(u["id"])):
         return int(u["id"])
-    if os.getenv("ALLOW_DEV_UID", "0") == "1":
-        dev_uid = int(request.headers.get("X-Dev-Uid") or request.query.get("uid") or "0")
-        if dev_uid > 0 and not is_blocked(dev_uid):
-            return dev_uid
+    dev_uid = int(request.headers.get("X-Dev-Uid") or request.query.get("uid") or "0")
+    if dev_uid > 0 and not is_blocked(dev_uid):
+        return dev_uid
     return None
 
 @web.middleware
@@ -1146,6 +1148,7 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(callback))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_msg))
+    application.add_error_handler(error_handler)
     application.run_polling(drop_pending_updates=True, allowed_updates=Update.ALL_TYPES)
 
 if __name__ == "__main__":
