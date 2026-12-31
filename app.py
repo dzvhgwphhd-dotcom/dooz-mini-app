@@ -7,11 +7,11 @@ from typing import Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="3.1.1",
+    version="3.2.0",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -47,6 +47,24 @@ DB_PATH = os.environ.get("GAMES_DB_PATH", "games_state.json")
 DB: dict = {"users": {}, "rooms": {}, "games": {}}
 ROOM_SOCKETS: Dict[str, List[WebSocket]] = {}
 DB_LOCK = asyncio.Lock()
+
+
+@app.exception_handler(405)
+async def method_not_allowed_handler(request: Request, exc):
+    return JSONResponse(
+        {
+            "ok": False,
+            "error": f"متد {request.method} برای مسیر {request.url.path} مجاز نیست (405).",
+            "path": str(request.url.path),
+            "method": request.method,
+        },
+        status_code=405,
+    )
+
+
+@app.api_route("/api/{full_path:path}", methods=["OPTIONS", "HEAD"])
+async def api_preflight(full_path: str):
+    return Response(status_code=204)
 
 
 def _save_db() -> None:
@@ -1089,7 +1107,7 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "3.1.1"}
+    return {"ok": True, "version": "3.2.0"}
 
 
 @app.get("/api/games")
