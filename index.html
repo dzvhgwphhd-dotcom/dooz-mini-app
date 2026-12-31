@@ -6,7 +6,7 @@
   <title>مینی‌اپ بازی‌های ایرانی و کلاسیک</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    :root { --bg-0:#050814; --glass:rgba(16,24,52,0.78); --border:rgba(0,245,212,0.28); --neon-cyan:#00f5d4; --neon-pink:#ff2a85; --gold:#ffd166; --text:#f3f6ff; --muted:#98a6c9; --ok:#10b981; --err:#ef4444; }
+    :root { --bg-0:#050814; --glass:rgba(16,24,52,0.82); --border:rgba(0,245,212,0.28); --neon-cyan:#00f5d4; --neon-pink:#ff2a85; --gold:#ffd166; --text:#f3f6ff; --muted:#98a6c9; --ok:#10b981; --err:#ef4444; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { margin:0; padding:0; background:radial-gradient(circle at 50% 0%,#161038 0%,var(--bg-0) 68%); color:var(--text); font-family:Vazirmatn,system-ui,sans-serif; min-height:100vh; overflow-x:hidden; }
     .app-shell { max-width:460px; margin:0 auto; min-height:100vh; padding:12px 12px 28px; display:flex; flex-direction:column; gap:12px; }
@@ -19,10 +19,12 @@
     .btn-pink { background:linear-gradient(135deg,rgba(255,42,133,0.28),rgba(139,92,246,0.25)); border-color:var(--neon-pink); }
     .btn-ok { background:rgba(16,185,129,0.22); border-color:var(--ok); }
     .btn-warn { background:rgba(239,68,68,0.2); border-color:var(--err); }
-    input { width:100%; padding:11px 12px; border-radius:12px; border:1px solid rgba(0,245,212,0.35); background:rgba(5,8,20,0.85); color:var(--text); font-size:14px; outline:none; }
+    input { width:110px; flex:0 0 auto; padding:10px 12px; border-radius:12px; border:1px solid rgba(0,245,212,0.35); background:rgba(5,8,20,0.85); color:var(--text); font-size:14px; outline:none; text-align:center; }
+    .lobby-head { padding:12px 14px 4px; display:flex; align-items:center; justify-content:space-between; }
     .lobby-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; padding:12px; }
-    .game-card { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px; border-radius:14px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.04); cursor:pointer; }
-    .room-bar { display:flex; gap:8px; padding:12px; align-items:center; }
+    .game-card { display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 6px; border-radius:14px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); cursor:pointer; }
+    .game-card:active { transform:scale(0.98); border-color:var(--neon-cyan); }
+    .room-bar { display:flex; gap:8px; padding:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     .status-banner { padding:10px 14px; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
     .oval-table { margin:6px auto; width:100%; max-width:390px; min-height:360px; border-radius:190px/220px; background:radial-gradient(circle at 50% 45%,#165b45 0%,#0d3b2d 68%,#072219 100%); border:5px solid #2b1d14; padding:24px 16px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; }
     .cards-row { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; }
@@ -42,7 +44,7 @@
     .checker.cream { background:#fef3c7; }
     .checker.brown { background:#1e1b18; }
     canvas#poolCanvas { width:100%; max-width:390px; height:520px; display:block; margin:0 auto; border-radius:22px; border:5px solid #3b2314; touch-action:none; }
-    .err-text { color:#fca5a5; font-size:12px; margin-top:6px; min-height:16px; }
+    .err-text { color:#fca5a5; font-size:12px; padding:0 4px; min-height:16px; }
     .muted { color:var(--muted); font-size:12px; }
     .hidden { display:none !important; }
   </style>
@@ -59,11 +61,20 @@
 
     <div id="lobbyScreen">
       <div class="glass room-bar">
-        <input id="roomCodeInput" type="tel" maxlength="2" placeholder="کد ۲ رقمی (10-99)" />
-        <button id="joinRoomBtn" type="button" class="btn btn-ok">ورود</button>
+        <div class="muted">ورود به اتاق موجود (کد ۲ رقمی اختیاری):</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="roomCodeInput" type="tel" maxlength="2" placeholder="مثلاً 42" />
+          <button id="joinRoomBtn" type="button" class="btn btn-ok">ورود</button>
+        </div>
       </div>
-      <div id="lobbyError" class="err-text" style="padding:0 4px;"></div>
-      <div id="lobbyGrid" class="glass lobby-grid"></div>
+      <div id="lobbyError" class="err-text"></div>
+      <div class="glass">
+        <div class="lobby-head">
+          <strong style="font-size:13px;">شروع سریع (ساخت اتاق خودکار)</strong>
+          <span class="muted">روی بازی بزنید</span>
+        </div>
+        <div id="lobbyGrid" class="lobby-grid"></div>
+      </div>
     </div>
 
     <div id="gameScreen" class="hidden">
@@ -93,6 +104,18 @@
   </template>
 
   <script>
+    const FALLBACK_GAMES = [
+      { id: "backgammon", title: "تخته‌نرد", icon: "🎲" },
+      { id: "pool8", title: "بیلیارد ۸-بال", icon: "🎱" },
+      { id: "chess", title: "شطرنج", icon: "♟️" },
+      { id: "hokm", title: "حکم", icon: "♠️" },
+      { id: "shelem", title: "شلم", icon: "🃏" },
+      { id: "poker", title: "پوکر هولدم", icon: "🪙" },
+      { id: "blackjack", title: "بلک‌جک ۲۱", icon: "🂡" },
+      { id: "ttt", title: "دوز", icon: "❌" },
+      { id: "rps", title: "سنگ‌کاغذ‌قیچی", icon: "✌️" },
+    ];
+
     const API_BASE = "";
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
@@ -114,7 +137,7 @@
       return `کاربر ${UID}`;
     })();
 
-    const STATE = { games: [], roomCode: null, game: null, ws: null, selChess: null, selBg: null };
+    const STATE = { games: FALLBACK_GAMES, roomCode: null, game: null, ws: null, selChess: null, selBg: null };
     const SUIT_SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
     const CHESS_GLYPHS = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 
@@ -129,6 +152,29 @@
       try { data = JSON.parse(text); } catch (_) {}
       if (!res.ok && !data.error) data.error = `خطای سرور (${res.status}) روی ${path}`;
       return data;
+    }
+
+    function renderLobbyGames() {
+      document.getElementById("lobbyGrid").innerHTML = STATE.games.map(g =>
+        `<div class="game-card" onclick="createRoom('${g.id}')"><div style="font-size:24px;">${g.icon}</div><div style="font-size:12px;font-weight:700;">${g.title}</div></div>`
+      ).join("");
+    }
+
+    async function initApp() {
+      document.getElementById("userNameBadge").textContent = TG_DISPLAY_NAME;
+      renderLobbyGames();
+      try {
+        const uRes = await api(`/api/user/${UID}?name=${encodeURIComponent(TG_DISPLAY_NAME)}`);
+        if (uRes && uRes.user) {
+          document.getElementById("userNameBadge").textContent = uRes.user.name || TG_DISPLAY_NAME;
+          document.getElementById("chipsVal").textContent = uRes.user.chips ?? 20000;
+        }
+        const gRes = await api("/api/games");
+        if (Array.isArray(gRes.games) && gRes.games.length) {
+          STATE.games = gRes.games;
+          renderLobbyGames();
+        }
+      } catch (_) {}
     }
 
     function cardHTML(code, extra = "", attr = "") {
@@ -151,13 +197,6 @@
       else { const res = await api("/api/move", { uid: UID, gid: STATE.game.gid, action }); if (res.ok && res.game) { STATE.game = res.game; renderGame(); } }
     }
 
-    async function initApp() {
-      document.getElementById("userNameBadge").textContent = TG_DISPLAY_NAME;
-      const gRes = await api("/api/games").catch(() => ({ games: [] }));
-      STATE.games = gRes.games || [];
-      document.getElementById("lobbyGrid").innerHTML = STATE.games.map(g => `<div class="game-card" onclick="createRoom('${g.id}')"><div style="font-size:24px;">${g.icon}</div><div style="font-size:12px;font-weight:700;">${g.title}</div></div>`).join("");
-    }
-
     window.createRoom = async (gameId) => {
       document.getElementById("lobbyError").textContent = "";
       const res = await api("/api/rooms/create", { uid: UID, name: TG_DISPLAY_NAME, game_id: gameId });
@@ -169,6 +208,7 @@
     document.getElementById("joinRoomBtn").onclick = async () => {
       document.getElementById("lobbyError").textContent = "";
       const code = document.getElementById("roomCodeInput").value.trim();
+      if (!/^\d{2}$/.test(code)) { document.getElementById("lobbyError").textContent = "کد اتاق باید ۲ رقمی (مثلاً 42) باشد."; return; }
       const res = await api("/api/rooms/join", { uid: UID, name: TG_DISPLAY_NAME, code });
       if (!res.ok) { document.getElementById("lobbyError").textContent = res.error || "اتاق پیدا نشد"; return; }
       if (res.user) document.getElementById("chipsVal").textContent = res.user.chips;
