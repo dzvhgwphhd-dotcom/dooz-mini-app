@@ -2,9 +2,8 @@ import asyncio
 import json
 import os
 import random
-import re
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="2.2.2",
+    version="2.3.0",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -22,28 +21,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.middleware("http")
-async def debug_405_middleware(request: Request, call_next):
-    response = await call_next(request)
-    if response.status_code == 405:
-        allow_hdr = response.headers.get("allow", "")
-        print(
-            f"[405 DEBUG] method={request.method} path={request.url.path} "
-            f"allow={allow_hdr} host={request.headers.get('host')}"
-        )
-        return JSONResponse(
-            status_code=405,
-            headers={"Allow": allow_hdr or "POST, OPTIONS"},
-            content={
-                "ok": False,
-                "error": f"405 روی {request.method} {request.url.path}",
-                "allow": allow_hdr,
-            },
-        )
-    return response
-
 
 STARTING_CHIPS = 20_000
 TARGET_BG_MATCH_POINTS = 5
@@ -104,52 +81,29 @@ def _load_db() -> None:
 
 _load_db()
 
-_EMOJI_PATTERN = re.compile(
-    "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF]+",
-    flags=re.UNICODE,
-)
-_LETTER_PATTERN = re.compile(r"[\u0600-\u06FFa-zA-Z]")
-_ALLOWED_BODY_PATTERN = re.compile(r"^[\u0600-\u06FFa-zA-Z\s\u200c]+$")
 
-
-def validate_username(name: str) -> Tuple[bool, str, str]:
-    if not isinstance(name, str):
-        return False, "نام معتبر نیست.", ""
-    raw = name.strip()
-    if not raw:
-        return False, "ثبت نام کاربر اجباری است.", ""
-    trailing_emojis = ""
-    body = raw
-    m = re.search(r"([\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF\s\u200c]+)$", raw)
-    if m:
-        tail = m.group(1)
-        if _EMOJI_PATTERN.search(tail):
-            if _LETTER_PATTERN.search(tail):
-                return False, "ایموجی فقط در انتهای نام مجاز است.", ""
-            trailing_emojis = "".join(_EMOJI_PATTERN.findall(tail))
-            body = raw[: m.start(1)].strip()
-    if _EMOJI_PATTERN.search(body):
-        return False, "ایموجی فقط در انتهای نام مجاز است.", ""
-    body = re.sub(r"\s+", " ", body).strip()
-    if not _ALLOWED_BODY_PATTERN.match(body):
-        return False, "فقط حروف فارسی یا انگلیسی مجاز است.", ""
-    letter_count = len(_LETTER_PATTERN.findall(body))
-    if letter_count < 3 or letter_count > 30:
-        return False, "طول نام باید بین ۳ تا ۳۰ حرف باشد.", ""
-    clean_name = f"{body} {trailing_emojis}".strip() if trailing_emojis else body
-    return True, "", clean_name
+def sanitize_tg_name(name: Optional[str], uid: int) -> str:
+    clean = " ".join(str(name or "").split()).strip()
+    if clean:
+        return clean[:40]
+    return f"کاربر {uid}"
 
 
 def ensure_user(uid: int, name: Optional[str] = None) -> dict:
     u_key = str(uid)
     user = DB["users"].get(u_key)
     if not user:
-        user = {"uid": uid, "name": "", "chips": STARTING_CHIPS, "wins": 0, "losses": 0, "draws": 0}
+        user = {
+            "uid": uid,
+            "name": sanitize_tg_name(name, uid),
+            "chips": STARTING_CHIPS,
+            "wins": 0,
+            "losses": 0,
+            "draws": 0,
+        }
         DB["users"][u_key] = user
-    if name:
-        ok, _, clean = validate_username(name)
-        if ok:
-            user["name"] = clean
+    elif name:
+        user["name"] = sanitize_tg_name(name, uid)
     return user
 
 
@@ -161,7 +115,7 @@ def get_user_display_name(uid: int, game: Optional[dict] = None) -> str:
         if info and info.get("name"):
             return info["name"]
     u = DB["users"].get(str(uid))
-    return u["name"] if (u and u.get("name")) else f"بازیکن {uid}"
+    return u["name"] if (u and u.get("name")) else f"کاربر {uid}"
 
 
 def generate_two_digit_room_code() -> str:
@@ -226,8 +180,6 @@ def init_backgammon_state(p1: int, p2: int = -1, match_scores: Optional[dict] = 
         "borne_off": {"cream": 0, "brown": 0},
         "dice": [0, 0],
         "moves_left": [],
-        "opening_done": False,
-        "opening": {"p1": None, "p2": None, "starter": None},
         "colors": {str(p1): "cream", str(p2): "brown"},
         "match_scores": scores,
         "target_points": TARGET_BG_MATCH_POINTS,
@@ -279,8 +231,7 @@ def apply_chess_move(game: dict, uid: int, action: str) -> None:
     if action.startswith("cmove:"):
         _, sc, tr, tc = [int(x) for x in action.split(":", 1)[1].split(",")[:4]]
         board = st["board"]
-        sr = 0
-        board[tr][tc], board[sr][sc] = board[sr][sc], ""
+        board[tr][tc], board[0][sc] = board[0][sc], ""
         game["turn"] = p2 if (uid == p1 and p2 != -1) else p1
 
 
@@ -471,7 +422,7 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "2.2.2"}
+    return {"ok": True, "version": "2.3.0"}
 
 
 @app.get("/api/games")
@@ -479,54 +430,37 @@ async def api_games():
     return {"games": GAMES, "starting_chips": STARTING_CHIPS}
 
 
-@app.post("/api/register")
-async def api_register(req: Request):
-    try:
-        data = await req.json()
-    except Exception:
-        return JSONResponse({"ok": False, "error": "درخواست نامعتبر است."}, status_code=400)
-    uid = int(data.get("uid", 0) or 0)
-    name = data.get("name", "")
-    if uid <= 0:
-        return JSONResponse({"ok": False, "error": "شناسه کاربر نامعتبر است."}, status_code=400)
-    ok, err, clean = validate_username(name)
-    if not ok:
-        return JSONResponse({"ok": False, "error": err}, status_code=400)
-    async with DB_LOCK:
-        user = ensure_user(uid, clean)
-        _save_db()
-    return {"ok": True, "user": user}
-
-
 @app.post("/api/rooms/create")
 async def api_create_room(req: Request):
     data = await req.json()
     uid = int(data.get("uid", 0) or 0)
+    if uid <= 0:
+        return JSONResponse({"ok": False, "error": "شناسه کاربر نامعتبر است."}, status_code=400)
     game_id = data.get("game_id", "")
     if game_id not in VALID_GAME_IDS:
         return JSONResponse({"ok": False, "error": "بازی نامعتبر است."}, status_code=400)
-    user = DB["users"].get(str(uid))
-    if not user or not user.get("name"):
-        return JSONResponse({"ok": False, "error": "ابتدا نام کاربری معتبر ثبت کنید."}, status_code=400)
+    tg_name = data.get("name")
     async with DB_LOCK:
+        user = ensure_user(uid, tg_name)
         code = generate_two_digit_room_code()
         needed = max_players_for_game(game_id)
         game = create_game_instance(game_id, [uid] + [-1] * (needed - 1), room_code=code)
         room = {"code": code, "game_id": game_id, "game_gid": game["gid"], "game_id_ref": game["gid"], "host_uid": uid, "players": [uid]}
         DB["rooms"][code] = room
         _save_db()
-    return {"ok": True, "room": room, "game": sanitize_game_for_viewer(game, uid)}
+    return {"ok": True, "user": user, "room": room, "game": sanitize_game_for_viewer(game, uid)}
 
 
 @app.post("/api/rooms/join")
 async def api_join_room(req: Request):
     data = await req.json()
     uid = int(data.get("uid", 0) or 0)
+    if uid <= 0:
+        return JSONResponse({"ok": False, "error": "شناسه کاربر نامعتبر است."}, status_code=400)
     code = str(data.get("code", "")).strip()
-    user = DB["users"].get(str(uid))
-    if not user or not user.get("name"):
-        return JSONResponse({"ok": False, "error": "ابتدا نام کاربری معتبر ثبت کنید."}, status_code=400)
+    tg_name = data.get("name")
     async with DB_LOCK:
+        user = ensure_user(uid, tg_name)
         room = DB["rooms"].get(code)
         if not room:
             return JSONResponse({"ok": False, "error": "اتاقی با این کد دو رقمی پیدا نشد."}, status_code=404)
@@ -542,7 +476,7 @@ async def api_join_room(req: Request):
             game["players_info"][str(uid)] = {"uid": uid, "name": user["name"], "chips": user["chips"]}
         _save_db()
     await broadcast_room(code)
-    return {"ok": True, "room": room, "game": sanitize_game_for_viewer(game, uid) if game else None}
+    return {"ok": True, "user": user, "room": room, "game": sanitize_game_for_viewer(game, uid) if game else None}
 
 
 @app.post("/api/move")
