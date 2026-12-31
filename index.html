@@ -38,6 +38,14 @@
     .btn-pink { border-color: var(--pink); background: rgba(255,42,133,0.22); }
     .btn-ok { border-color: var(--ok); background: rgba(16,185,129,0.22); }
     .btn-err { border-color: var(--err); background: rgba(239,68,68,0.22); }
+    .btn-glass-start {
+      border: 1px solid rgba(0, 245, 212, 0.65);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(0, 245, 212, 0.16));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #e6fffb;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 0 14px rgba(0,245,212,0.22);
+    }
     .lobby-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; }
     .game-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 6px; border-radius: 14px; border: 1px solid rgba(0,245,212,0.26); background: rgba(255,255,255,0.07); backdrop-filter: blur(8px); cursor: pointer; }
     .game-card:active { transform: scale(0.97); border-color: var(--cyan); }
@@ -48,9 +56,17 @@
     .net-chip { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.2); color: var(--muted); }
     .net-chip.online { border-color: var(--ok); color: #6ee7b7; background: rgba(16,185,129,0.14); }
     .seats-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; font-size: 11px; font-weight: 700; align-items: center; }
-    .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); }
+    .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); cursor: pointer; }
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); background: rgba(255,209,102,0.14); }
     .seat-chip.role { border-color: var(--cyan); color: var(--cyan); }
+    .seat-chip.selected-swap { border-color: #ff2a85; color: #ff9ec7; background: rgba(255,42,133,0.22); }
+    .setup-panel { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .setup-grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .setup-seat-card { padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+    .setup-seat-card.picked { border-color: var(--pink); background: rgba(255,42,133,0.18); }
+    .setup-seat-card.team-a { box-shadow: inset 0 0 0 1px rgba(0,245,212,0.35); }
+    .setup-seat-card.team-b { box-shadow: inset 0 0 0 1px rgba(255,209,102,0.35); }
+    .stage-locked { pointer-events: none; filter: saturate(0.75) brightness(0.88); }
     .muted { color: var(--muted); font-size: 11px; }
     .hidden { display: none !important; }
     .row-center { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; align-items: center; }
@@ -66,7 +82,6 @@
       overflow: hidden;
     }
 
-    /* میز سبز مخملی مخصوص حکم (فقط تغییرات بصری تاییدشده) */
     .hokm-table {
       position: relative;
       width: 100%; min-height: 548px; border-radius: 150px / 96px;
@@ -76,231 +91,73 @@
       padding: 16px 10px 28px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
       overflow: hidden;
     }
-
-    .hokm-hud-strip {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      max-width: 100%;
-    }
-    .hokm-hud-chip {
-      font-size: 10px;
-      font-weight: 900;
-      color: #fef3c7;
-      background: rgba(0, 0, 0, 0.58);
-      border: 1px solid rgba(255, 209, 102, 0.45);
-      padding: 2px 7px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .hokm-cross-arena {
-      position: relative;
-      width: 100%;
-      min-height: 296px;
-      display: grid;
-      grid-template-columns: 54px 1fr 54px;
-      grid-template-rows: auto 1fr auto;
-      align-items: center;
-      justify-items: center;
-      gap: 2px;
-      padding: 2px 0;
-    }
+    .hokm-hud-strip { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 100%; }
+    .hokm-hud-chip { font-size: 10px; font-weight: 900; color: #fef3c7; background: rgba(0, 0, 0, 0.58); border: 1px solid rgba(255, 209, 102, 0.45); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+    .hokm-cross-arena { position: relative; width: 100%; min-height: 296px; display: grid; grid-template-columns: 54px 1fr 54px; grid-template-rows: auto 1fr auto; align-items: center; justify-items: center; gap: 2px; padding: 2px 0; }
     .hokm-pos-top { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .hokm-pos-top.mode-2p { transform: translateY(-10px); }
     .hokm-pos-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: start; padding-left: 2px; }
     .hokm-pos-center { grid-column: 2; grid-row: 2; position: relative; width: 100%; min-height: 170px; display: flex; align-items: center; justify-content: center; }
     .hokm-pos-right { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: end; padding-right: 2px; }
     .hokm-pos-bottom { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-
-    /* ۴ جایگاه متقارن در مرکز میز: بدون هیچ متن اضافی، و جمع شدن طبیعی در همان مرکز */
     .hokm-center-cross { position: relative; width: 210px; height: 166px; }
     .hokm-center-cross.mode-2p { width: 150px; height: 150px; }
-    .hokm-play-slot { position: absolute; transition: transform 0.35s ease, opacity 0.35s ease; }
+    .hokm-play-slot { position: absolute; transition: transform 0.45s ease, opacity 0.45s ease; }
     .hokm-play-slot.slot-bottom { bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 4; }
     .hokm-play-slot.slot-top { top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; }
     .hokm-play-slot.slot-left { left: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
     .hokm-play-slot.slot-right { right: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
     .hokm-play-slot.collect-center { top: 50%; left: 50%; bottom: auto; right: auto; transform: translate(-50%, -50%) scale(0.72); opacity: 0; }
-
-    .hokm-seat-tag {
-      font-size: 9px; font-weight: 800; color: #fef3c7;
-      background: rgba(0,0,0,0.62); border: 1px solid rgba(255,255,255,0.22);
-      padding: 1px 5px; border-radius: 999px; white-space: nowrap;
-    }
+    .hokm-seat-tag { font-size: 9px; font-weight: 800; color: #fef3c7; background: rgba(0,0,0,0.62); border: 1px solid rgba(255,255,255,0.22); padding: 1px 5px; border-radius: 999px; white-space: nowrap; }
     .hokm-seat-tag.turn { border-color: var(--gold); color: var(--gold); }
-
-    /* ۱۳ کارت دست بازیکن: بالاتر آمده از لبه گرد، بدون اسکرول افقی، هم‌سطح */
-    .hokm-hand-row {
-      display: flex;
-      justify-content: center;
-      align-items: flex-end;
-      width: 100%;
-      padding: 2px 4px 10px;
-      overflow: visible;
-    }
-    .hokm-hand-card {
-      margin-left: -22px;
-      position: relative;
-      z-index: 1;
-      transition: transform 0.12s ease;
-    }
+    .hokm-hand-row { display: flex; justify-content: center; align-items: flex-end; width: 100%; padding: 2px 4px 10px; overflow: visible; }
+    .hokm-hand-card { margin-left: -22px; position: relative; z-index: 1; transition: transform 0.12s ease; }
     .hokm-hand-card:first-child { margin-left: 0; }
-    .hokm-hand-card:active {
-      transform: translateY(-8px);
-      z-index: 30;
-    }
-    .hokm-hand-card .pk-card {
-      width: 44px;
-      height: 68px;
-      padding: 3px;
-      border-radius: 7px;
-    }
+    .hokm-hand-card:active { transform: translateY(-8px); z-index: 30; }
+    .hokm-hand-card .pk-card { width: 44px; height: 68px; padding: 3px; border-radius: 7px; }
     .hokm-hand-card .pk-rank { font-size: 10px; }
     .hokm-hand-card .pk-suit-sm { font-size: 8px; }
     .hokm-hand-card .pk-center { font-size: 16px; }
-
-    /* بنر نتیجه بدون افتادن روی کارت‌های پایین */
-    .hokm-banner-box {
-      width: 92%;
-      max-width: 340px;
-      text-align: center;
-      background: rgba(0, 0, 0, 0.68);
-      border: 1px solid rgba(255, 209, 102, 0.5);
-      border-radius: 12px;
-      padding: 5px 10px;
-      font-size: 11px;
-      font-weight: 800;
-      color: #fde68a;
-      margin-bottom: 4px;
-    }
+    .hokm-banner-box { width: 92%; max-width: 340px; text-align: center; background: rgba(0, 0, 0, 0.68); border: 1px solid rgba(255, 209, 102, 0.5); border-radius: 12px; padding: 5px 10px; font-size: 11px; font-weight: 800; color: #fde68a; margin-bottom: 4px; }
 
     .poker-table {
-      position: relative;
-      width: 100%; min-height: 540px; border-radius: 164px / 98px;
-      background:
-        radial-gradient(ellipse at 50% 46%, rgba(110, 245, 178, 0.34) 0%, rgba(20, 128, 76, 0.96) 44%, rgba(8, 58, 36, 0.99) 82%, rgba(3, 24, 15, 1) 100%);
+      position: relative; width: 100%; min-height: 540px; border-radius: 164px / 98px;
+      background: radial-gradient(ellipse at 50% 46%, rgba(110, 245, 178, 0.34) 0%, rgba(20, 128, 76, 0.96) 44%, rgba(8, 58, 36, 0.99) 82%, rgba(3, 24, 15, 1) 100%);
       border: 10px solid #1a1524;
-      box-shadow:
-        inset 0 0 0 2px rgba(255, 215, 128, 0.48),
-        inset 0 0 76px rgba(0, 0, 0, 0.76),
-        0 18px 36px rgba(0, 0, 0, 0.75);
-      padding: 10px 10px 8px;
-      display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
-      overflow: hidden;
+      box-shadow: inset 0 0 0 2px rgba(255, 215, 128, 0.48), inset 0 0 76px rgba(0, 0, 0, 0.76), 0 18px 36px rgba(0, 0, 0, 0.75);
+      padding: 10px 10px 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px; overflow: hidden;
     }
-    .poker-table::before {
-      content: "";
-      position: absolute; inset: 16px 20px;
-      border-radius: 144px / 80px;
-      border: 1.5px solid rgba(255, 224, 148, 0.36);
-      pointer-events: none;
-    }
-    .poker-felt-mark {
-      position: absolute; top: 47%; left: 50%; transform: translate(-50%, -50%);
-      font-size: 11px; letter-spacing: 3px; font-weight: 900;
-      color: rgba(255, 236, 179, 0.16); pointer-events: none; user-select: none;
-    }
-    .poker-dealer-row {
-      position: relative; z-index: 2;
-      display: flex; align-items: center; gap: 10px;
-      background: rgba(6, 16, 26, 0.9);
-      border: 1px solid rgba(255, 215, 128, 0.55);
-      border-radius: 18px; padding: 5px 12px 5px 6px;
-    }
-    .dealer-avatar-new {
-      position: relative;
-      width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0;
-      background: linear-gradient(155deg, #3b1d6e, #12182b);
-      border: 2px solid #ffd166;
-      display: flex; align-items: center; justify-content: center;
-      overflow: hidden;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
-    }
+    .poker-table::before { content: ""; position: absolute; inset: 16px 20px; border-radius: 144px / 80px; border: 1.5px solid rgba(255, 224, 148, 0.36); pointer-events: none; }
+    .poker-felt-mark { position: absolute; top: 47%; left: 50%; transform: translate(-50%, -50%); font-size: 11px; letter-spacing: 3px; font-weight: 900; color: rgba(255, 236, 179, 0.16); pointer-events: none; user-select: none; }
+    .poker-dealer-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; background: rgba(6, 16, 26, 0.9); border: 1px solid rgba(255, 215, 128, 0.55); border-radius: 18px; padding: 5px 12px 5px 6px; }
+    .dealer-avatar-new { position: relative; width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0; background: linear-gradient(155deg, #3b1d6e, #12182b); border: 2px solid #ffd166; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
     .dealer-hair-back { position: absolute; top: 10px; width: 38px; height: 34px; border-radius: 18px 18px 12px 12px; background: linear-gradient(180deg, #f7d279, #9a6216); }
     .dealer-shoulders { position: absolute; bottom: -4px; width: 46px; height: 22px; border-radius: 22px 22px 0 0; background: linear-gradient(180deg, #6d28d9, #1e1b4b); border-top: 2px solid #f8fafc; }
     .dealer-head { position: relative; z-index: 2; top: -4px; width: 26px; height: 30px; border-radius: 14px; background: linear-gradient(180deg, #ffe5d2, #e0a382); border: 1px solid rgba(120,53,15,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
     .dealer-eyes { display: flex; gap: 6px; font-size: 6px; line-height: 1; color: #0f172a; font-weight: 900; }
     .dealer-smile { width: 9px; height: 4px; border-radius: 0 0 9px 9px; background: #e11d48; margin-top: 1px; }
     .dealer-badge-d { position: absolute; bottom: 2px; right: 2px; z-index: 3; font-size: 9px; font-weight: 900; color: #111827; background: #ffd166; padding: 0 4px; border-radius: 5px; line-height: 1.3; }
-
     .pk-deck-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 76px; align-items: center; }
-    .pk-card {
-      position: relative;
-      width: 52px; height: 78px; border-radius: 9px;
-      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-      border: 2px solid #cbd5e1;
-      box-shadow: 0 6px 14px rgba(0,0,0,0.55);
-      padding: 4px 5px;
-      display: flex; flex-direction: column; justify-content: space-between;
-      user-select: none; flex-shrink: 0; cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
-    }
+    .pk-card { position: relative; width: 52px; height: 78px; border-radius: 9px; background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%); border: 2px solid #cbd5e1; box-shadow: 0 6px 14px rgba(0,0,0,0.55); padding: 4px 5px; display: flex; flex-direction: column; justify-content: space-between; user-select: none; flex-shrink: 0; cursor: pointer; transition: transform 0.14s ease, box-shadow 0.14s ease; }
     .pk-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 16px rgba(0,0,0,0.65); }
     .pk-card.compact { width: 42px; height: 58px; border-radius: 7px; padding: 2px 3px; }
     .pk-card.mini { width: 32px; height: 44px; border-radius: 5px; padding: 0; }
-    .pk-card.back {
-      background:
-        repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 9px),
-        linear-gradient(155deg, #7c1224 0%, #3a0712 60%, #1c0409 100%);
-      border-color: #ffd166;
-      align-items: center; justify-content: center;
-      overflow: hidden;
-    }
-    .pk-card.back::before {
-      content: "";
-      position: absolute; inset: 3px;
-      border-radius: 5px;
-      border: 1.5px solid rgba(255, 224, 148, 0.72);
-      pointer-events: none;
-    }
-    .pk-card.back::after {
-      content: "✦";
-      position: relative; z-index: 1;
-      color: #ffd166; font-size: 19px;
-      width: 26px; height: 26px; border-radius: 999px;
-      background: rgba(14, 22, 48, 0.72);
-      border: 1.5px solid rgba(255, 209, 102, 0.85);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 12px rgba(255,209,102,0.35);
-    }
+    .pk-card.back { background: repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 9px), linear-gradient(155deg, #7c1224 0%, #3a0712 60%, #1c0409 100%); border-color: #ffd166; align-items: center; justify-content: center; overflow: hidden; }
+    .pk-card.back::before { content: ""; position: absolute; inset: 3px; border-radius: 5px; border: 1.5px solid rgba(255, 224, 148, 0.72); pointer-events: none; }
+    .pk-card.back::after { content: "✦"; position: relative; z-index: 1; color: #ffd166; font-size: 19px; width: 26px; height: 26px; border-radius: 999px; background: rgba(14, 22, 48, 0.72); border: 1.5px solid rgba(255, 209, 102, 0.85); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(255,209,102,0.35); }
     .pk-card.compact.back::after { width: 17px; height: 17px; font-size: 11px; }
     .pk-card.mini.back::after { width: 14px; height: 14px; font-size: 9px; }
-    .pk-card.red { color: #c81e2b; }
-    .pk-card.blk { color: #0f172a; }
+    .pk-card.red { color: #c81e2b; } .pk-card.blk { color: #0f172a; }
     .pk-corner { display: flex; flex-direction: column; align-items: center; width: 17px; line-height: 1.02; font-weight: 900; }
-    .pk-corner.top { align-self: flex-start; }
-    .pk-corner.bot { align-self: flex-end; transform: rotate(180deg); }
-    .pk-rank { font-size: 11px; font-family: Arial, sans-serif; }
-    .pk-suit-sm { font-size: 9px; }
+    .pk-corner.top { align-self: flex-start; } .pk-corner.bot { align-self: flex-end; transform: rotate(180deg); }
+    .pk-rank { font-size: 11px; font-family: Arial, sans-serif; } .pk-suit-sm { font-size: 9px; }
     .pk-center { text-align: center; font-size: 20px; line-height: 1; font-weight: 900; }
-    .pk-card.compact .pk-rank { font-size: 10px; }
-    .pk-card.compact .pk-center { font-size: 15px; }
-
+    .pk-card.compact .pk-rank { font-size: 10px; } .pk-card.compact .pk-center { font-size: 15px; }
     .dealer-draw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; max-width: 340px; }
-    .dealer-draw-slot {
-      background: rgba(6, 14, 26, 0.72);
-      border: 1px solid rgba(255, 209, 102, 0.35);
-      border-radius: 12px; padding: 8px;
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-    }
+    .dealer-draw-slot { background: rgba(6, 14, 26, 0.72); border: 1px solid rgba(255, 209, 102, 0.35); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
     .dealer-draw-slot.winner { border-color: var(--gold); box-shadow: 0 0 14px rgba(255,209,102,0.35); }
-
-    .poker-comm-spot {
-      position: relative; z-index: 2;
-      padding: 8px 10px; border-radius: 14px;
-      background: radial-gradient(circle at 50% 50%, rgba(220, 255, 235, 0.28), rgba(0, 0, 0, 0.16));
-      box-shadow: 0 0 36px rgba(167, 243, 208, 0.32);
-    }
-    .poker-player-spot {
-      position: relative; z-index: 2; width: 100%;
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      padding: 8px 8px 4px; border-radius: 18px;
-      background: linear-gradient(180deg, rgba(2, 10, 7, 0.22) 0%, rgba(1, 5, 4, 0.86) 100%);
-      box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.62);
-    }
+    .poker-comm-spot { position: relative; z-index: 2; padding: 8px 10px; border-radius: 14px; background: radial-gradient(circle at 50% 50%, rgba(220, 255, 235, 0.28), rgba(0, 0, 0, 0.16)); box-shadow: 0 0 36px rgba(167, 243, 208, 0.32); }
+    .poker-player-spot { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 8px 4px; border-radius: 18px; background: linear-gradient(180deg, rgba(2, 10, 7, 0.22) 0%, rgba(1, 5, 4, 0.86) 100%); box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.62); }
     .poker-hand-hud { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 11px; font-weight: 800; }
     .poker-action-log { width: 100%; max-height: 46px; overflow-y: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; padding: 2px 6px; font-size: 10px; color: #fde68a; }
     .poker-log-chip { padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 209, 102, 0.28); }
@@ -313,43 +170,34 @@
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
     .poker-seats { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
     .poker-seat { padding: 3px 7px; border-radius: 9px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.16); }
-    .poker-seat.active { border-color: var(--gold); color: var(--gold); }
-    .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
-
+    .poker-seat.active { border-color: var(--gold); color: var(--gold); } .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
     .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 276px; margin: 0 auto; }
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
-
     .rps-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
     .rps-score-box { background: rgba(255,255,255,0.07); backdrop-filter: blur(8px); border: 1px solid rgba(0,245,212,0.28); border-radius: 11px; padding: 6px 8px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rps-score-box strong { font-size: 14px; color: var(--gold); line-height: 1; }
-    .rps-score-sub { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .rps-score-box strong { font-size: 14px; color: var(--gold); line-height: 1; } .rps-score-sub { font-size: 10px; color: var(--muted); font-weight: 700; }
     .rps-arena { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 18px; }
     .rps-hand { flex: 1; max-width: 158px; height: 156px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.2), rgba(8,14,32,0.92)); border: 2px solid rgba(0,245,212,0.48); box-shadow: 0 10px 24px rgba(0,0,0,0.42); transition: transform 0.16s ease, border-color 0.16s ease; }
     .rps-hand .emoji { font-size: 82px; line-height: 1; }
     .rps-hand.win { border-color: #10b981; box-shadow: 0 0 22px rgba(16,185,129,0.55); transform: scale(1.04); }
     .rps-hand.lose { border-color: #ef4444; box-shadow: 0 0 22px rgba(239,68,68,0.55); opacity: 0.86; }
     .rps-btn { flex: 1; min-width: 92px; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; }
-
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
     #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; cursor: crosshair; }
-
     .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #5c3216, #2d1607); border: 3px solid #c38c52; }
     .chess-board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; margin: 0 auto; border: 3px solid #deb887; border-radius: 6px; overflow: hidden; }
     .chess-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%; }
     .chess-path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
     .chess-sq { width: 100%; height: 100%; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; padding: 0; }
-    .chess-sq.l { background: linear-gradient(135deg, #f3deb8, #e6c690); }
-    .chess-sq.d { background: linear-gradient(135deg, #a86c3e, #875029); }
+    .chess-sq.l { background: linear-gradient(135deg, #f3deb8, #e6c690); } .chess-sq.d { background: linear-gradient(135deg, #a86c3e, #875029); }
     .chess-sq.sel { box-shadow: inset 0 0 0 3px #ffffff; z-index: 2; }
     .chess-sq.legal::after { content: ""; width: 28%; height: 28%; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: 0 0 8px rgba(255,255,255,0.85); position: absolute; pointer-events: none; }
     .chess-sq.capture::after { content: ""; width: 82%; height: 82%; border-radius: 50%; border: 3.5px solid rgba(255,255,255,0.95); box-shadow: 0 0 10px rgba(255,255,255,0.75); position: absolute; pointer-events: none; }
     .chess-sq.check { box-shadow: inset 0 0 16px 6px rgba(239,68,68,0.92); }
     .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.45)); position: relative; z-index: 1; }
     .sq-coord { position: absolute; font-size: 8px; font-weight: 900; opacity: 0.72; pointer-events: none; }
-    .sq-coord.r { top: 2px; left: 3px; color: #3d210e; }
-    .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
-
+    .sq-coord.r { top: 2px; left: 3px; color: #3d210e; } .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
     .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; }
     .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px; }
     .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 10px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; }
@@ -402,11 +250,13 @@
           <div id="resultText" style="color:var(--gold);margin-top:4px;"></div>
         </div>
         <div style="display:flex;gap:6px;">
+          <button id="startMatchBtn" type="button" class="btn btn-glass-start">شروع بازی</button>
           <button id="rematchBtn" type="button" class="btn btn-ok">ریست</button>
           <button id="leaveBtn" type="button" class="btn btn-err">خروج</button>
         </div>
       </div>
       <div id="seatsStrip" class="glass seats-strip"></div>
+      <div id="preStartSetup" class="glass setup-panel hidden"></div>
       <div id="stage"></div>
       <div id="hintBox" class="hint-box"></div>
     </div>
@@ -458,7 +308,7 @@
       try { chips = Number(localStorage.getItem("dooz_chips") || "20000"); } catch (_) { chips = 20000; }
       let rooms = {};
       try { rooms = JSON.parse(localStorage.getItem("dooz_rooms") || "{}"); } catch (_) { rooms = {}; }
-      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null;
+      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, swapPickIdx = null;
 
       function normCode(raw) {
         const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -472,9 +322,13 @@
         return hasOpenGuest || hasOpenHost;
       }
       function isMyTurn() {
-        if (!current || current.ended) return false;
-        if (!hasHumanOpponent()) return current.state.turnIdx === 0;
+        if (!current || !current.started || current.ended) return false;
+        if (!hasHumanOpponent()) return current.state.turnIdx === current.mySeat;
         return current.state.turnIdx === current.mySeat;
+      }
+
+      function buildEmptySeats(cap) {
+        return Array.from({ length: cap }, () => "صندلی خالی");
       }
 
       const RoomSync = {
@@ -491,7 +345,12 @@
             this.peer = peer;
             peer.on("open", () => {
               this.isHost = true; this.setStatus("آنلاین (میزبان — ربات آماده)", true);
-              if (current && current.code === code) { current.mySeat = 0; current.seats = this.buildLiveSeats(current.cap); renderGame(); if (current.type === "poker") schedulePokerBotIfNeeded(); }
+              if (current && current.code === code) {
+                current.mySeat = 0;
+                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                renderGame();
+                if (current.type === "poker" && current.started) schedulePokerBotIfNeeded();
+              }
               peer.on("connection", (conn) => this.attachHostConnection(conn, code));
             });
             peer.on("error", (err) => {
@@ -500,43 +359,70 @@
             });
           } catch (_) { this.setStatus("آفلاین (حالت ربات فعال)", false); }
         },
-        buildLiveSeats(cap) {
-          const base = buildSeats(cap); base[0] = USER_NAME;
-          for (const g of this.guestConns.values()) if (g.seatIndex >= 1 && g.seatIndex < cap) base[g.seatIndex] = g.name || "بازیکن ۲";
-          return base;
+        buildLiveSeats(cap, prevSeats = null) {
+          const seats = Array.isArray(prevSeats) && prevSeats.length === cap ? [...prevSeats] : buildEmptySeats(cap);
+          if (seats[0] === "صندلی خالی") seats[0] = USER_NAME;
+          const humanNames = new Set([USER_NAME]);
+          for (const g of this.guestConns.values()) {
+            const gName = g.name || "بازیکن";
+            humanNames.add(gName);
+            if (seats.includes(gName)) continue;
+            const preferredOrder = cap === 4 ? [2, 1, 3] : [1];
+            let target = preferredOrder.find(idx => seats[idx] === "صندلی خالی");
+            if (target === undefined) target = g.seatIndex;
+            g.seatIndex = target;
+            seats[target] = gName;
+          }
+          for (let i = 0; i < cap; i++) {
+            if (i !== 0 && seats[i] !== "صندلی خالی" && !humanNames.has(seats[i]) && !seats[i].startsWith("ربات")) {
+              seats[i] = "صندلی خالی";
+            }
+          }
+          return seats;
         },
         attachHostConnection(conn, code) {
           conn.on("open", () => {
             if (!current || current.code !== code) { conn.close(); return; }
             const usedSeats = new Set([0, ...Array.from(this.guestConns.values()).map(x => x.seatIndex)]);
-            let seatIndex = -1;
-            for (let i = 1; i < current.cap; i++) if (!usedSeats.has(i)) { seatIndex = i; break; }
-            if (seatIndex === -1) { conn.send({ event: "room_full", code }); setTimeout(() => conn.close(), 250); return; }
-            const entry = { conn, uid: conn.peer, name: "بازیکن ۲", seatIndex };
+            const preferredOrder = current.cap === 4 ? [2, 1, 3] : [1];
+            let seatIndex = preferredOrder.find(i => !usedSeats.has(i) && current.seats[i] === "صندلی خالی");
+            if (seatIndex === undefined) seatIndex = preferredOrder.find(i => !usedSeats.has(i));
+            if (seatIndex === undefined) { conn.send({ event: "room_full", code }); setTimeout(() => conn.close(), 250); return; }
+            const entry = { conn, uid: conn.peer, name: "بازیکن", seatIndex };
             this.guestConns.set(conn.peer, entry);
             conn.on("data", (msg) => {
               if (!msg || normCode(msg.code) !== code) return;
               if (msg.event === "join_room" && msg.name) {
                 entry.name = String(msg.name).slice(0, 32);
-                current.seats = this.buildLiveSeats(current.cap);
-                if (current.type === "rps" && current.state.stats) { current.state.stats[0].name = current.seats[0]; current.state.stats[entry.seatIndex].name = current.seats[entry.seatIndex]; }
-                conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex: entry.seatIndex, seats: current.seats });
-                conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result });
-                this.broadcast({ event: "room_seats", code, seats: current.seats });
+                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                const actualSeat = current.seats.indexOf(entry.name);
+                if (actualSeat >= 0) entry.seatIndex = actualSeat;
+                if (current.type === "rps" && current.state.stats) {
+                  current.state.stats[0].name = current.seats[0];
+                  current.state.stats[1].name = current.seats[1];
+                }
+                conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex: entry.seatIndex, seats: current.seats, started: current.started });
+                conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
+                this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
                 renderGame();
               } else if (msg.event === "game_action") {
                 handleRemoteRoomEvent({ ...msg, event: "room_state", seats: current.seats });
-                this.broadcast({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result });
+                this.broadcast({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
               }
             });
             conn.on("close", () => {
               this.guestConns.delete(conn.peer);
-              if (current && current.code === code) { current.seats = this.buildLiveSeats(current.cap); this.broadcast({ event: "room_seats", code, seats: current.seats }); renderGame(); if (current.type === "poker") schedulePokerBotIfNeeded(); }
+              if (current && current.code === code) {
+                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+                renderGame();
+                if (current.type === "poker" && current.started) schedulePokerBotIfNeeded();
+              }
             });
-            current.seats = this.buildLiveSeats(current.cap);
-            conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex, seats: current.seats });
-            conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result });
-            this.broadcast({ event: "room_seats", code, seats: current.seats });
+            current.seats = this.buildLiveSeats(current.cap, current.seats);
+            conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex, seats: current.seats, started: current.started });
+            conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
+            this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
             renderGame();
           });
         },
@@ -561,7 +447,7 @@
         },
         send(payload) {
           if (!current) return false;
-          const out = { ...payload, event: "room_state", seats: current.seats, state: current.state, ended: current.ended, result: current.result };
+          const out = { ...payload, event: "room_state", seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started };
           if (this.isHost) { this.broadcast(out); return true; }
           if (this.hostConn && this.hostConn.open) { try { this.hostConn.send({ ...payload, event: "game_action" }); return true; } catch (_) {} }
           return false;
@@ -591,16 +477,32 @@
       function handleRemoteRoomEvent(msg) {
         if (!current || !msg || normCode(msg.code) !== current.code) return;
         if (msg.event === "room_full") { setHint("ظرفیت این اتاق تکمیل است."); return; }
-        if (msg.event === "room_seats" && Array.isArray(msg.seats)) { current.seats = msg.seats; renderGame(); return; }
+        if (msg.event === "room_seats" && Array.isArray(msg.seats)) {
+          current.seats = msg.seats;
+          const myIdx = current.seats.indexOf(USER_NAME);
+          if (myIdx >= 0) current.mySeat = myIdx;
+          if (typeof msg.started === "boolean") current.started = msg.started;
+          renderGame(); return;
+        }
         if (msg.event === "room_meta") {
           if (typeof msg.seatIndex === "number") current.mySeat = msg.seatIndex;
-          if (Array.isArray(msg.seats)) current.seats = msg.seats;
+          if (Array.isArray(msg.seats)) {
+            current.seats = msg.seats;
+            const myIdx = current.seats.indexOf(USER_NAME);
+            if (myIdx >= 0) current.mySeat = myIdx;
+          }
+          if (typeof msg.started === "boolean") current.started = msg.started;
           if (msg.type) { rooms[current.code] = { type: msg.type, cap: msg.cap || current.cap, created: Date.now() }; saveRooms(); }
           if (msg.type && msg.type !== current.type) { startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true, mySeat: current.mySeat, seats: current.seats }); return; }
           renderGame(); return;
         }
         if (msg.event === "room_state" && msg.state) {
-          if (Array.isArray(msg.seats)) current.seats = msg.seats.slice(0, current.cap);
+          if (Array.isArray(msg.seats)) {
+            current.seats = msg.seats.slice(0, current.cap);
+            const myIdx = current.seats.indexOf(USER_NAME);
+            if (myIdx >= 0) current.mySeat = myIdx;
+          }
+          if (typeof msg.started === "boolean") current.started = msg.started;
           if (current.type === "rps" && msg.action === "rps_pick" && msg.payload) {
             const st = current.state; if (!Array.isArray(st.picks)) st.picks = [null, null]; if (!st.stats) st.stats = initRpsState(current.seats).stats;
             const { seat, p } = msg.payload;
@@ -777,11 +679,6 @@
         return best || { score: 0, name: "—" };
       }
 
-      function buildSeats(cap) {
-        if (cap === 4) return [USER_NAME, "ربات چپ", "یار شما", "ربات راست"];
-        if (cap === 3) return [USER_NAME, "ربات ۱", "ربات ۲"];
-        return [USER_NAME, "ربات"];
-      }
       function makeRackBalls(W, H) {
         const r = 9.5, startX = W * 0.62, cy = H * 0.5, order = [1,2,9,3,8,10,11,4,12,5,6,13,14,7,15], balls = [];
         let idx = 0;
@@ -916,7 +813,8 @@
         return { cap, phase: "bid", currentBid: bidBase || 120, highestBidder: startBidder, shelemCalled: false, sarshelemBy: null, passed: Array(cap).fill(false), bidTurn: startBidder, hakemIdx: startBidder, trump: null, kitty, kittyVisible: false, discardSel: [], leadSuit: null, table: [], teamTrickPts: [0, 0], teamTricksCount: [0, 0], teamScores: teamScores || [0, 0], turnIdx: startBidder, trickNum: 0, goal: 1400, minBid: 120, handPts: 200 };
       }
       function initRpsState(seats) {
-        const p0 = (seats && seats[0]) || USER_NAME, p1 = (seats && seats[1]) || "ربات";
+        const p0 = (seats && seats[0] && seats[0] !== "صندلی خالی") ? seats[0] : USER_NAME;
+        const p1 = (seats && seats[1] && seats[1] !== "صندلی خالی") ? seats[1] : "ربات";
         return { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: [{ name: p0, wins: 0, losses: 0, draws: 0 }, { name: p1, wins: 0, losses: 0, draws: 0 }] };
       }
       function initPokerState(cap, dealerIdx = 0) {
@@ -928,8 +826,8 @@
         return { deck: d, hands, fullBoard, comm: [], pot, stacks, bets, currentBet: bb, minRaise: bb, folded, allIn, acted, raiseAmt: 500, stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn, showdownScores: null, lastAction: `بلایندها (${sb}/${bb}) گذاشته شدند.`, actionLog: [`${sb}/${bb} بلایند`] };
       }
 
-      function makeGameState(type, cap) {
-        const seats = buildSeats(cap);
+      function makeGameState(type, cap, seatsOverride = null) {
+        const seats = seatsOverride || buildEmptySeats(cap);
         if (type === "dooz") return { board: Array(9).fill(""), turnIdx: 0 };
         if (type === "bj") { const d = newDeck(false); return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 }; }
         if (type === "rps") return initRpsState(seats);
@@ -961,6 +859,7 @@
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         clearHokmTimers();
+        swapPickIdx = null;
         pruneExpiredRooms();
         const code = existingCode || newTwoDigitCode(), existingRoom = rooms[code];
         const resolvedType = (existingCode && existingRoom && existingRoom.type) ? existingRoom.type : type;
@@ -968,16 +867,82 @@
         const rawCap = capOverride || (existingRoom && existingRoom.cap) || meta.caps[0];
         const cap = meta.caps.includes(rawCap) ? Math.min(rawCap, meta.maxPlayers) : meta.caps[0];
         rooms[code] = { type: resolvedType, cap, created: Date.now() }; saveRooms();
-        current = { code, type: resolvedType, cap, mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0, seats: Array.isArray(opts.seats) ? opts.seats : buildSeats(cap), ended: false, result: "", state: makeGameState(resolvedType, cap) };
-        setHint(resolvedType === "backgammon" ? "برای تعیین شروع‌کننده، یک تاس دوئل بریزید." : "");
+        const initialSeats = Array.isArray(opts.seats) ? opts.seats : buildEmptySeats(cap);
+        if (!Array.isArray(opts.seats)) initialSeats[0] = USER_NAME;
+        current = {
+          code, type: resolvedType, cap,
+          mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0,
+          seats: initialSeats,
+          started: false,
+          ended: false, result: "",
+          state: makeGameState(resolvedType, cap, initialSeats)
+        };
+        setHint("صندلی‌ها را در صورت نیاز جابه‌جا کنید و «شروع بازی» را لمس کنید.");
         const inp = document.getElementById("joinCodeInput"); if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden"); document.getElementById("gameView").classList.remove("hidden");
         renderGame();
         if (!opts.skipSync) RoomSync.connect(code, { type: resolvedType, cap });
-        if (resolvedType === "poker") schedulePokerBotIfNeeded();
       }
       window.switchCap = (nextCap) => { if (!current) return; const meta = GAMES.find(x => x.id === current.type); if (meta && meta.caps.includes(nextCap)) startGame(current.type, current.code, nextCap); };
-      function pushRoomAction(actionName, payload) { if (!current) return; RoomSync.send({ event: "game_action", code: current.code, type: current.type, uid: USER_ID, action: actionName, payload, state: current.state, ended: current.ended, result: current.result }); }
+      function pushRoomAction(actionName, payload) { if (!current) return; RoomSync.send({ event: "game_action", code: current.code, type: current.type, uid: USER_ID, action: actionName, payload, state: current.state, ended: current.ended, result: current.result, started: current.started }); }
+
+      window.seatSlotClick = (idx) => {
+        if (!current || current.started) return;
+        if (swapPickIdx === null) { swapPickIdx = idx; renderGame(); return; }
+        if (swapPickIdx === idx) { swapPickIdx = null; renderGame(); return; }
+        const tmp = current.seats[swapPickIdx];
+        current.seats[swapPickIdx] = current.seats[idx];
+        current.seats[idx] = tmp;
+        const myIdx = current.seats.indexOf(USER_NAME);
+        if (myIdx >= 0) current.mySeat = myIdx;
+        swapPickIdx = null;
+        pushRoomAction("swap_seats", {});
+        renderGame();
+      };
+
+      window.fillBotsInEmptySeats = () => {
+        if (!current || current.started) return;
+        const botLabels = current.cap === 4 ? ["ربات چپ", "یار شما", "ربات راست"] : ["ربات"];
+        let b = 0;
+        for (let i = 0; i < current.cap; i++) {
+          if (current.seats[i] === "صندلی خالی") current.seats[i] = botLabels[b++] || `ربات ${i}`;
+        }
+        swapPickIdx = null;
+        pushRoomAction("fill_bots", {});
+        renderGame();
+      };
+
+      window.clearOtherSeats = () => {
+        if (!current || current.started) return;
+        for (let i = 0; i < current.cap; i++) {
+          if (i !== current.mySeat) current.seats[i] = "صندلی خالی";
+        }
+        swapPickIdx = null;
+        pushRoomAction("clear_seats", {});
+        renderGame();
+      };
+
+      function beginMatchNow() {
+        if (!current) return;
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        clearHokmTimers();
+        swapPickIdx = null;
+        const botLabels = current.cap === 4 ? ["ربات چپ", "یار شما", "ربات راست"] : ["ربات"];
+        let b = 0;
+        for (let i = 0; i < current.cap; i++) {
+          if (current.seats[i] === "صندلی خالی") current.seats[i] = botLabels[b++] || `ربات ${i}`;
+        }
+        const myIdx = current.seats.indexOf(USER_NAME);
+        if (myIdx >= 0) current.mySeat = myIdx;
+        current.started = true;
+        current.ended = false;
+        current.result = "";
+        current.state = makeGameState(current.type, current.cap, current.seats);
+        setHint(current.type === "backgammon" ? "برای تعیین شروع‌کننده، یک تاس دوئل بریزید." : "");
+        pushRoomAction("start_match", {});
+        renderGame();
+        if (current.type === "poker") schedulePokerBotIfNeeded();
+      }
 
       function renderGame() {
         const g = current; if (!g) return;
@@ -985,12 +950,37 @@
         document.getElementById("gameTitle").textContent = meta.title;
         document.getElementById("roomCodeBadge").textContent = g.code;
         document.getElementById("resultText").textContent = g.type === "hokm" ? "" : g.result;
+        const startBtn = document.getElementById("startMatchBtn");
+        if (startBtn) {
+          startBtn.textContent = g.started ? "در حال بازی" : "شروع بازی";
+          startBtn.className = g.started ? "btn btn-glass-start" : "btn btn-glass-start";
+        }
         const capButtons = meta.caps.length > 1 ? meta.caps.map(c => `<button class="btn ${g.cap===c?"btn-cyan":""}" style="padding:2px 7px;font-size:10px;" onclick="switchCap(${c})">${c} نفره</button>`).join("") : "";
         document.getElementById("seatsStrip").innerHTML = `${g.seats.map((n, i) => {
-          const isTurn = !g.ended && g.state.turnIdx === i, isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i, meTag = g.mySeat === i ? " [شما]" : "";
-          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""}">${n}${meTag}${isHakem?" (حاکم)":""}</span>`;
+          const isTurn = g.started && !g.ended && g.state.turnIdx === i;
+          const isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i;
+          const meTag = g.mySeat === i ? " [شما]" : "";
+          const swapCls = !g.started && swapPickIdx === i ? "selected-swap" : "";
+          const teamTag = g.cap === 4 ? (i % 2 === 0 ? " • تیم ۱" : " • تیم ۲") : "";
+          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""} ${swapCls}" onclick="seatSlotClick(${i})">${n}${meTag}${teamTag}${isHakem?" (حاکم)":""}</span>`;
         }).join("")}<span style="margin-right:auto;display:flex;gap:4px;">${capButtons}</span>`;
+
+        const setupEl = document.getElementById("preStartSetup");
+        if (!g.started) {
+          setupEl.classList.remove("hidden");
+          const cards = g.seats.map((name, i) => {
+            const teamCls = g.cap === 4 ? (i % 2 === 0 ? "team-a" : "team-b") : "";
+            const pickedCls = swapPickIdx === i ? "picked" : "";
+            const sub = g.cap === 4 ? (i % 2 === 0 ? "تیم ۱ (یار هم)" : "تیم ۲ (یار هم)") : (i === 0 ? "صندلی اول" : "صندلی دوم");
+            return `<div class="setup-seat-card ${teamCls} ${pickedCls}" onclick="seatSlotClick(${i})"><strong>صندلی ${i + 1}: ${name}</strong><span class="muted">${sub}${g.mySeat===i?" • شما":""}</span></div>`;
+          }).join("");
+          setupEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"><strong style="font-size:12px;">چیدمان قبل از شروع (برای جابه‌جایی ۲ صندلی را لمس کنید)</strong><div style="display:flex;gap:6px;"><button class="btn btn-cyan" style="padding:4px 8px;font-size:11px;" onclick="fillBotsInEmptySeats()">پر کردن خالی‌ها با ربات</button><button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearOtherSeats()">خالی کردن بقیه</button></div></div><div class="setup-grid-4">${cards}</div>`;
+        } else {
+          setupEl.classList.add("hidden");
+        }
+
         const stage = document.getElementById("stage"), st = g.state;
+        stage.className = g.started ? "" : "stage-locked";
 
         if (g.type === "dooz") {
           stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${st.board.map((v,i)=>`<button class="ttt-cell ${v==="X"?"x":v==="O"?"o":""}" onclick="doozMove(${i})">${v}</button>`).join("")}</div></div>`;
@@ -1018,50 +1008,30 @@
             `).join("");
             stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">قرعه‌کشی حاکم اول توسط دیلر</div><div class="muted">بالاترین کارت حاکم می‌شود: ${g.seats[st.drawnWinner]}</div></div><div class="dealer-draw-grid">${slots}</div><div class="row-center"><button class="btn btn-ok" onclick="hokmConfirmDraw()">🃏 پخش ۵ کارت و انتخاب حکم</button></div></div>`;
           } else {
-            const mySeat = g.mySeat;
-            const myTeam = teamOf(mySeat, g.cap);
-            const oppTeam = 1 - myTeam;
-            const myHand = st.hands[mySeat] || [];
+            const mySeat = g.mySeat, myTeam = teamOf(mySeat, g.cap), oppTeam = 1 - myTeam, myHand = st.hands[mySeat] || [];
             const needTrump = st.phase === "trump" && st.hakemIdx === mySeat;
             const picker = needTrump ? `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="hokmChooseTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>` : "";
             const is2p = g.cap === 2;
-
-            const slotClassMap = is2p
-              ? { 0: "slot-bottom", 1: "slot-top" }
-              : { 0: "slot-bottom", 1: "slot-right", 2: "slot-top", 3: "slot-left" };
+            const slotClassMap = is2p ? { 0: "slot-bottom", 1: "slot-top" } : { 0: "slot-bottom", 1: "slot-right", 2: "slot-top", 3: "slot-left" };
             const collectCls = st.collecting ? " collect-center" : "";
             const centerCards = (st.table || []).map(x => {
               const rel = (x.idx - mySeat + g.cap) % g.cap;
               const cls = slotClassMap[rel] || "slot-bottom";
               return `<div class="hokm-play-slot ${cls}${collectCls}">${pokerCardHtml(x.card, false, "compact")}</div>`;
             }).join("");
-
             const seatBack = (relIdx) => {
               const seatIdx = (mySeat + relIdx) % g.cap;
               const cnt = (st.hands[seatIdx] || []).length;
-              const isT = !g.ended && st.turnIdx === seatIdx;
+              const isT = g.started && !g.ended && st.turnIdx === seatIdx;
               const back = cnt > 0 ? pokerCardHtml("", true, "mini") : "";
               return `<div class="hokm-seat-tag ${isT?"turn":""}">${g.seats[seatIdx]} (${cnt})</div>${back}`;
             };
-
             const crossArena = is2p
-              ? `<div class="hokm-cross-arena">
-                   <div class="hokm-pos-top mode-2p">${seatBack(1)}</div>
-                   <div class="hokm-pos-center"><div class="hokm-center-cross mode-2p">${centerCards}</div></div>
-                   <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div>
-                 </div>`
-              : `<div class="hokm-cross-arena">
-                   <div class="hokm-pos-top">${seatBack(2)}</div>
-                   <div class="hokm-pos-left">${seatBack(3)}</div>
-                   <div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards}</div></div>
-                   <div class="hokm-pos-right">${seatBack(1)}</div>
-                   <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div>
-                 </div>`;
-
+              ? `<div class="hokm-cross-arena"><div class="hokm-pos-top mode-2p">${seatBack(1)}</div><div class="hokm-pos-center"><div class="hokm-center-cross mode-2p">${centerCards}</div></div><div class="hokm-pos-bottom"><span class="hokm-seat-tag ${g.started&&!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div></div>`
+              : `<div class="hokm-cross-arena"><div class="hokm-pos-top">${seatBack(2)}</div><div class="hokm-pos-left">${seatBack(3)}</div><div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards}</div></div><div class="hokm-pos-right">${seatBack(1)}</div><div class="hokm-pos-bottom"><span class="hokm-seat-tag ${g.started&&!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div></div>`;
             const handHtml = myHand.map((c, i) => `<div class="hokm-hand-card" onclick="hokmPlay(${i})">${pokerCardHtml(c)}</div>`).join("");
             const bannerText = st.roundBanner || g.result || "";
             const bannerHtml = bannerText ? `<div class="hokm-banner-box">${bannerText}</div>` : "";
-
             stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${Math.min(13,st.trickNum+1)}/13</div><div class="hokm-hud-strip"><span class="hokm-hud-chip">ما: ${st.tricksWon[myTeam]}</span><span class="hokm-hud-chip">حریف: ${st.tricksWon[oppTeam]}</span><span class="hokm-hud-chip">امتیاز کل (تا ۷): ${st.teamPoints[myTeam]} - ${st.teamPoints[oppTeam]}</span></div></div>${crossArena}<div class="table-zone">${bannerHtml}${picker}<div class="hokm-hand-row">${handHtml}</div></div></div>`;
           }
         } else if (g.type === "shelem") {
@@ -1078,33 +1048,11 @@
           const myCards = st.hands[seat] || st.hands[0] || [], myEval = evalPokerHand([...myCards, ...st.comm]);
           const logs = (st.actionLog || []).slice(-6).map(x => `<span class="poker-log-chip">${x}</span>`).join("");
           const seatsHtml = g.seats.map((name, i) => {
-            const cls = `poker-seat ${!g.ended && st.turnIdx===i?"active":""} ${st.folded[i]?"folded":""}`, tag = i === st.dealerIdx ? " (D)" : "";
+            const cls = `poker-seat ${g.started&&!g.ended&&st.turnIdx===i?"active":""} ${st.folded[i]?"folded":""}`, tag = i === st.dealerIdx ? " (D)" : "";
             const handInfo = showAllHands && !st.folded[i] && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
             return `<span class="${cls}">${name}${tag}: ${st.stacks[i]} (شرط ${st.bets[i]})${handInfo}</span>`;
           }).join("");
-          stage.innerHTML = `<div class="poker-table">
-            <div class="poker-felt-mark">TEXAS HOLD'EM</div>
-            <div class="table-zone">
-              <div class="poker-dealer-row">${pokerDealerHtml()}<div><div style="font-size:11px;font-weight:900;color:#fef3c7;">دیلر در حال پخش • ${st.stage}</div><div class="muted" style="color:#a7f3d0;">${st.lastAction || ""}</div></div></div>
-              <div class="pill">پات: ${st.pot} • شرط میز: ${st.currentBet}</div>
-              <div class="poker-action-log">${logs}</div>
-              <div class="poker-seats">${seatsHtml}</div>
-            </div>
-            <div class="poker-comm-spot"><div class="pk-deck-row">${st.comm.length ? st.comm.map(c=>pokerCardHtml(c,false)).join("") : `<span class="muted" style="color:#ecfdf5;">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div></div>
-            <div class="poker-player-spot">
-              <div class="poker-hand-hud"><span class="pill">امتیاز دست شما: ${myEval.name}</span></div>
-              <div class="pk-deck-row">${myCards.map(c=>pokerCardHtml(c, st.folded[seat])).join("")}</div>
-              <div class="poker-controls-dock">
-                <div class="raise-bar" style="margin:0 auto;"><span class="muted">ریز:</span><input type="range" min="50" max="10000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div>
-                <div class="row-center">
-                  <button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button>
-                  <button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button>
-                  <button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button>
-                  <button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button>
-                </div>
-              </div>
-            </div>
-          </div>`;
+          stage.innerHTML = `<div class="poker-table"><div class="poker-felt-mark">TEXAS HOLD'EM</div><div class="table-zone"><div class="poker-dealer-row">${pokerDealerHtml()}<div><div style="font-size:11px;font-weight:900;color:#fef3c7;">دیلر در حال پخش • ${st.stage}</div><div class="muted" style="color:#a7f3d0;">${st.lastAction || ""}</div></div></div><div class="pill">پات: ${st.pot} • شرط میز: ${st.currentBet}</div><div class="poker-action-log">${logs}</div><div class="poker-seats">${seatsHtml}</div></div><div class="poker-comm-spot"><div class="pk-deck-row">${st.comm.length ? st.comm.map(c=>pokerCardHtml(c,false)).join("") : `<span class="muted" style="color:#ecfdf5;">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div></div><div class="poker-player-spot"><div class="poker-hand-hud"><span class="pill">امتیاز دست شما: ${myEval.name}</span></div><div class="pk-deck-row">${myCards.map(c=>pokerCardHtml(c, st.folded[seat])).join("")}</div><div class="poker-controls-dock"><div class="raise-bar" style="margin:0 auto;"><span class="muted">ریز:</span><input type="range" min="50" max="10000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div><div class="row-center"><button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button><button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button><button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button><button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button></div></div></div></div>`;
         } else if (g.type === "backgammon") {
           const isWhiteSeat = g.mySeat === 0, dd = Array.isArray(st.duelDice) ? st.duelDice : [0, 0], myDuelDone = dd[g.mySeat] > 0;
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat), canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
@@ -1130,30 +1078,30 @@
 
       /* حکم */
       window.hokmConfirmDraw = () => {
-        if (!current || current.type !== "hokm" || current.state.phase !== "draw_hakem") return;
+        if (!current || !current.started || current.type !== "hokm" || current.state.phase !== "draw_hakem") return;
         const st = current.state, hakemIdx = st.drawnWinner ?? 0;
         const nextSt = initHokmHand(current.cap, hakemIdx, st.teamPoints || [0, 0], true);
         current.state = nextSt;
         pushRoomAction("hokm_draw_done", {});
         renderGame();
-        if (!hasHumanOpponent() && nextSt.turnIdx !== 0) setTimeout(hokmBotStep, 550);
+        if (!hasHumanOpponent() && nextSt.turnIdx !== current.mySeat && !current.seats[nextSt.turnIdx].startsWith("ربات") === false) setTimeout(hokmBotStep, 550);
       };
       function hokmBotStep() {
-        if (!current || current.ended || current.type !== "hokm" || hasHumanOpponent()) return;
+        if (!current || !current.started || current.ended || current.type !== "hokm" || hasHumanOpponent()) return;
         const st = current.state;
         if (st.phase === "draw_hakem" || st.collecting) return;
         if (st.phase === "trump") {
-          if (st.turnIdx === 0) return;
+          if (st.turnIdx === current.mySeat) return;
           st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)];
           for (let i = 0; i < current.cap; i++) {
             const need = Math.max(0, 13 - st.hands[i].length);
             if (need > 0) st.hands[i] = sortHand([...st.hands[i], ...st.deck.splice(0, need)]);
           }
           st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame();
-          if (st.turnIdx !== 0) setTimeout(hokmBotStep, 550);
+          if (st.turnIdx !== current.mySeat) setTimeout(hokmBotStep, 550);
           return;
         }
-        if (st.turnIdx === 0) return;
+        if (st.turnIdx === current.mySeat) return;
         const hand = st.hands[st.turnIdx]; let cIdx = 0;
         if (st.leadSuit) { const same = hand.findIndex(c => c.endsWith(st.leadSuit)); if (same >= 0) cIdx = same; }
         const card = hand.splice(cIdx, 1)[0]; if (!st.table.length) st.leadSuit = card.slice(-1); st.table.push({ idx: st.turnIdx, card });
@@ -1165,60 +1113,65 @@
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
         const winTeam = teamOf(best.idx, current.cap);
         const winnerName = current.seats[best.idx] || (winTeam === 0 ? "تیم ما" : "تیم حریف");
-        st.collecting = true;
         st.roundBanner = `برنده این دست: ${winnerName}`;
         renderGame();
         if (hokmCollectTimer) clearTimeout(hokmCollectTimer);
+        /* مکث ۲.۵ ثانیه‌ای برای ماندن کارت‌ها وسط میز قبل از جمع شدن */
         hokmCollectTimer = setTimeout(() => {
           if (!current || current.type !== "hokm") return;
-          const pileCards = st.table.map(x => x.card);
-          st.collectedPiles[winTeam].push(...pileCards);
-          st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null; st.collecting = false; st.roundBanner = "";
+          st.collecting = true;
+          renderGame();
+          setTimeout(() => {
+            if (!current || current.type !== "hokm") return;
+            const pileCards = st.table.map(x => x.card);
+            st.collectedPiles[winTeam].push(...pileCards);
+            st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null; st.collecting = false; st.roundBanner = "";
 
-          const allCardsPlayed = st.hands.every(h => h.length === 0);
-          if (allCardsPlayed || st.trickNum >= 13) {
-            const champ = st.tricksWon[0] > st.tricksWon[1] ? 0 : 1;
-            const loser = 1 - champ;
-            const hokmSar = st.tricksWon[loser] === 0;
-            const ptsGain = hokmSar ? 2 : 1;
-            st.teamPoints[champ] += ptsGain;
-            st.hakemIdx = champ;
-            const champLabel = current.cap === 4 ? (champ === 0 ? "تیم ما" : "تیم حریف") : (champ === 0 ? current.seats[0] : current.seats[1]);
+            const allCardsPlayed = st.hands.every(h => h.length === 0);
+            if (allCardsPlayed || st.trickNum >= 13) {
+              const champ = st.tricksWon[0] > st.tricksWon[1] ? 0 : 1;
+              const loser = 1 - champ;
+              const hokmSar = st.tricksWon[loser] === 0;
+              const ptsGain = hokmSar ? 2 : 1;
+              st.teamPoints[champ] += ptsGain;
+              st.hakemIdx = champ;
+              const champLabel = current.cap === 4 ? (champ === 0 ? "تیم ۱" : "تیم ۲") : (champ === 0 ? current.seats[0] : current.seats[1]);
 
-            if (st.teamPoints[0] >= 7 || st.teamPoints[1] >= 7) {
-              const matchChamp = st.teamPoints[0] >= 7 ? 0 : 1;
-              const matchLabel = current.cap === 4 ? (matchChamp === 0 ? "تیم ما" : "تیم حریف") : (matchChamp === 0 ? current.seats[0] : current.seats[1]);
-              current.ended = true;
-              current.result = `🏆 برنده بازی (امتیاز ۷): ${matchLabel} (${st.teamPoints[0]} - ${st.teamPoints[1]})`;
-              st.roundBanner = current.result;
-              if (teamOf(current.mySeat, current.cap) === matchChamp) syncChips(hokmSar ? 1000 : 500);
-              pushRoomAction("hokm_match_end", {});
-              return renderGame();
+              if (st.teamPoints[0] >= 7 || st.teamPoints[1] >= 7) {
+                const matchChamp = st.teamPoints[0] >= 7 ? 0 : 1;
+                const matchLabel = current.cap === 4 ? (matchChamp === 0 ? "تیم ۱" : "تیم ۲") : (matchChamp === 0 ? current.seats[0] : current.seats[1]);
+                current.ended = true;
+                current.result = `🏆 برنده بازی (امتیاز ۷): ${matchLabel} (${st.teamPoints[0]} - ${st.teamPoints[1]})`;
+                st.roundBanner = current.result;
+                if (teamOf(current.mySeat, current.cap) === matchChamp) syncChips(hokmSar ? 1000 : 500);
+                pushRoomAction("hokm_match_end", {});
+                return renderGame();
+              }
+
+              current.result = `${champLabel} این دست را برد (${hokmSar ? "حکم‌سر +۲" : "+۱"}) • کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}`;
+              st.roundBanner = current.result + " — پخش خودکار دست بعد...";
+              pushRoomAction("hokm_round_step", {});
+              renderGame();
+
+              if (hokmAutoRoundTimer) clearTimeout(hokmAutoRoundTimer);
+              hokmAutoRoundTimer = setTimeout(() => {
+                if (!current || current.type !== "hokm" || current.ended) return;
+                current.result = "";
+                current.state = initHokmHand(current.cap, champ, [...st.teamPoints], true);
+                pushRoomAction("hokm_next_round", {});
+                renderGame();
+                if (!hasHumanOpponent() && current.state.turnIdx !== current.mySeat) setTimeout(hokmBotStep, 550);
+              }, 1600);
+              return;
             }
 
-            current.result = `${champLabel} این دست را برد (${hokmSar ? "حکم‌سر +۲" : "+۱"}) • کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}`;
-            st.roundBanner = current.result + " — پخش خودکار دست بعد...";
-            pushRoomAction("hokm_round_step", {});
-            renderGame();
-
-            if (hokmAutoRoundTimer) clearTimeout(hokmAutoRoundTimer);
-            hokmAutoRoundTimer = setTimeout(() => {
-              if (!current || current.type !== "hokm" || current.ended) return;
-              current.result = "";
-              current.state = initHokmHand(current.cap, champ, [...st.teamPoints], true);
-              pushRoomAction("hokm_next_round", {});
-              renderGame();
-              if (!hasHumanOpponent() && current.state.turnIdx !== 0) setTimeout(hokmBotStep, 550);
-            }, 1400);
-            return;
-          }
-
-          st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
-          if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
-        }, 900);
+            st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
+            if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(hokmBotStep, 650);
+          }, 420);
+        }, 2500);
       }
       window.hokmChooseTrump = (s) => {
-        const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
+        const st = current.state; if (!current.started || st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
         st.trump = s;
         for (let i = 0; i < current.cap; i++) {
           const need = Math.max(0, 13 - st.hands[i].length);
@@ -1227,54 +1180,54 @@
         st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("hokm_trump", { s }); renderGame();
       };
       window.hokmPlay = (i) => {
-        const st = current.state; if (current.ended || st.phase !== "play" || st.collecting || !isMyTurn()) return;
+        const st = current.state; if (!current.started || current.ended || st.phase !== "play" || st.collecting || !isMyTurn()) return;
         const seat = current.mySeat, hand = st.hands[seat], card = hand[i], suit = card.slice(-1);
         if (st.leadSuit && suit !== st.leadSuit && hand.some(c => c.endsWith(st.leadSuit))) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit]||st.leadSuit} بازی کنید.`);
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: seat, card });
         if (st.table.length === current.cap) return resolveHokmTrick();
         st.turnIdx = nextCounterClockwise(seat, current.cap); pushRoomAction("hokm_play", { i }); renderGame();
-        if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 500);
+        if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(hokmBotStep, 500);
       };
 
       /* شلم جوکر */
       function shelemBotBids() {
         if (hasHumanOpponent()) return;
         const st = current.state; let guard = 0;
-        while (st.phase === "bid" && st.bidTurn !== 0 && guard++ < 16) {
+        while (st.phase === "bid" && st.bidTurn !== current.mySeat && guard++ < 16) {
           const p = st.bidTurn;
           if (!st.passed[p]) { if (st.currentBid < 145 && Math.random() < 0.45) { st.currentBid += 5; st.highestBidder = p; } else st.passed[p] = true; }
           const active = [0,1,2,3].filter(i => !st.passed[i]);
           if (active.length === 1 && active[0] === st.highestBidder) return finalizeShelemBid();
           st.bidTurn = nextCounterClockwise(st.bidTurn, 4);
         }
-        if (st.phase === "bid" && st.passed[0] && [1,2,3].every(i => st.passed[i])) { current.state = initShelemJokerHand(4, st.teamScores, 120, null); renderGame(); }
+        if (st.phase === "bid" && st.passed[current.mySeat] && [0,1,2,3].every(i => st.passed[i])) { current.state = initShelemJokerHand(4, st.teamScores, 120, null); renderGame(); }
       }
       function finalizeShelemBid() {
         const st = current.state; st.hakemIdx = st.sarshelemBy ?? st.highestBidder;
         if (st.sarshelemBy !== null) { st.kittyVisible = true; st.phase = "trump"; st.turnIdx = st.hakemIdx; }
-        else { st.hands[st.hakemIdx] = sortHand([...st.hands[st.hakemIdx], ...st.kitty]); st.kittyVisible = true; st.phase = "kitty"; st.turnIdx = st.hakemIdx; if (!hasHumanOpponent() && st.hakemIdx !== 0) { st.hands[st.hakemIdx].splice(0, 6); st.phase = "trump"; } }
+        else { st.hands[st.hakemIdx] = sortHand([...st.hands[st.hakemIdx], ...st.kitty]); st.kittyVisible = true; st.phase = "kitty"; st.turnIdx = st.hakemIdx; if (!hasHumanOpponent() && st.hakemIdx !== current.mySeat) { st.hands[st.hakemIdx].splice(0, 6); st.phase = "trump"; } }
         renderGame();
-        if (!hasHumanOpponent() && st.phase === "trump" && st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 600);
+        if (!hasHumanOpponent() && st.phase === "trump" && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 600);
       }
       window.shelemBidAction = (kind) => {
-        const st = current.state; if (st.phase !== "bid" || st.bidTurn !== current.mySeat) return;
+        const st = current.state; if (!current.started || st.phase !== "bid" || st.bidTurn !== current.mySeat) return;
         const seat = current.mySeat;
         if (kind === "raise") { st.currentBid += 5; st.highestBidder = seat; } else if (kind === "shelem") { st.shelemCalled = true; st.currentBid = 200; st.highestBidder = seat; } else if (kind === "sarshelem") { st.sarshelemBy = seat; st.shelemCalled = true; return finalizeShelemBid(); } else st.passed[seat] = true;
         const active = [0,1,2,3].filter(i => !st.passed[i]); if (active.length === 1 && active[0] === st.highestBidder) return finalizeShelemBid();
         st.bidTurn = nextCounterClockwise(seat, 4); pushRoomAction("shelem_bid", { kind }); renderGame(); shelemBotBids();
       };
       window.shelemCardClick = (i) => {
-        const st = current.state;
+        const st = current.state; if (!current.started) return;
         if (st.phase === "kitty" && st.hakemIdx === current.mySeat) { const pos = st.discardSel.indexOf(i); if (pos >= 0) st.discardSel.splice(pos, 1); else if (st.discardSel.length < 6) st.discardSel.push(i); return renderGame(); }
         if (st.phase === "play" && isMyTurn()) shelemPlay(i);
       };
       window.shelemConfirmDiscard = () => { const st = current.state; if (st.phase !== "kitty" || st.discardSel.length !== 6) return; const rem = new Set(st.discardSel); st.hands[current.mySeat] = st.hands[current.mySeat].filter((_, idx) => !rem.has(idx)); st.discardSel = []; st.phase = "trump"; st.turnIdx = current.mySeat; pushRoomAction("shelem_discard", {}); renderGame(); };
       window.shelemPickTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return; st.trump = s; st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("shelem_trump", { s }); renderGame(); };
       function shelemBotTrumpAndPlay() {
-        if (!current || current.ended || current.type !== "shelem" || hasHumanOpponent()) return;
+        if (!current || !current.started || current.ended || current.type !== "shelem" || hasHumanOpponent()) return;
         const st = current.state;
-        if (st.phase === "trump") { st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame(); if (st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 550); return; }
-        if (st.turnIdx === 0) return;
+        if (st.phase === "trump") { st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame(); if (st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550); return; }
+        if (st.turnIdx === current.mySeat) return;
         const hand = st.hands[st.turnIdx]; let cIdx = 0;
         if (st.leadSuit) { const same = hand.findIndex(c => cardSuit(c, st.trump, true) === st.leadSuit); if (same >= 0) cIdx = same; }
         else if (st.trickNum === 0 && st.turnIdx === st.hakemIdx) { const nonJ = hand.findIndex(c => !isJoker(c)); if (nonJ >= 0) cIdx = nonJ; }
@@ -1290,7 +1243,7 @@
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: seat, card });
         if (st.table.length === 4) return resolveShelemTrick();
         st.turnIdx = nextCounterClockwise(seat, 4); pushRoomAction("shelem_play", { i }); renderGame();
-        if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 500);
+        if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 500);
       }
       function resolveShelemTrick() {
         const st = current.state; let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, true);
@@ -1309,7 +1262,7 @@
           pushRoomAction("shelem_end", {}); return renderGame();
         }
         st.turnIdx = best.idx; pushRoomAction("shelem_trick", {}); renderGame();
-        if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 550);
+        if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
       function drawBackgammonSvg() {
@@ -1331,7 +1284,7 @@
         if (st.barB>0) out += `<circle cx="300" cy="85" r="13" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="89" fill="#fff7ed" font-size="11" font-weight="900" text-anchor="middle">${st.barB}</text>`;
         svg.innerHTML = out;
         svg.onclick = (e) => {
-          if (current.ended || !isMyTurn()) return;
+          if (!current.started || current.ended || !isMyTurn()) return;
           const pt = svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
           const local = pt.matrixTransform(svg.getScreenCTM().inverse());
           const myBar = isWhiteSeat ? st.barW : st.barB;
@@ -1361,15 +1314,15 @@
       function bindPoolCanvas() {
         const c = document.getElementById("poolCanvas"); if (!c || !current || current.type !== "billiard") return;
         const st = current.state, toLocal = (e) => { const rect=c.getBoundingClientRect(), pt=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e; return {x:(pt.clientX-rect.left)*(st.W/rect.width), y:(pt.clientY-rect.top)*(st.H/rect.height)}; };
-        const onStart = (e) => { if(st.moving||current.ended||!isMyTurn())return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); poolDrag={startX:p.x,startY:p.y,moved:false}; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); drawPool(); };
+        const onStart = (e) => { if(!current.started||st.moving||current.ended||!isMyTurn())return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); poolDrag={startX:p.x,startY:p.y,moved:false}; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); drawPool(); };
         const onMove = (e) => { if(!poolDrag||st.moving)return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); const dist=Math.hypot(p.x-poolDrag.startX,p.y-poolDrag.startY); if(dist>6)poolDrag.moved=true; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); st.pull=Math.min(62,Math.max(10,dist*0.55)); const rng=document.getElementById("poolPowerRange"), lbl=document.getElementById("poolPowerVal"); if(rng)rng.value=String(Math.round(st.pull)); if(lbl)lbl.textContent=`${Math.round((st.pull/62)*100)}%`; drawPool(); };
         const onEnd = (e) => { if(!poolDrag)return; if(e&&e.cancelable)e.preventDefault(); const wasDrag=poolDrag.moved; poolDrag=null; if(wasDrag)window.shootCue(); };
         c.onmousedown=onStart; c.ontouchstart=onStart; window.onmousemove=onMove; c.ontouchmove=onMove; window.onmouseup=onEnd; c.ontouchend=onEnd;
       }
       window.setPoolPower = (v) => { if(!current||current.type!=="billiard")return; current.state.pull=Math.min(62,Math.max(10,Number(v)||22)); const lbl=document.getElementById("poolPowerVal"); if(lbl)lbl.textContent=`${Math.round((current.state.pull/62)*100)}%`; drawPool(); };
-      window.nudgeAim = (d) => { if(current&&current.type==="billiard"&&!current.state.moving&&isMyTurn()){current.state.aimAngle+=d;drawPool();} };
+      window.nudgeAim = (d) => { if(current&&current.started&&current.type==="billiard"&&!current.state.moving&&isMyTurn()){current.state.aimAngle+=d;drawPool();} };
       window.shootCue = () => {
-        if(!current||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
+        if(!current||!current.started||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
         const st=current.state, speed=5.5+(st.pull/62)*14; st.cue.vx=Math.cos(st.aimAngle)*speed; st.cue.vy=Math.sin(st.aimAngle)*speed; st.moving=true;
         const pockets=[[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]];
         let potted=0;
@@ -1398,7 +1351,7 @@
       };
 
       window.doozMove = (i) => {
-        const st=current.state; if(current.ended||st.board[i]||!isMyTurn())return;
+        const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return;
         const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark;
         const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m);
         if(win(mark)){current.ended=true;current.result=`🏆 ${current.seats[current.mySeat]} برد!`;syncChips(200);}
@@ -1408,7 +1361,7 @@
         pushRoomAction("dooz_move", { i }); renderGame();
       };
       window.bjAct = (act) => {
-        const st=current.state; if(current.ended||!isMyTurn())return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
         const seat = current.mySeat;
         if(act==="hit"||act==="double"){ if(act==="double"){st.bet*=2;syncChips(-250);} st.hands[seat].push(st.deck.pop()||"A♠"); if(bjTotal(st.hands[seat])>21){ st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!"; pushRoomAction("bj_bust", {}); renderGame();return; } if(act!=="double"){pushRoomAction("bj_hit", {}); renderGame();return;} }
         st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦");
@@ -1416,7 +1369,7 @@
         if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame();
       };
       window.rpsAct = (p) => {
-        if (!current || current.type !== "rps" || current.ended) return;
+        if (!current || !current.started || current.type !== "rps" || current.ended) return;
         const st = current.state; if (!st.stats) st.stats = initRpsState(current.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
         const seat = current.mySeat; if (st.picks[seat]) return;
         st.picks[seat] = p; st.stats[seat].name = current.seats[seat] || st.stats[seat].name;
@@ -1470,7 +1423,7 @@
         pushRoomAction("poker_stage", {}); renderGame(); schedulePokerBotIfNeeded();
       }
       function pokerApplySeatAction(seat, act, customRaise) {
-        const st = current.state; if (current.ended || st.folded[seat] || st.allIn[seat]) return;
+        const st = current.state; if (!current.started || current.ended || st.folded[seat] || st.allIn[seat]) return;
         const name = current.seats[seat]; if (!Array.isArray(st.actionLog)) st.actionLog = [];
         if (act === "fold") { st.folded[seat] = true; st.acted[seat] = true; st.lastAction = `${name} فولد کرد.`; st.actionLog.push(`${name}: فولد`); }
         else if (act === "call") {
@@ -1497,11 +1450,11 @@
       }
       function schedulePokerBotIfNeeded() {
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
-        if (!current || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
-        const st = current.state; if (st.turnIdx === 0) return;
+        if (!current || !current.started || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
+        const st = current.state; if (st.turnIdx === current.mySeat) return;
         pokerBotTimer = setTimeout(() => {
-          if (!current || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
-          const seat = st.turnIdx; if (seat === 0 || st.folded[seat] || st.allIn[seat]) return;
+          if (!current || !current.started || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
+          const seat = st.turnIdx; if (seat === current.mySeat || st.folded[seat] || st.allIn[seat]) return;
           const need = Math.max(0, st.currentBet - st.bets[seat]), ev = evalPokerHand([...st.hands[seat], ...st.comm]), strong = ev.score >= 200000000;
           if (need === 0) pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 250);
           else if (need > st.stacks[seat] * 0.6 && !strong && Math.random() < 0.65) pokerApplySeatAction(seat, "fold");
@@ -1510,10 +1463,10 @@
         }, 550);
       }
       window.updatePokerRaise = (v) => { const stepped = Math.min(10000, Math.max(50, Math.round((Number(v) || 50) / 50) * 50)); current.state.raiseAmt = stepped; const el = document.getElementById("pokerRaiseVal"); if (el) el.textContent = String(stepped); };
-      window.pokerAct = (act) => { if (!current || current.type !== "poker" || current.ended || !isMyTurn()) return; pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt); };
+      window.pokerAct = (act) => { if (!current || !current.started || current.type !== "poker" || current.ended || !isMyTurn()) return; pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt); };
 
       window.bgDuel = () => {
-        const st = current.state; if (st.duelDone) return;
+        const st = current.state; if (!current.started || st.duelDone) return;
         if (!Array.isArray(st.duelDice)) st.duelDice = [0, 0];
         const seat = current.mySeat; if (st.duelDice[seat] > 0) return;
         const val = Math.floor(Math.random() * 6) + 1; st.duelDice[seat] = val; st.diceRot = [-10, 12];
@@ -1527,7 +1480,7 @@
         if (!hasHumanOpponent() && st.duelDone && st.turnIdx === 1) setTimeout(bgBotTurn, 850);
       };
       window.bgRoll = () => {
-        const st=current.state; if(current.ended||!isMyTurn()||st.moves.length)return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn()||st.moves.length)return;
         const isWhiteSeat = current.mySeat === 0, d1=Math.floor(Math.random()*6)+1, d2=Math.floor(Math.random()*6)+1;
         st.dice=[d1,d2]; st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30]; st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];
         if((isWhiteSeat?st.barW:st.barB)>0)st.sel="BAR";
@@ -1535,18 +1488,18 @@
         setHint("مهره را انتخاب و حرکت دهید."); pushRoomAction("bg_roll", {}); renderGame();
       };
       window.bgPassTurn = () => {
-        const st=current.state; if(current.ended||!isMyTurn())return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
         const isWhiteSeat = current.mySeat === 0; st.moves=[]; st.sel=null; st.turnIdx=isWhiteSeat?1:0;
         setHint("نوبت به حریف منتقل شد."); pushRoomAction("bg_pass", {}); renderGame();
         if (!hasHumanOpponent() && st.turnIdx === 1) setTimeout(bgBotTurn, 850);
       };
       window.bgBearOff = () => {
-        const st=current.state; if(current.ended||!isMyTurn()||st.sel===null)return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn()||st.sel===null)return;
         const isWhiteSeat = current.mySeat === 0, t=bgLegalTargetsForFrom(st,st.sel,isWhiteSeat); if(!t.has("OFF"))return;
         bgApplyMove(st,st.sel,"OFF",t.get("OFF"),isWhiteSeat); st.sel=null; pushRoomAction("bg_off", {}); finishBgStep();
       };
       window.bgClick = (i) => {
-        const st=current.state; if(current.ended||!isMyTurn()||!st.duelDone||!st.moves.length)return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn()||!st.duelDone||!st.moves.length)return;
         const isWhiteSeat = current.mySeat === 0, myBar = isWhiteSeat ? st.barW : st.barB;
         if(myBar>0){ st.sel="BAR"; const t=bgLegalTargetsForFrom(st,"BAR",isWhiteSeat); if(t.has(i)){bgApplyMove(st,"BAR",i,t.get(i),isWhiteSeat);st.sel=(isWhiteSeat?st.barW:st.barB)>0?"BAR":null;pushRoomAction("bg_move", { i });return finishBgStep();} return setHint("ابتدا مهره Bar را وارد کنید."); }
         const mine = isWhiteSeat ? st.pts[i] > 0 : st.pts[i] < 0;
@@ -1562,7 +1515,7 @@
         pushRoomAction("bg_step",{}); renderGame();
       }
       function bgBotTurn() {
-        if(!current||current.ended||current.type!=="backgammon"||hasHumanOpponent())return;
+        if(!current||!current.started||current.ended||current.type!=="backgammon"||hasHumanOpponent())return;
         const st=current.state, d1=Math.floor(Math.random()*6)+1, d2=Math.floor(Math.random()*6)+1;
         st.dice=[d1,d2]; st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30]; st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];
         let guard=0;
@@ -1577,7 +1530,7 @@
       }
 
       window.chessClick = (r,c) => {
-        const st=current.state; if(current.ended||!isMyTurn())return;
+        const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
         const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES;
         if(!st.sel){if(myPieces.has(st.board[r][c]))st.sel=[r,c];}
         else{
@@ -1606,7 +1559,7 @@
         }
         renderGame();
       };
-      window.chessResign = () => { if(current&&!current.ended){current.ended=true;current.result=`🏳️ ${current.seats[current.mySeat]} تسلیم شد.`;pushRoomAction("chess_resign", {});renderGame();} };
+      window.chessResign = () => { if(current&&current.started&&!current.ended){current.ended=true;current.result=`🏳️ ${current.seats[current.mySeat]} تسلیم شد.`;pushRoomAction("chess_resign", {});renderGame();} };
 
       try {
         document.getElementById("userName").textContent = USER_NAME;
@@ -1617,25 +1570,28 @@
           lobbyGrid.addEventListener("click", (e) => { const card = e.target.closest("[data-game]"); if (card) startGame(card.getAttribute("data-game")); });
         }
         document.getElementById("joinCodeBtn").addEventListener("click", () => { const code = normCode(document.getElementById("joinCodeInput").value); if (!code) return setHint("کد اتاق باید ۲ رقم باشد."); pruneExpiredRooms(); const existing = rooms[code]; startGame(existing ? existing.type : "dooz", code, existing ? existing.cap : 2, { isJoinOnly: !existing }); });
+        document.getElementById("startMatchBtn").addEventListener("click", () => {
+          if (!current) return;
+          if (!current.started) beginMatchNow();
+        });
         document.getElementById("rematchBtn").addEventListener("click", () => {
           if (!current) return;
           if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
           clearHokmTimers();
-          if (current.type === "rps") return window.rpsNextRound();
-          if (current.type === "poker") { const nextDealer = ((current.state.dealerIdx ?? 0) + 1) % current.cap; current.ended = false; current.result = ""; current.state = initPokerState(current.cap, nextDealer); pushRoomAction("rematch", {}); renderGame(); schedulePokerBotIfNeeded(); return; }
-          if (current.type === "hokm") { current.ended = false; current.result = ""; current.state = initHokmHand(current.cap, null, [0,0], false); pushRoomAction("rematch", {}); renderGame(); return; }
-          if (current.type === "shelem") { const st = current.state, hTeam = teamOf(st.hakemIdx, 4); const nextHakem = st.teamTrickPts[hTeam] >= st.currentBid ? st.hakemIdx : nextCounterClockwise(st.hakemIdx, 4); current.ended = false; current.result = ""; current.state = initShelemJokerHand(4, st.teamScores, 120, nextHakem); pushRoomAction("rematch", {}); renderGame(); shelemBotBids(); return; }
-          const fresh = makeGameState(current.type, current.cap); if (current.type === "rps" && current.state.stats) fresh.stats = current.state.stats;
-          current.ended = false; current.result = ""; current.state = fresh;
-          setHint(current.type === "backgammon" ? "برای تعیین شروع‌کننده، یک تاس دوئل بریزید." : "");
-          pushRoomAction("rematch", {}); renderGame();
+          current.started = false;
+          current.ended = false;
+          current.result = "";
+          current.state = makeGameState(current.type, current.cap, current.seats);
+          setHint("صندلی‌ها را بررسی کنید و «شروع بازی» را لمس کنید.");
+          pushRoomAction("rematch_reset", {});
+          renderGame();
         });
         document.getElementById("leaveBtn").addEventListener("click", () => {
           if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
           if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
           clearHokmTimers();
           RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
-          RoomSync.disconnect(); current = null; setHint("");
+          RoomSync.disconnect(); current = null; swapPickIdx = null; setHint("");
           document.getElementById("gameView").classList.add("hidden"); document.getElementById("lobbyView").classList.remove("hidden");
         });
       } catch (err) {
