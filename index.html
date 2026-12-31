@@ -90,6 +90,7 @@
       cursor: pointer;
       transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn:active { transform: scale(0.97); }
     .btn-neon {
       background: linear-gradient(135deg, rgba(0, 245, 212, 0.22), rgba(139, 92, 246, 0.28));
@@ -162,7 +163,6 @@
       flex-wrap: wrap;
     }
 
-    /* میز بیضی عمودی برای بازی‌های کارتی */
     .oval-table {
       position: relative;
       margin: 6px auto;
@@ -216,7 +216,6 @@
       box-shadow: 0 0 12px var(--neon-cyan);
     }
 
-    /* پشت‌کارت نئونی (بدون شیر و خورشید) */
     .neon-card-back {
       width: 46px;
       height: 66px;
@@ -230,7 +229,6 @@
     }
     .neon-card-back svg { width: 100%; height: 100%; display: block; }
 
-    /* شطرنج */
     .chess-board {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
@@ -254,7 +252,6 @@
     .chess-sq.dark { background: #334155; color: #f8fafc; }
     .chess-sq.sel { outline: 3px solid var(--neon-pink); z-index: 2; }
 
-    /* دوز */
     .ttt-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -273,7 +270,6 @@
       cursor: pointer;
     }
 
-    /* تخته‌نرد */
     .bg-board {
       background: #4a2c18;
       border: 3px solid #9c6638;
@@ -302,7 +298,6 @@
       cursor: pointer;
       font-size: 10px;
     }
-    .bg-pt.sel { outline: 2px solid var(--neon-cyan); }
     .checker {
       width: 16px;
       height: 16px;
@@ -312,7 +307,6 @@
     .checker.cream { background: #fef3c7; }
     .checker.brown { background: #1e1b18; }
 
-    /* بیلیارد ۸-بال */
     canvas#poolCanvas {
       width: 100%;
       max-width: 390px;
@@ -325,14 +319,13 @@
       touch-action: none;
     }
 
-    .err-text { color: #fca5a5; font-size: 12px; margin-top: 6px; }
+    .err-text { color: #fca5a5; font-size: 12px; margin-top: 6px; min-height: 16px; }
     .muted { color: var(--muted); font-size: 12px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <!-- نوار بالا -->
     <div class="glass topbar">
       <div class="brand">مینی‌اپ بازی‌ها</div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -341,28 +334,25 @@
       </div>
     </div>
 
-    <!-- صفحه ثبت‌نام اجباری -->
-    <div id="registerScreen" class="glass" style="padding:18px;">
+    <form id="registerScreen" class="glass" style="padding:18px;" novalidate>
       <h3 style="margin:0 0 8px;">ثبت نام کاربری (اجباری)</h3>
       <p class="muted" style="margin:0 0 12px;">
         نام باید ۳ تا ۳۰ حرف فارسی یا انگلیسی باشد. ایموجی فقط در انتهای نام مجاز است.
       </p>
-      <input id="nameInput" type="text" placeholder="مثلاً: آریا یا سارا ✨" />
+      <input id="nameInput" type="text" autocomplete="off" placeholder="مثلاً: آریا یا سارا ✨" />
       <div id="regError" class="err-text"></div>
-      <button id="regBtn" class="btn btn-neon" style="width:100%;margin-top:12px;">تأیید و ورود به لابی</button>
-    </div>
+      <button id="regBtn" type="submit" class="btn btn-neon" style="width:100%;margin-top:12px;">تأیید و ورود به لابی</button>
+    </form>
 
-    <!-- لابی -->
     <div id="lobbyScreen" class="hidden">
       <div class="glass room-bar">
         <input id="roomCodeInput" type="tel" maxlength="2" placeholder="کد ۲ رقمی (10-99)" />
-        <button id="joinRoomBtn" class="btn btn-ok">ورود</button>
+        <button id="joinRoomBtn" type="button" class="btn btn-ok">ورود</button>
       </div>
       <div id="lobbyError" class="err-text" style="padding:0 4px;"></div>
       <div id="lobbyGrid" class="glass lobby-grid"></div>
     </div>
 
-    <!-- صفحه بازی -->
     <div id="gameScreen" class="hidden">
       <div class="glass status-banner">
         <div>
@@ -370,15 +360,14 @@
           <div id="resultBanner" style="color:var(--gold);margin-top:3px;"></div>
         </div>
         <div style="display:flex;gap:6px;">
-          <button id="rematchBtn" class="btn btn-neon">بازی مجدد</button>
-          <button id="leaveBtn" class="btn btn-warn">خروج</button>
+          <button id="rematchBtn" type="button" class="btn btn-neon">بازی مجدد</button>
+          <button id="leaveBtn" type="button" class="btn btn-warn">خروج</button>
         </div>
       </div>
       <div id="stageArea" style="margin-top:10px;"></div>
     </div>
   </div>
 
-  <!-- قالب SVG پشت‌کارت نئونی -->
   <template id="neonBackTpl">
     <div class="neon-card-back">
       <svg viewBox="0 0 120 170" aria-hidden="true">
@@ -400,11 +389,18 @@
   </template>
 
   <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (_) {}
+    }
 
-    const UID = tg?.initDataUnsafe?.user?.id || Math.floor(100000 + Math.random() * 899999);
-    const SUGGESTED_NAME = tg?.initDataUnsafe?.user?.first_name || "";
+    const tgUserId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+    const UID = Number(tgUserId) > 0 ? Number(tgUserId) : Number(localStorage.getItem("mini_uid") || (() => {
+      const id = Math.floor(100000 + Math.random() * 899999);
+      localStorage.setItem("mini_uid", String(id));
+      return id;
+    })());
+    const SUGGESTED_NAME = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || "";
 
     const STATE = {
       user: null,
@@ -423,6 +419,54 @@
       k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟",
     };
 
+    function isLetterCp(cp) {
+      return (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || (cp >= 0x0600 && cp <= 0x06FF);
+    }
+    function isEmojiCp(cp) {
+      return (cp >= 0x1F300 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0x1F1E6 && cp <= 0x1F1FF);
+    }
+
+    function validateNameClient(name) {
+      const raw = String(name || "").trim();
+      if (!raw) return "ثبت نام کاربر اجباری است.";
+      const chars = Array.from(raw);
+      let endIdx = chars.length;
+      while (endIdx > 0) {
+        const cp = chars[endIdx - 1].codePointAt(0);
+        if (isEmojiCp(cp) || chars[endIdx - 1] === " " || chars[endIdx - 1] === "\u200c") {
+          endIdx--;
+        } else {
+          break;
+        }
+      }
+      const bodyChars = chars.slice(0, endIdx);
+      const tailChars = chars.slice(endIdx);
+      if (tailChars.some(ch => isLetterCp(ch.codePointAt(0)))) {
+        return "ایموجی فقط در انتهای نام مجاز است.";
+      }
+      let letterCount = 0;
+      for (const ch of bodyChars) {
+        const cp = ch.codePointAt(0);
+        if (isEmojiCp(cp)) return "ایموجی فقط در انتهای نام مجاز است.";
+        if (isLetterCp(cp)) letterCount++;
+        else if (ch !== " " && ch !== "\u200c") return "فقط حروف فارسی یا انگلیسی مجاز است.";
+      }
+      if (letterCount < 3 || letterCount > 30) return "طول نام باید بین ۳ تا ۳۰ حرف باشد.";
+      return "";
+    }
+
+    async function api(path, body = null) {
+      const res = await fetch(path, {
+        method: body ? "POST" : "GET",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok && !data.error) data.error = `خطای سرور (${res.status})`;
+      return data;
+    }
+
     function neonBackHTML() {
       return document.getElementById("neonBackTpl").innerHTML;
     }
@@ -439,44 +483,18 @@
       return `<div class="card-face ${red} ${extraClass}" ${onClickAttr}><span>${rank}${SUIT_SYM[suit] || ""}</span><span style="align-self:flex-end;">${SUIT_SYM[suit] || ""}</span></div>`;
     }
 
-    function validateNameClient(name) {
-      const raw = (name || "").trim();
-      if (!raw) return "ثبت نام کاربر اجباری است.";
-      const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}]/gu;
-      const letterRe = /[\u0600-\u06FFa-zA-Z]/g;
-      const tailMatch = raw.match(/([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\s]+)$/u);
-      let body = raw;
-      if (tailMatch) {
-        const tail = tailMatch[1];
-        if (letterRe.test(tail)) return "ایموجی فقط در انتهای نام مجاز است.";
-        body = raw.slice(0, tailMatch.index).trim();
-      }
-      if (emojiRe.test(body)) return "ایموجی فقط در انتهای نام مجاز است.";
-      if (!/^[\u0600-\u06FFa-zA-Z\s]+$/.test(body)) return "فقط حروف فارسی یا انگلیسی مجاز است.";
-      const letters = body.match(/[\u0600-\u06FFa-zA-Z]/g) || [];
-      if (letters.length < 3 || letters.length > 30) return "طول نام باید بین ۳ تا ۳۰ حرف باشد.";
-      return "";
-    }
-
-    async function api(path, body = null) {
-      const res = await fetch(path, {
-        method: body ? "POST" : "GET",
-        headers: { "Content-Type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return res.json();
-    }
-
     function connectWS(code) {
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
       const proto = location.protocol === "https:" ? "wss" : "ws";
       const ws = new WebSocket(`${proto}://${location.host}/ws/${code}/${UID}`);
       ws.onmessage = (ev) => {
-        const data = JSON.parse(ev.data);
-        if (data.type === "state" && data.game) {
-          STATE.game = data.game;
-          renderGame();
-        }
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.type === "state" && data.game) {
+            STATE.game = data.game;
+            renderGame();
+          }
+        } catch (_) {}
       };
       STATE.ws = ws;
     }
@@ -491,9 +509,21 @@
       }
     }
 
+    function enterLobby(user) {
+      STATE.user = user;
+      document.getElementById("userNameBadge").textContent = user.name;
+      document.getElementById("chipsVal").textContent = user.chips;
+      document.getElementById("registerScreen").classList.add("hidden");
+      document.getElementById("lobbyScreen").classList.remove("hidden");
+    }
+
     async function initApp() {
-      const gRes = await api("/api/games");
-      STATE.games = gRes.games || [];
+      try {
+        const gRes = await api("/api/games");
+        STATE.games = gRes.games || [];
+      } catch (_) {
+        STATE.games = [];
+      }
       const grid = document.getElementById("lobbyGrid");
       grid.innerHTML = STATE.games.map(g => `
         <div class="game-card" onclick="createRoom('${g.id}')">
@@ -508,20 +538,30 @@
       }
     }
 
-    document.getElementById("regBtn").onclick = async () => {
+    document.getElementById("registerScreen").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("regBtn");
+      const errEl = document.getElementById("regError");
       const val = document.getElementById("nameInput").value;
       const err = validateNameClient(val);
-      const errEl = document.getElementById("regError");
       if (err) { errEl.textContent = err; return; }
       errEl.textContent = "";
-      const res = await api("/api/register", { uid: UID, name: val });
-      if (!res.ok) { errEl.textContent = res.error || "خطا در ثبت نام"; return; }
-      STATE.user = res.user;
-      document.getElementById("userNameBadge").textContent = res.user.name;
-      document.getElementById("chipsVal").textContent = res.user.chips;
-      document.getElementById("registerScreen").classList.add("hidden");
-      document.getElementById("lobbyScreen").classList.remove("hidden");
-    };
+      btn.disabled = true;
+      btn.textContent = "در حال ثبت...";
+      try {
+        const res = await api("/api/register", { uid: UID, name: val.trim() });
+        if (!res.ok || !res.user) {
+          errEl.textContent = res.error || "خطا در ثبت نام";
+          return;
+        }
+        enterLobby(res.user);
+      } catch (_) {
+        errEl.textContent = "ارتباط با سرور برقرار نشد.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تأیید و ورود به لابی";
+      }
+    });
 
     window.createRoom = async (gameId) => {
       document.getElementById("lobbyError").textContent = "";
@@ -577,7 +617,6 @@
       document.getElementById("resultBanner").textContent = g.result_text || "";
       const stage = document.getElementById("stageArea");
       const kind = g.game_id;
-
       if (kind === "ttt") return renderTTT(stage, g);
       if (kind === "rps") return renderRPS(stage, g);
       if (kind === "chess") return renderChess(stage, g);
@@ -764,40 +803,32 @@
       </div>`;
       const cvs = document.getElementById("poolCanvas");
       const ctx = cvs.getContext("2d");
-      const cue = { x: 190, y: 410 };
       let aimAngle = -Math.PI / 2;
       let pulling = false;
       let power = 0.45;
-
       const balls = [
         { id: 0, x: 190, y: 410, vx: 0, vy: 0, r: 10, color: "#ffffff" },
         { id: 1, x: 190, y: 150, vx: 0, vy: 0, r: 10, color: "#facc15" },
         { id: 8, x: 190, y: 170, vx: 0, vy: 0, r: 10, color: "#0f172a" },
         { id: 9, x: 178, y: 170, vx: 0, vy: 0, r: 10, color: "#38bdf8" },
       ];
-
       function draw() {
         ctx.clearRect(0, 0, cvs.width, cvs.height);
         ctx.fillStyle = "#0e5a3e";
         ctx.fillRect(0, 0, cvs.width, cvs.height);
-        // ۶ پاکت
         const pockets = [[16,16],[364,16],[16,255],[364,255],[16,494],[364,494]];
         ctx.fillStyle = "#050907";
         for (const [px, py] of pockets) { ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.fill(); }
-        // توپ‌ها
         for (const b of balls) {
           ctx.fillStyle = b.color;
           ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.stroke();
         }
-        // چوب بازی هم‌جهت با ضربه
         const cueBall = balls[0];
         const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
         ctx.strokeStyle = "#00f5d4";
         ctx.setLineDash([5, 5]);
         ctx.beginPath(); ctx.moveTo(cueBall.x, cueBall.y); ctx.lineTo(cueBall.x + dx * 120, cueBall.y + dy * 120); ctx.stroke();
         ctx.setLineDash([]);
-
         const stickStart = 18 + power * 55;
         ctx.strokeStyle = "#eab308";
         ctx.lineWidth = 5;
@@ -806,7 +837,6 @@
         ctx.lineTo(cueBall.x - dx * (stickStart + 140), cueBall.y - dy * (stickStart + 140));
         ctx.stroke();
       }
-
       cvs.onpointerdown = (e) => { pulling = true; updateAim(e); };
       cvs.onpointermove = (e) => { if (pulling) updateAim(e); };
       cvs.onpointerup = () => {
@@ -821,7 +851,6 @@
         const rect = cvs.getBoundingClientRect();
         const x = (e.clientX - rect.left) * (cvs.width / rect.width);
         const y = (e.clientY - rect.top) * (cvs.height / rect.height);
-        // کشیدن به عقب باعث حرکت چوب در جهت مخالف (امتداد ضربه) می‌شود
         aimAngle = Math.atan2(balls[0].y - y, balls[0].x - x);
         power = Math.min(1, Math.max(0.2, Math.hypot(balls[0].x - x, balls[0].y - y) / 140));
         draw();
