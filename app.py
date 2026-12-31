@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="3.2.0",
+    version="3.2.1",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -49,6 +49,23 @@ ROOM_SOCKETS: Dict[str, List[WebSocket]] = {}
 DB_LOCK = asyncio.Lock()
 
 
+@app.middleware("http")
+async def prevent_api_405(request: Request, call_next):
+    response = await call_next(request)
+    if response.status_code == 405 and request.url.path.startswith("/api/"):
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": f"متد {request.method} در {request.url.path} مجاز نبود (405).",
+                "path": str(request.url.path),
+                "method": request.method,
+                "fallback_supported": True,
+            },
+            status_code=405,
+        )
+    return response
+
+
 @app.exception_handler(405)
 async def method_not_allowed_handler(request: Request, exc):
     return JSONResponse(
@@ -57,6 +74,7 @@ async def method_not_allowed_handler(request: Request, exc):
             "error": f"متد {request.method} برای مسیر {request.url.path} مجاز نیست (405).",
             "path": str(request.url.path),
             "method": request.method,
+            "fallback_supported": True,
         },
         status_code=405,
     )
@@ -1107,7 +1125,7 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "3.2.0"}
+    return {"ok": True, "version": "3.2.1"}
 
 
 @app.get("/api/games")
@@ -1141,6 +1159,7 @@ async def api_register_compat(req: Request):
 
 
 @app.api_route("/api/rooms/create", methods=["GET", "POST"])
+@app.api_route("/api/rooms/create/", methods=["GET", "POST"])
 async def api_create_room(req: Request):
     data: dict = {}
     if req.method == "POST":
@@ -1175,6 +1194,7 @@ async def api_create_room(req: Request):
 
 
 @app.api_route("/api/rooms/join", methods=["GET", "POST"])
+@app.api_route("/api/rooms/join/", methods=["GET", "POST"])
 async def api_join_room(req: Request):
     data: dict = {}
     if req.method == "POST":
@@ -1217,12 +1237,20 @@ async def api_join_room(req: Request):
     return {"ok": True, "user": user, "room": room, "game": sanitize_game_for_viewer(game, uid) if game else None}
 
 
-@app.post("/api/move")
+@app.api_route("/api/move", methods=["GET", "POST"])
+@app.api_route("/api/move/", methods=["GET", "POST"])
 async def api_move(req: Request):
-    data = await req.json()
+    data: dict = {}
+    if req.method == "POST":
+        try:
+            data = await req.json()
+        except Exception:
+            data = {}
+    else:
+        data = dict(req.query_params)
     uid = int(data.get("uid", 0) or 0) or 1
-    gid = data.get("gid", "")
-    action = data.get("action", "")
+    gid = str(data.get("gid", "") or "")
+    action = str(data.get("action", "") or "")
     async with DB_LOCK:
         game = DB["games"].get(gid)
         if not game:
