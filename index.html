@@ -9,7 +9,7 @@
     :root {
       --bg-0: #050814;
       --bg-1: #111a36;
-      --glass: rgba(14, 22, 48, 0.86);
+      --glass: rgba(14, 22, 48, 0.88);
       --border: rgba(0, 245, 212, 0.28);
       --cyan: #00f5d4;
       --pink: #ff2a85;
@@ -190,7 +190,8 @@
     .checker { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.65); }
     .checker.cream { background: #fef3c7; }
     .checker.brown { background: #261910; }
-    .err { color: #fca5a5; font-size: 12px; padding: 0 4px; min-height: 16px; }
+    .err { color: #fca5a5; font-size: 12px; padding: 6px 10px; border-radius: 10px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35); }
+    .err:empty { display: none; }
     .muted { color: var(--muted); font-size: 11px; }
     .hidden { display: none !important; }
   </style>
@@ -209,7 +210,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی</strong>
-          <span class="muted">ساخت اتاق با کد پیشنهادی</span>
+          <span class="muted" id="connStatus">در حال بررسی اتصال...</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -253,6 +254,7 @@
       </div>
       <div id="seatsStrip" class="glass seats-strip"></div>
       <div id="stage"></div>
+      <div id="gameErr" class="err" style="margin-top:8px;"></div>
     </div>
   </div>
 
@@ -291,11 +293,14 @@
       ? ([tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ").trim() || (tgUser.username ? `@${tgUser.username}` : `کاربر ${UID}`))
       : `کاربر ${UID}`;
 
+    const API_BASE = new URL(".", window.location.href).toString().replace(/\/$/, "");
+
     const STATE = {
       roomCode: null,
       pendingRoom: null,
       game: null,
       ws: null,
+      busy: false,
       selChess: null,
       selBg: null,
       shelemDiscard: [],
@@ -303,15 +308,37 @@
       poolPower: 0.65,
       dealAnimCount: 999,
       lastDealToken: "",
+      dealTimer: null,
     };
 
+    function setErr(targetId, msg) {
+      const el = document.getElementById(targetId);
+      if (el) el.textContent = msg || "";
+    }
+
     async function api(path, body = null) {
-      const res = await fetch(path, {
-        method: body ? "POST" : "GET",
-        headers: { "Content-Type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return res.json().catch(() => ({ ok: false, error: `خطای ${res.status}` }));
+      const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+      const url = `${API_BASE}/${cleanPath}`;
+      try {
+        const res = await fetch(url, {
+          method: body ? "POST" : "GET",
+          headers: { "Content-Type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined,
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return {
+            ok: false,
+            status: res.status,
+            url,
+            error: data.error || `خطای HTTP ${res.status} در ${cleanPath} (${body ? "POST" : "GET"})`,
+          };
+        }
+        return { ok: true, status: res.status, url, ...data };
+      } catch (err) {
+        return { ok: false, status: 0, url, error: `خطای شبکه در اتصال به ${cleanPath}` };
+      }
     }
 
     function renderLobby() {
@@ -327,8 +354,18 @@
 
     async function init() {
       renderLobby();
-      const u = await api(`/api/user/${UID}?name=${encodeURIComponent(TG_NAME)}`).catch(() => null);
-      if (u && u.user) {
+      const h = await api("/api/health");
+      const statusEl = document.getElementById("connStatus");
+      if (h.ok) {
+        statusEl.textContent = `متصل (v${h.version || "3.2.0"})`;
+        statusEl.style.color = "#6ee7b7";
+      } else {
+        statusEl.textContent = `خطای اتصال (${h.status || "OFFLINE"})`;
+        statusEl.style.color = "#fca5a5";
+        setErr("lobbyErr", h.error);
+      }
+      const u = await api(`/api/user/${UID}?name=${encodeURIComponent(TG_NAME)}`);
+      if (u.ok && u.user) {
         document.getElementById("userName").textContent = u.user.name || TG_NAME;
         document.getElementById("chips").textContent = u.user.chips ?? 20000;
       }
@@ -336,10 +373,11 @@
 
     function connectWS(code) {
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${location.host}/ws/${code}/${UID}`);
+      const baseWs = API_BASE.replace(/^http/, "ws");
+      const ws = new WebSocket(`${baseWs}/ws/${code}/${UID}`);
       ws.onmessage = (ev) => {
-        const msg = JSON.parse(ev.data);
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
         if (msg.user && msg.user.chips !== undefined) document.getElementById("chips").textContent = msg.user.chips;
         if (msg.game) {
           STATE.game = msg.game;
@@ -353,47 +391,73 @@
     }
 
     async function sendMove(action) {
-      if (!STATE.game) return;
-      if (STATE.ws && STATE.ws.readyState === WebSocket.OPEN) {
-        STATE.ws.send(JSON.stringify({ type: "move", gid: STATE.game.gid, action }));
-      } else {
+      if (!STATE.game || STATE.busy) return;
+      STATE.busy = true;
+      setErr("gameErr", "");
+      try {
         const r = await api("/api/move", { uid: UID, gid: STATE.game.gid, action });
-        if (r.user) document.getElementById("chips").textContent = r.user.chips;
-        if (r.game) { STATE.game = r.game; renderGame(); }
+        if (!r.ok) {
+          setErr("gameErr", r.error || "ارسال حرکت ناموفق بود.");
+          return;
+        }
+        if (r.user && r.user.chips !== undefined) document.getElementById("chips").textContent = r.user.chips;
+        if (r.game) {
+          STATE.game = r.game;
+          renderGame();
+        }
+      } finally {
+        STATE.busy = false;
       }
     }
 
-    // کلیک روی بازی -> ساخت اتاق و نمایش کد پیشنهادی برای ورود به اتاق
     window.suggestRoom = async (gameId) => {
-      document.getElementById("lobbyErr").textContent = "";
-      const r = await api("/api/rooms/create", { uid: UID, name: TG_NAME, game_id: gameId });
-      if (!r.ok) { document.getElementById("lobbyErr").textContent = r.error || "خطا در ساخت اتاق"; return; }
-      if (r.user) document.getElementById("chips").textContent = r.user.chips;
-      const code = r.suggested_code || r.room.code;
-      STATE.pendingRoom = { code, game: r.game, room: r.room };
-      document.getElementById("suggestedCodeVal").textContent = code;
-      const gTitle = GAMES.find(g => g.id === gameId)?.title || gameId;
-      document.getElementById("suggestedGameLbl").textContent = `اتاق ${gTitle} ساخته شد — کد را تایید کنید یا وارد شوید`;
-      document.getElementById("joinCodeInput").value = code;
-      document.getElementById("suggestBox").classList.remove("hidden");
+      if (STATE.busy) return;
+      STATE.busy = true;
+      setErr("lobbyErr", "");
+      try {
+        const r = await api("/api/rooms/create", { uid: UID, name: TG_NAME, game_id: gameId });
+        if (!r.ok) {
+          setErr("lobbyErr", r.error || "خطا در ساخت اتاق");
+          return;
+        }
+        if (r.user && r.user.chips !== undefined) document.getElementById("chips").textContent = r.user.chips;
+        const code = r.suggested_code || r.room?.code;
+        STATE.pendingRoom = { code, game: r.game, room: r.room };
+        document.getElementById("suggestedCodeVal").textContent = code || "--";
+        const gTitle = GAMES.find(g => g.id === gameId)?.title || gameId;
+        document.getElementById("suggestedGameLbl").textContent = `اتاق ${gTitle} ساخته شد — کد را تایید کنید یا وارد شوید`;
+        document.getElementById("joinCodeInput").value = code || "";
+        document.getElementById("suggestBox").classList.remove("hidden");
+      } finally {
+        STATE.busy = false;
+      }
     };
 
     async function enterRoomByCode(code) {
-      document.getElementById("lobbyErr").textContent = "";
+      if (STATE.busy) return;
+      setErr("lobbyErr", "");
       if (!/^\d{2}$/.test(code)) {
-        document.getElementById("lobbyErr").textContent = "کد اتاق باید دو رقمی (10 تا 99) باشد.";
+        setErr("lobbyErr", "کد اتاق باید دو رقمی (10 تا 99) باشد.");
         return;
       }
-      const r = await api("/api/rooms/join", { uid: UID, name: TG_NAME, code });
-      if (!r.ok) { document.getElementById("lobbyErr").textContent = r.error || "اتاق پیدا نشد"; return; }
-      if (r.user) document.getElementById("chips").textContent = r.user.chips;
-      STATE.roomCode = r.room.code;
-      STATE.game = r.game;
-      STATE.shelemDiscard = [];
-      STATE.selChess = null;
-      STATE.selBg = null;
-      openGameView();
-      connectWS(STATE.roomCode);
+      STATE.busy = true;
+      try {
+        const r = await api("/api/rooms/join", { uid: UID, name: TG_NAME, code });
+        if (!r.ok) {
+          setErr("lobbyErr", r.error || "اتاق پیدا نشد");
+          return;
+        }
+        if (r.user && r.user.chips !== undefined) document.getElementById("chips").textContent = r.user.chips;
+        STATE.roomCode = r.room.code;
+        STATE.game = r.game;
+        STATE.shelemDiscard = [];
+        STATE.selChess = null;
+        STATE.selBg = null;
+        openGameView();
+        connectWS(STATE.roomCode);
+      } finally {
+        STATE.busy = false;
+      }
     }
 
     document.getElementById("enterSuggestedBtn").onclick = () => {
@@ -420,8 +484,10 @@
 
     document.getElementById("leaveBtn").onclick = () => {
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
+      if (STATE.dealTimer) { clearInterval(STATE.dealTimer); STATE.dealTimer = null; }
       STATE.roomCode = null;
       STATE.game = null;
+      setErr("gameErr", "");
       document.getElementById("gameView").classList.add("hidden");
       document.getElementById("lobbyView").classList.remove("hidden");
     };
@@ -463,11 +529,13 @@
       if (STATE.lastDealToken === token) return;
       STATE.lastDealToken = token;
       STATE.dealAnimCount = 1;
-      const timer = setInterval(() => {
+      if (STATE.dealTimer) clearInterval(STATE.dealTimer);
+      STATE.dealTimer = setInterval(() => {
         STATE.dealAnimCount += 1;
         if (STATE.dealAnimCount >= totalCards) {
           STATE.dealAnimCount = totalCards;
-          clearInterval(timer);
+          clearInterval(STATE.dealTimer);
+          STATE.dealTimer = null;
         }
         if (STATE.game && (STATE.game.game_id === "blackjack" || STATE.game.game_id === "poker" || STATE.game.game_id === "hokm" || STATE.game.game_id === "shelem")) {
           renderStageOnly();
@@ -505,11 +573,14 @@
         <div class="glass" style="padding:10px;text-align:center;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
             <span class="muted">${st.foul || (st.ball_in_hand ? "توپ در دست - ضربه بزنید" : "میز آبی بیلیارد")}</span>
-            <button class="btn btn-cyan" onclick="sendMove('shot:' + STATE.poolAngle + ',' + STATE.poolPower)">ضربه</button>
+            <button id="poolShootBtn" type="button" class="btn btn-cyan">ضربه</button>
           </div>
           <canvas id="poolCanvas" width="380" height="520"></canvas>
         </div>
       `;
+      document.getElementById("poolShootBtn").onclick = () => {
+        sendMove(`shot:${STATE.poolAngle.toFixed(2)},${STATE.poolPower}`);
+      };
       const cvs = document.getElementById("poolCanvas");
       const ctx = cvs.getContext("2d");
       ctx.fillStyle = "#0b5fa5";
@@ -569,7 +640,7 @@
       stage.innerHTML = `
         <div class="glass" style="padding:16px;">
           <div class="ttt-grid">
-            ${board.map((v, i) => `<button class="ttt-cell ${winLine.includes(i) ? "win" : ""}" onclick="sendMove('cell:${i}')">${v}</button>`).join("")}
+            ${board.map((v, i) => `<button type="button" class="ttt-cell ${winLine.includes(i) ? "win" : ""}" onclick="sendMove('cell:${i}')">${v}</button>`).join("")}
           </div>
         </div>
       `;
@@ -582,9 +653,9 @@
         <div class="glass" style="padding:18px;text-align:center;">
           <div class="muted" style="margin-bottom:12px;">دور ${st.round_num || 1} — انتخاب شما: ${myChoice || "هنوز انتخاب نشده"}</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-            <button class="btn btn-cyan" onclick="sendMove('rock')">✊ سنگ</button>
-            <button class="btn btn-cyan" onclick="sendMove('paper')">✋ کاغذ</button>
-            <button class="btn btn-cyan" onclick="sendMove('scissors')">✌️ قیچی</button>
+            <button type="button" class="btn btn-cyan" onclick="sendMove('rock')">✊ سنگ</button>
+            <button type="button" class="btn btn-cyan" onclick="sendMove('paper')">✋ کاغذ</button>
+            <button type="button" class="btn btn-cyan" onclick="sendMove('scissors')">✌️ قیچی</button>
           </div>
         </div>
       `;
@@ -600,10 +671,10 @@
           <div class="dealer-tag">دیلر حکم | حکم: ${st.trump ? (SUIT_SYM[st.trump] || st.trump) : "انتخاب نشده"} | ست‌ها: ${(st.set_scores || [0,0]).join(" - ")}</div>
           ${st.phase === "choose_trump" ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-              <button class="btn btn-cyan" onclick="sendMove('trump:S')">♠ پیک</button>
-              <button class="btn btn-pink" onclick="sendMove('trump:H')">♥ دل</button>
-              <button class="btn btn-pink" onclick="sendMove('trump:D')">♦ خشت</button>
-              <button class="btn btn-cyan" onclick="sendMove('trump:C')">♣ گشنیز</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('trump:S')">♠ پیک</button>
+              <button type="button" class="btn btn-pink" onclick="sendMove('trump:H')">♥ دل</button>
+              <button type="button" class="btn btn-pink" onclick="sendMove('trump:D')">♦ خشت</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('trump:C')">♣ گشنیز</button>
             </div>
           ` : `
             <div class="cards-row">${(st.trick || []).map(x => cardHTML(x.card)).join("")}</div>
@@ -628,21 +699,21 @@
           <div class="dealer-tag">دیلر شلم | مرحله: ${phase} | بید: ${st.highest_bid || 100} | حکم: ${st.trump ? (SUIT_SYM[st.trump] || st.trump) : "-"}</div>
           ${phase === "bid" ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-              <button class="btn btn-ok" onclick="sendMove('bid:120')">بید ۱۲۰ + ۶ کارت</button>
-              <button class="btn btn-cyan" onclick="sendMove('bid:150')">بید ۱۵۰ + ۶ کارت</button>
-              <button class="btn" onclick="sendMove('pass_bid')">پاس</button>
+              <button type="button" class="btn btn-ok" onclick="sendMove('bid:120')">بید ۱۲۰ + ۶ کارت</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('bid:150')">بید ۱۵۰ + ۶ کارت</button>
+              <button type="button" class="btn" onclick="sendMove('pass_bid')">پاس</button>
             </div>
           ` : phase === "discard_6" ? `
             <div style="text-align:center;">
               <div class="dealer-tag" style="margin-bottom:6px;">۶ کارت انتخاب کنید تا کنار گذاشته شود (${STATE.shelemDiscard.length} از ۶)</div>
-              <button class="btn btn-ok" ${STATE.shelemDiscard.length === 6 ? "" : "disabled"} onclick="submitShelemDiscard()">تایید و گذاشتن ۶ کارت</button>
+              <button type="button" class="btn btn-ok" ${STATE.shelemDiscard.length === 6 ? "" : "disabled"} onclick="submitShelemDiscard()">تایید و گذاشتن ۶ کارت</button>
             </div>
           ` : phase === "choose_trump" ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-              <button class="btn btn-cyan" onclick="sendMove('trump:S')">♠ پیک</button>
-              <button class="btn btn-pink" onclick="sendMove('trump:H')">♥ دل</button>
-              <button class="btn btn-pink" onclick="sendMove('trump:D')">♦ خشت</button>
-              <button class="btn btn-cyan" onclick="sendMove('trump:C')">♣ گشنیز</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('trump:S')">♠ پیک</button>
+              <button type="button" class="btn btn-pink" onclick="sendMove('trump:H')">♥ دل</button>
+              <button type="button" class="btn btn-pink" onclick="sendMove('trump:D')">♦ خشت</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('trump:C')">♣ گشنیز</button>
             </div>
           ` : `
             <div class="cards-row">${(st.trick || []).map(x => cardHTML(x.card)).join("")}</div>
@@ -693,9 +764,9 @@
           <div style="width:100%;text-align:center;">
             <div class="cards-row">${myCards.map((c, i) => cardHTML(c, "", "", i * 95)).join("")}</div>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn btn-ok" onclick="sendMove('hit')">Hit</button>
-              <button class="btn btn-pink" onclick="sendMove('stand')">Stand</button>
-              <button class="btn btn-cyan" onclick="sendMove('next_round')">دست بعد</button>
+              <button type="button" class="btn btn-ok" onclick="sendMove('hit')">Hit</button>
+              <button type="button" class="btn btn-pink" onclick="sendMove('stand')">Stand</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('next_round')">دست بعد</button>
             </div>
           </div>
         </div>
@@ -715,9 +786,9 @@
             <div class="muted" style="margin-bottom:5px;">کارت‌های شما (ترتیب پخش: ${seq.length})</div>
             <div class="cards-row">${myHand.map((c, i) => cardHTML(c, "", "", i * 110)).join("")}</div>
             <div style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn btn-err" onclick="sendMove('fold')">Fold</button>
-              <button class="btn btn-ok" onclick="sendMove('call')">Call</button>
-              <button class="btn btn-cyan" onclick="sendMove('raise:200')">Raise</button>
+              <button type="button" class="btn btn-err" onclick="sendMove('fold')">Fold</button>
+              <button type="button" class="btn btn-ok" onclick="sendMove('call')">Call</button>
+              <button type="button" class="btn btn-cyan" onclick="sendMove('raise:200')">Raise</button>
             </div>
           </div>
         </div>
@@ -737,7 +808,7 @@
       stage.innerHTML = `
         <div class="glass" style="padding:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-cyan" onclick="sendMove('roll')">تاس</button>
+            <button type="button" class="btn btn-cyan" onclick="sendMove('roll')">تاس</button>
             <span class="muted">تاس: ${dice[0]} - ${dice[1]} | Bar: کرم ${bar.cream} / قهوه‌ای ${bar.brown}</span>
           </div>
           <div class="bg-board">
@@ -763,7 +834,7 @@
           html += `<div class="chess-sq ${(r + c) % 2 === 0 ? "l" : "d"} ${sel}" onclick="onChessClick(${r},${c})">${GLYPHS[piece] || ""}</div>`;
         }
       }
-      stage.innerHTML = html + `</div><div style="display:flex;justify-content:flex-end;margin-top:8px;"><button class="btn btn-err" onclick="sendMove('resign')">تسلیم</button></div></div>`;
+      stage.innerHTML = html + `</div><div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="btn btn-err" onclick="sendMove('resign')">تسلیم</button></div></div>`;
     }
 
     window.onChessClick = (r, c) => {
