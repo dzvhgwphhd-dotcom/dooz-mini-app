@@ -461,8 +461,9 @@
         headers: { "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
       });
+      const text = await res.text();
       let data = {};
-      try { data = await res.json(); } catch (_) {}
+      try { data = JSON.parse(text); } catch (_) {}
       if (!res.ok && !data.error) data.error = `خطای سرور (${res.status})`;
       return data;
     }
@@ -542,21 +543,21 @@
       e.preventDefault();
       const btn = document.getElementById("regBtn");
       const errEl = document.getElementById("regError");
-      const val = document.getElementById("nameInput").value;
+      const val = (document.getElementById("nameInput").value || "").trim();
       const err = validateNameClient(val);
-      if (err) { errEl.textContent = err; return; }
+      if (err) { errEl.textContent = err + " (UID: " + UID + ")"; return; }
       errEl.textContent = "";
       btn.disabled = true;
       btn.textContent = "در حال ثبت...";
       try {
-        const res = await api("/api/register", { uid: UID, name: val.trim() });
+        const res = await api("/api/register", { uid: UID, name: val });
         if (!res.ok || !res.user) {
           errEl.textContent = res.error || "خطا در ثبت نام";
           return;
         }
         enterLobby(res.user);
-      } catch (_) {
-        errEl.textContent = "ارتباط با سرور برقرار نشد.";
+      } catch (ex) {
+        errEl.textContent = "خطای شبکه: " + (ex && ex.message ? ex.message : "ارتباط با سرور برقرار نشد.");
       } finally {
         btn.disabled = false;
         btn.textContent = "تأیید و ورود به لابی";
