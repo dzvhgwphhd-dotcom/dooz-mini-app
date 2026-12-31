@@ -10,7 +10,11 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 
-app = FastAPI(title="Iranian & Classic Games Mini App", version="2.1.0")
+app = FastAPI(
+    title="Iranian & Classic Games Mini App",
+    version="2.2.0",
+    redirect_slashes=False,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -1610,6 +1614,11 @@ async def broadcast_room(room_code: str) -> None:
             await ws.send_json(msg)
         except Exception:
             pass
+
+
+@app.get("/api/health")
+async def api_health():
+    return {"ok": True, "version": "2.2.0"}
 
 
 @app.get("/api/games")
