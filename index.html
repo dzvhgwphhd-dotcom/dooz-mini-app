@@ -39,13 +39,12 @@
     .game-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); cursor: pointer; }
     .game-card:active { transform: scale(0.97); border-color: var(--cyan); }
     .join-box { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .join-box input { width: 92px; padding: 8px; border-radius: 10px; text-align: center; border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800; }
+    .join-box input { width: 110px; padding: 8px; border-radius: 10px; text-align: center; border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800; }
     .suggest-banner { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-color: rgba(255,209,102,0.55); background: rgba(255,209,102,0.1); }
     .status-bar { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 700; }
     .code-chip { padding: 3px 8px; border-radius: 8px; background: rgba(0,245,212,0.16); border: 1px solid var(--cyan); color: var(--cyan); font-weight: 900; letter-spacing: 1px; }
     .seats-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; font-size: 11px; font-weight: 700; }
     .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); }
-    .seat-chip.bot { border-color: rgba(255,42,133,0.45); color: #fda4af; }
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); }
     .oval-table { width: 100%; min-height: 360px; border-radius: 180px / 195px; background: radial-gradient(circle at 50% 45%, #166c50 0%, #0c4432 68%, #07281d 100%); border: 5px solid #2c1c12; padding: 18px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
     .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 60px; }
@@ -75,7 +74,7 @@
       <div class="brand">مینی‌اپ بازی‌ها</div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="userName" style="font-size:12px;font-weight:800;color:var(--cyan);">کاربر تلگرام</span>
-        <span class="pill">🪙 <span id="chips">20000</span></span>
+        <span class="pill">🪙 <span id="chips">1000</span></span>
       </div>
     </div>
 
@@ -90,19 +89,19 @@
 
       <div id="suggestBox" class="glass suggest-banner hidden">
         <div>
-          <div style="font-size:12px;font-weight:800;color:var(--gold);">کد پیشنهادی اتاق: <span id="suggestedCodeVal" class="code-chip">--</span></div>
-          <div class="muted" id="suggestedGameLbl">برای ورود به اتاق تایید کنید</div>
+          <div style="font-size:12px;font-weight:800;color:var(--gold);">کد اتاق: <span id="suggestedCodeVal" class="code-chip">--</span></div>
+          <div class="muted" id="suggestedGameLbl">برای ورود تایید کنید</div>
         </div>
         <button id="enterSuggestedBtn" type="button" class="btn btn-ok">ورود به اتاق</button>
       </div>
 
       <div class="glass join-box">
         <div>
-          <div style="font-size:12px;font-weight:800;">ورود با کد دو رقمی</div>
-          <div class="muted">کد اتاق را وارد کنید</div>
+          <div style="font-size:12px;font-weight:800;">ورود با کد اتاق</div>
+          <div class="muted">کد ۳ رقمی اتاق را وارد کنید</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input id="joinCodeInput" type="tel" maxlength="2" placeholder="10-99" />
+          <input id="joinCodeInput" type="tel" maxlength="4" placeholder="100-999" />
           <button id="joinCodeBtn" type="button" class="btn btn-cyan">ورود</button>
         </div>
       </div>
@@ -121,7 +120,6 @@
           <div id="resultText" style="color:var(--gold);margin-top:4px;"></div>
         </div>
         <div style="display:flex;gap:6px;">
-          <button id="rematchBtn" type="button" class="btn btn-cyan">بازی مجدد</button>
           <button id="leaveBtn" type="button" class="btn btn-err">خروج</button>
         </div>
       </div>
@@ -133,21 +131,21 @@
 
   <script>
     const GAMES = [
-      { id: "pool8", title: "بیلیارد", capText: "۱-۲ نفره", icon: "🎱" },
-      { id: "ttt", title: "دوز", capText: "۱-۲ نفره", icon: "❌" },
-      { id: "rps", title: "سنگ کاغذ قیچی", capText: "۱-۲ نفره", icon: "✌️" },
-      { id: "hokm", title: "حکم", capText: "۱-۴ نفره", icon: "♠️" },
-      { id: "shelem", title: "شلم", capText: "۱-۴ نفره", icon: "🃏" },
-      { id: "blackjack", title: "۲۱بلک جک", capText: "۱-۵ نفره", icon: "🂡" },
-      { id: "poker", title: "پوکر", capText: "۱-۵ نفره", icon: "🪙" },
-      { id: "backgammon", title: "تخته نرد", capText: "۱-۲ نفره", icon: "🎲" },
-      { id: "chess", title: "شطرنج", capText: "۱-۲ نفره", icon: "♟️" },
+      { id: "dooz", title: "دوز", capText: "۲ نفره", icon: "🟥" },
+      { id: "bj", title: "بلک‌جک ۲۱", capText: "۲ نفره", icon: "🃏" },
+      { id: "rps", title: "سنگ‌کاغذ‌قیچی", capText: "۲ نفره", icon: "✊" },
+      { id: "hokm", title: "حکم", capText: "۲-۴ نفره", icon: "👑" },
+      { id: "shelem", title: "شلم جوکر", capText: "۲-۴ نفره", icon: "🂡" },
+      { id: "poker", title: "پوکر هولدم", capText: "۲-۴ نفره", icon: "♠️" },
+      { id: "backgammon", title: "تخته نرد", capText: "۲ نفره", icon: "🟤" },
+      { id: "chess", title: "شطرنج", capText: "۲ نفره", icon: "♟️" },
+      { id: "guess", title: "حدس عدد", capText: "۱ نفره", icon: "🔢" },
     ];
-    const SUIT_SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
-    const GLYPHS = { K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟" };
+    const GLYPHS = { "♖":"♖","♘":"♘","♗":"♗","♕":"♕","♔":"♔","♙":"♙","♜":"♜","♞":"♞","♝":"♝","♛":"♛","♚":"♚","♟":"♟" };
 
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
+    const INIT_DATA = (tg && tg.initData) ? tg.initData : "";
     const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
     const UID = (tgUser && Number(tgUser.id) > 0)
       ? Number(tgUser.id)
@@ -168,8 +166,7 @@
       game: null,
       ws: null,
       busy: false,
-      selChess: null,
-      selBg: null,
+      pollTimer: null,
     };
 
     function setErr(id, msg) {
@@ -177,11 +174,19 @@
       if (el) el.textContent = msg || "";
     }
 
+    function authHeaders(hasBody = false) {
+      const h = {};
+      if (hasBody) h["Content-Type"] = "application/json";
+      if (INIT_DATA) h["X-Telegram-Init-Data"] = INIT_DATA;
+      else h["X-Dev-Uid"] = String(UID);
+      return h;
+    }
+
     async function api(path, body = null) {
       const clean = path.startsWith("/") ? path : `/${path}`;
       const res = await fetch(`${API_BASE}${clean}`, {
         method: body ? "POST" : "GET",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
+        headers: authHeaders(Boolean(body)),
         body: body ? JSON.stringify(body) : undefined,
         cache: "no-store",
       });
@@ -195,7 +200,7 @@
     function renderLobby() {
       document.getElementById("userName").textContent = TG_NAME;
       document.getElementById("lobbyGrid").innerHTML = GAMES.map(g => `
-        <div class="game-card" onclick="suggestRoom('${g.id}')">
+        <div class="game-card" onclick="createRoom('${g.id}')">
           <div style="font-size:24px;">${g.icon}</div>
           <div style="font-size:12px;font-weight:800;">${g.title}</div>
           <div class="muted">${g.capText}</div>
@@ -208,24 +213,20 @@
       const h = await api("/api/health");
       const statusEl = document.getElementById("connStatus");
       if (h.ok) {
-        statusEl.textContent = `متصل (v${h.version || "1.0.0"})`;
+        statusEl.textContent = "متصل";
         statusEl.style.color = "#6ee7b7";
       } else {
         statusEl.textContent = `خطا (${h.status || "OFFLINE"})`;
         statusEl.style.color = "#fca5a5";
         setErr("lobbyErr", h.error);
       }
-      const u = await api(`/api/user/${UID}?name=${encodeURIComponent(TG_NAME)}`);
-      if (u.ok && u.user) {
-        document.getElementById("userName").textContent = u.user.name || TG_NAME;
-        document.getElementById("chips").textContent = u.user.chips ?? 20000;
-      }
     }
 
-    function connectWS(code) {
+    function connectWS(gid) {
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
       const wsBase = API_BASE.replace(/^http/, "ws");
-      const ws = new WebSocket(`${wsBase}/ws/${code}/${UID}`);
+      const q = INIT_DATA ? `initData=${encodeURIComponent(INIT_DATA)}` : `uid=${UID}`;
+      const ws = new WebSocket(`${wsBase}/ws/${gid}?${q}`);
       ws.onmessage = (ev) => {
         let msg;
         try { msg = JSON.parse(ev.data); } catch (_) { return; }
@@ -237,39 +238,59 @@
       STATE.ws = ws;
     }
 
-    window.suggestRoom = async (gameId) => {
+    function startRoomPoll(code) {
+      stopRoomPoll();
+      STATE.pollTimer = setInterval(async () => {
+        const r = await api(`/api/room/${encodeURIComponent(code)}`);
+        if (r.ok && r.started && r.game) {
+          stopRoomPoll();
+          STATE.game = r.game;
+          openGameView();
+          connectWS(r.game.id);
+        }
+      }, 2000);
+    }
+
+    function stopRoomPoll() {
+      if (STATE.pollTimer) { clearInterval(STATE.pollTimer); STATE.pollTimer = null; }
+    }
+
+    window.createRoom = async (gameType) => {
       if (STATE.busy) return;
       STATE.busy = true;
       setErr("lobbyErr", "");
       try {
-        const r = await api("/api/rooms/create", { uid: UID, name: TG_NAME, game_id: gameId });
+        const r = await api("/api/room/create", { game_type: gameType });
         if (!r.ok) { setErr("lobbyErr", r.error); return; }
-        const code = r.suggested_code || r.room?.code;
-        STATE.pendingRoom = { code, room: r.room, game: r.game };
-        document.getElementById("suggestedCodeVal").textContent = code || "--";
-        const title = GAMES.find(g => g.id === gameId)?.title || gameId;
-        document.getElementById("suggestedGameLbl").textContent = `اتاق ${title} آماده است`;
-        document.getElementById("joinCodeInput").value = code || "";
+        STATE.pendingRoom = { code: r.code, game_type: gameType };
+        document.getElementById("suggestedCodeVal").textContent = r.code;
+        const title = GAMES.find(g => g.id === gameType)?.title || gameType;
+        document.getElementById("suggestedGameLbl").textContent = `اتاق ${title} (${r.capacity} نفره) ساخته شد`;
+        document.getElementById("joinCodeInput").value = r.code;
         document.getElementById("suggestBox").classList.remove("hidden");
       } finally {
         STATE.busy = false;
       }
     };
 
-    async function enterRoomByCode(code) {
+    async function enterRoom(code) {
       if (STATE.busy) return;
       setErr("lobbyErr", "");
-      if (!/^\d{2}$/.test(code)) { setErr("lobbyErr", "کد اتاق باید دو رقمی باشد."); return; }
+      const clean = (code || "").trim();
+      if (!/^\d{3}$/.test(clean)) { setErr("lobbyErr", "کد اتاق باید ۳ رقمی باشد."); return; }
       STATE.busy = true;
       try {
-        const r = await api("/api/rooms/join", { uid: UID, name: TG_NAME, code });
+        const r = await api("/api/room/join", { code: clean });
         if (!r.ok) { setErr("lobbyErr", r.error); return; }
-        STATE.roomCode = r.room.code;
-        STATE.game = r.game;
-        document.getElementById("lobbyView").classList.add("hidden");
-        document.getElementById("gameView").classList.remove("hidden");
-        renderGame();
-        connectWS(STATE.roomCode);
+        STATE.roomCode = clean;
+        if (r.started && r.game) {
+          STATE.game = r.game;
+          openGameView();
+          connectWS(r.game.id);
+        } else {
+          setErr("lobbyErr", `اتاق ${clean} (${r.members}/${r.capacity} نفر) — منتظر بازیکن بعدی...`);
+          startRoomPoll(clean);
+        }
       } finally {
         STATE.busy = false;
       }
@@ -280,7 +301,7 @@
       STATE.busy = true;
       setErr("gameErr", "");
       try {
-        const r = await api("/api/move", { uid: UID, gid: STATE.game.gid, action });
+        const r = await api(`/api/game/${encodeURIComponent(STATE.game.id)}/move`, { action });
         if (!r.ok) { setErr("gameErr", r.error); return; }
         if (r.game) { STATE.game = r.game; renderGame(); }
       } finally {
@@ -288,16 +309,13 @@
       }
     }
 
-    document.getElementById("enterSuggestedBtn").onclick = () => {
-      const code = STATE.pendingRoom?.code || document.getElementById("joinCodeInput").value.trim();
-      enterRoomByCode(code);
-    };
-    document.getElementById("joinCodeBtn").onclick = () => enterRoomByCode(document.getElementById("joinCodeInput").value.trim());
+    document.getElementById("enterSuggestedBtn").onclick = () => enterRoom(STATE.pendingRoom?.code || document.getElementById("joinCodeInput").value);
+    document.getElementById("joinCodeBtn").onclick = () => enterRoom(document.getElementById("joinCodeInput").value);
     document.getElementById("copyCodeBtn").onclick = () => {
       if (STATE.roomCode) navigator.clipboard?.writeText(STATE.roomCode).catch(() => {});
     };
-    document.getElementById("rematchBtn").onclick = () => sendMove("rematch");
     document.getElementById("leaveBtn").onclick = () => {
+      stopRoomPoll();
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
       STATE.roomCode = null;
       STATE.game = null;
@@ -305,59 +323,49 @@
       document.getElementById("lobbyView").classList.remove("hidden");
     };
 
-    function cardHTML(code, attrs = "") {
-      const s = code.slice(-1);
-      const r = code.slice(0, -1);
-      const red = (s === "H" || s === "D") ? "red" : "";
-      return `<div class="card ${red}" ${attrs}><span>${r}${SUIT_SYM[s] || ""}</span><span style="align-self:flex-end;">${SUIT_SYM[s] || ""}</span></div>`;
+    function openGameView() {
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("gameView").classList.remove("hidden");
+      renderGame();
     }
 
     function renderGame() {
       const g = STATE.game;
       if (!g) return;
-      document.getElementById("roomCodeBadge").textContent = g.room_code || STATE.roomCode || "--";
-      document.getElementById("gameTitle").textContent = GAMES.find(x => x.id === g.game_id)?.title || "";
+      document.getElementById("roomCodeBadge").textContent = STATE.roomCode || g.id;
+      document.getElementById("gameTitle").textContent = GAMES.find(x => x.id === g.game_type)?.title || g.game_type;
       document.getElementById("resultText").textContent = g.result_text || "";
-      const info = g.players_info || {};
       document.getElementById("seatsStrip").innerHTML = (g.player_ids || []).map((p, i) => {
-        const m = info[String(p)] || {};
-        const bot = Number(p) < 0 || m.is_bot;
         const turn = g.turn === p ? "turn" : "";
-        return `<span class="seat-chip ${bot ? "bot" : ""} ${turn}">صندلی ${i + 1}: ${m.name || p}</span>`;
+        return `<span class="seat-chip ${turn}">بازیکن ${i + 1}: ${p}</span>`;
       }).join("");
 
       const stage = document.getElementById("stage");
       const st = g.state || {};
-      if (g.game_id === "ttt") {
-        stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${(st.board || Array(9).fill("")).map((v, i) => `<button type="button" class="ttt-cell" onclick="sendMove('cell:${i}')">${v}</button>`).join("")}</div></div>`;
-      } else if (g.game_id === "rps") {
+      if (g.game_type === "dooz") {
+        stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${(st.board || Array(9).fill("")).map((v, i) => `<button type="button" class="ttt-cell" onclick="sendMove('${i}')">${v}</button>`).join("")}</div></div>`;
+      } else if (g.game_type === "rps") {
         stage.innerHTML = `<div class="glass" style="padding:16px;text-align:center;"><div style="display:flex;gap:8px;justify-content:center;"><button type="button" class="btn btn-cyan" onclick="sendMove('rock')">✊ سنگ</button><button type="button" class="btn btn-cyan" onclick="sendMove('paper')">✋ کاغذ</button><button type="button" class="btn btn-cyan" onclick="sendMove('scissors')">✌️ قیچی</button></div></div>`;
-      } else if (g.game_id === "chess") {
+      } else if (g.game_type === "bj") {
+        const hand = (st.hands && st.hands[String(UID)]) || [];
+        stage.innerHTML = `<div class="oval-table"><div class="cards-row">${hand.map(c => `<div class="card">${c}</div>`).join("")}</div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-ok" onclick="sendMove('hit')">➕ کارت</button><button type="button" class="btn btn-pink" onclick="sendMove('stand')">✋ توقف</button></div></div>`;
+      } else if (g.game_type === "chess") {
         const b = st.board || [];
         let html = `<div class="glass" style="padding:10px;"><div class="chess-board">`;
         for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
           const piece = (b[r] && b[r][c]) || "";
-          html += `<div class="chess-sq ${(r + c) % 2 === 0 ? "l" : "d"}" onclick="onChessClick(${r},${c})">${GLYPHS[piece] || ""}</div>`;
+          html += `<div class="chess-sq ${(r + c) % 2 === 0 ? "l" : "d"}" onclick="sendMove('csel:${r},${c}')">${GLYPHS[piece] || piece}</div>`;
         }
         stage.innerHTML = html + `</div></div>`;
-      } else if (g.game_id === "backgammon") {
+      } else if (g.game_type === "backgammon") {
         const pts = st.points || Array(24).fill(0);
-        const cell = (v, i) => `<div class="bg-pt" onclick="sendMove('bmove:${i},${(i+1)%24}')">${Array.from({length:Math.min(4,Math.abs(v))},()=>`<span class="checker ${v>0?"cream":"brown"}"></span>`).join("")}</div>`;
+        const cell = (v, i) => `<div class="bg-pt" onclick="sendMove('roll')">${Array.from({length:Math.min(4,Math.abs(v))},()=>`<span class="checker ${v>0?"cream":"brown"}"></span>`).join("")}</div>`;
         stage.innerHTML = `<div class="glass" style="padding:10px;"><button type="button" class="btn btn-cyan" style="margin-bottom:8px;" onclick="sendMove('roll')">تاس</button><div class="bg-board"><div class="bg-row">${pts.slice(12,24).reverse().map((v,i)=>cell(v,23-i)).join("")}</div><div class="bg-row">${pts.slice(0,12).map((v,i)=>cell(v,i)).join("")}</div></div></div>`;
-      } else if (g.game_id === "pool8") {
-        stage.innerHTML = `<div class="glass" style="padding:16px;text-align:center;"><div class="muted" style="margin-bottom:10px;">میز بیلیارد پایه</div><button type="button" class="btn btn-cyan" onclick="sendMove('shot:-1.57,0.7')">ضربه</button></div>`;
       } else {
-        const hand = (st.hands && st.hands[0]) || ["AS", "KH", "QD"];
-        stage.innerHTML = `<div class="oval-table"><div class="muted">میز کارتی پایه</div><div class="cards-row">${hand.map(c => cardHTML(c, `onclick="sendMove('play:${c}')"` )).join("")}</div></div>`;
+        const hand = (st.hands && st.hands[String(UID)]) || [];
+        stage.innerHTML = `<div class="oval-table"><div class="muted">مرحله: ${st.phase || "play"}</div><div class="cards-row">${hand.map((c, i) => `<div class="card" onclick="sendMove('play:${i}')">${c}</div>`).join("")}</div></div>`;
       }
     }
-
-    window.onChessClick = (r, c) => {
-      if (!STATE.selChess) { STATE.selChess = [r, c]; return; }
-      const [sr, sc] = STATE.selChess;
-      STATE.selChess = null;
-      sendMove(`cmove:${sr},${sc},${r},${c},q`);
-    };
 
     init();
   </script>
