@@ -44,6 +44,8 @@
     .join-box input { width: 105px; padding: 8px; border-radius: 10px; text-align: center; border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800; }
     .status-bar { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 700; }
     .code-chip { padding: 3px 9px; border-radius: 8px; background: rgba(0,245,212,0.16); border: 1px solid var(--cyan); color: var(--cyan); font-weight: 900; letter-spacing: 1px; }
+    .net-chip { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.2); color: var(--muted); }
+    .net-chip.online { border-color: var(--ok); color: #6ee7b7; background: rgba(16,185,129,0.14); }
     .seats-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; font-size: 11px; font-weight: 700; align-items: center; }
     .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); }
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); background: rgba(255,209,102,0.14); }
@@ -78,79 +80,33 @@
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
 
-    /* سنگ‌کاغذ‌قیچی (تابلوی مستطیلی جمع‌وجور + دست‌های بزرگ‌تر) */
-    .rps-scores {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 14px;
-    }
+    /* سنگ‌کاغذ‌قیچی (قفل‌شده) */
+    .rps-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
     .rps-score-box {
-      background: rgba(255,255,255,0.07);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(0,245,212,0.28);
-      border-radius: 11px;
-      padding: 6px 8px;
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      background: rgba(255,255,255,0.07); backdrop-filter: blur(8px);
+      border: 1px solid rgba(0,245,212,0.28); border-radius: 11px;
+      padding: 6px 8px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .rps-score-box strong {
-      font-size: 14px;
-      color: var(--gold);
-      line-height: 1;
-    }
-    .rps-score-sub {
-      font-size: 10px;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .rps-arena {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin: 14px 0 18px;
-    }
+    .rps-score-box strong { font-size: 14px; color: var(--gold); line-height: 1; }
+    .rps-score-sub { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .rps-arena { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 18px; }
     .rps-hand {
-      flex: 1;
-      max-width: 158px;
-      height: 156px;
-      border-radius: 26px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      flex: 1; max-width: 158px; height: 156px; border-radius: 26px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
       background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.2), rgba(8,14,32,0.92));
-      border: 2px solid rgba(0,245,212,0.48);
-      box-shadow: 0 10px 24px rgba(0,0,0,0.42);
+      border: 2px solid rgba(0,245,212,0.48); box-shadow: 0 10px 24px rgba(0,0,0,0.42);
       transition: transform 0.16s ease, border-color 0.16s ease;
     }
     .rps-hand .emoji { font-size: 82px; line-height: 1; }
     .rps-hand.win { border-color: #10b981; transform: scale(1.04); }
     .rps-hand.lose { border-color: #ef4444; opacity: 0.86; }
-    .rps-btn {
-      flex: 1;
-      min-width: 92px;
-      min-height: 44px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 800;
-    }
+    .rps-btn { flex: 1; min-width: 92px; min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; }
 
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
     #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; cursor: crosshair; }
 
-    /* شطرنج (قفل و دست‌نخورده) */
+    /* شطرنج (قفل‌شده) */
     .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #5c3216, #2d1607); border: 3px solid #c38c52; }
     .chess-board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; margin: 0 auto; border: 3px solid #deb887; border-radius: 6px; overflow: hidden; }
     .chess-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%; }
@@ -191,7 +147,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی (۹ بازی)</strong>
-          <span class="muted" style="color:#6ee7b7;">شطرنج قفل • RPS اصلاح‌شده</span>
+          <span id="lobbyNetBadge" class="net-chip">آفلاین (آماده اتصال)</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -199,7 +155,7 @@
       <div class="glass join-box">
         <div>
           <div style="font-size:12px;font-weight:800;">ورود به اتاق</div>
-          <div class="muted">کد ۲ رقمی (۱۰ تا ۹۹) وارد کنید</div>
+          <div class="muted">کد ۲ رقمی (۱۰ تا ۹۹) — بازی و ظرفیت قفل می‌شود</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input id="joinCodeInput" type="tel" maxlength="2" placeholder="10-99" />
@@ -215,6 +171,7 @@
             <span id="gameTitle" style="color:var(--cyan);font-size:14px;"></span>
             <span>کد اتاق:</span>
             <span id="roomCodeBadge" class="code-chip">--</span>
+            <span id="roomNetBadge" class="net-chip">محلی</span>
           </div>
           <div id="resultText" style="color:var(--gold);margin-top:4px;"></div>
         </div>
@@ -231,17 +188,26 @@
 
   <script>
     (function () {
+      /* ظرفیت دقیق هر بازی (برای جلوگیری از اشغال بی‌مورد اتاق) */
       const GAMES = [
-        { id: "dooz", title: "دوز", caps: [2], capText: "۲ نفره", icon: "🟥" },
-        { id: "bj", title: "بلک‌جک ۲۱", caps: [2, 3, 4], capText: "۲-۴ نفره", icon: "🃏" },
-        { id: "rps", title: "سنگ‌کاغذ‌قیچی", caps: [2], capText: "۲ نفره", icon: "✊" },
-        { id: "hokm", title: "حکم", caps: [2, 4], capText: "۲ یا ۴ نفره", icon: "👑" },
-        { id: "shelem", title: "شلم جوکر", caps: [4], capText: "۴ نفره (لوزی)", icon: "🂡" },
-        { id: "poker", title: "پوکر هولدم", caps: [2, 3, 4], capText: "۲-۴ نفره", icon: "♠️" },
-        { id: "backgammon", title: "تخته نرد", caps: [2], capText: "قانون کامل", icon: "🟤" },
-        { id: "chess", title: "شطرنج", caps: [2], capText: "کیش و مات", icon: "♟️" },
-        { id: "billiard", title: "بیلیارد", caps: [2], capText: "۲ نفره", icon: "🎱" },
+        { id: "dooz", title: "دوز", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🟥" },
+        { id: "bj", title: "بلک‌جک ۲۱", caps: [2, 3, 4], maxPlayers: 4, capText: "۲-۴ نفره", icon: "🃏" },
+        { id: "rps", title: "سنگ‌کاغذ‌قیچی", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "✊" },
+        { id: "hokm", title: "حکم", caps: [2, 4], maxPlayers: 4, capText: "۲ یا ۴ نفره", icon: "👑" },
+        { id: "shelem", title: "شلم جوکر", caps: [4], maxPlayers: 4, capText: "۴ نفره (لوزی)", icon: "🂡" },
+        { id: "poker", title: "پوکر هولدم", caps: [2, 3, 4], maxPlayers: 4, capText: "۲-۴ نفره", icon: "♠️" },
+        { id: "backgammon", title: "تخته نرد", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🟤" },
+        { id: "chess", title: "شطرنج", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "♟️" },
+        { id: "billiard", title: "بیلیارد", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🎱" },
       ];
+
+      /* لایه آماده اتصال به سرور/اتاق واقعی (وقتی wsUrl را تنظیم کنید خودکار وصل می‌شود) */
+      const MULTIPLAYER_CFG = {
+        wsUrl: "", // مثال: "wss://your-server.example.com/ws"
+        apiUrl: "", // اختیاری: REST fallback برای ساخت/بررسی کد اتاق
+        roomTtlMs: 30 * 60 * 1000
+      };
+
       const RPS_FA = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
       const WHITE_PIECES = new Set(["♖","♘","♗","♕","♔","♙"]);
       const BLACK_PIECES = new Set(["♜","♞","♝","♛","♚","♟"]);
@@ -256,6 +222,11 @@
       const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
       const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+      const USER_ID = tgUser && tgUser.id ? String(tgUser.id) : ("guest_" + (localStorage.getItem("guest_uid") || (() => {
+        const id = String(Math.floor(100000 + Math.random() * 900000));
+        localStorage.setItem("guest_uid", id);
+        return id;
+      })()));
       const USER_NAME = tgUser
         ? ([tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ").trim() || (tgUser.username ? `@${tgUser.username}` : "بازیکن"))
         : "بازیکن";
@@ -267,14 +238,97 @@
       let poolRaf = null;
       let poolDrag = null;
 
+      /* کلاینت اتاق (در حال حاضر لوکال + آماده اتصال WebSocket) */
+      const RoomSync = {
+        ws: null,
+        connected: false,
+        connect(roomCode, meta) {
+          this.disconnect();
+          if (!MULTIPLAYER_CFG.wsUrl) {
+            this.connected = false;
+            updateNetBadges();
+            return;
+          }
+          try {
+            const url = `${MULTIPLAYER_CFG.wsUrl}?room=${encodeURIComponent(roomCode)}&uid=${encodeURIComponent(USER_ID)}&name=${encodeURIComponent(USER_NAME)}&type=${encodeURIComponent(meta.type)}&cap=${encodeURIComponent(meta.cap)}`;
+            const ws = new WebSocket(url);
+            this.ws = ws;
+            ws.onopen = () => {
+              this.connected = true;
+              updateNetBadges();
+              this.send({ event: "join_room", code: roomCode, type: meta.type, cap: meta.cap, uid: USER_ID, name: USER_NAME });
+            };
+            ws.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(ev.data);
+                handleRemoteRoomEvent(msg);
+              } catch (_) {}
+            };
+            ws.onclose = () => {
+              this.connected = false;
+              updateNetBadges();
+            };
+          } catch (_) {
+            this.connected = false;
+            updateNetBadges();
+          }
+        },
+        send(payload) {
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+          this.ws.send(JSON.stringify(payload));
+          return true;
+        },
+        disconnect() {
+          if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
+          this.connected = false;
+          updateNetBadges();
+        }
+      };
+
+      function updateNetBadges() {
+        const text = RoomSync.connected ? "آنلاین (متصل)" : "آفلاین (آماده اتصال)";
+        const cls = RoomSync.connected ? "net-chip online" : "net-chip";
+        for (const id of ["lobbyNetBadge", "roomNetBadge"]) {
+          const el = document.getElementById(id);
+          if (el) { el.textContent = text; el.className = cls; }
+        }
+      }
+
+      function handleRemoteRoomEvent(msg) {
+        if (!current || !msg || msg.code !== current.code) return;
+        if (msg.event === "room_meta" && msg.type && msg.type !== current.type) {
+          // اگر سرور نوع بازیِ واقعی اتاق را بفرستد، دستگاه با همان بازی همگام می‌شود
+          startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true });
+          return;
+        }
+        if (msg.event === "room_state" && msg.state) {
+          current.seats = Array.isArray(msg.seats) ? msg.seats.slice(0, current.cap) : current.seats;
+          current.state = msg.state;
+          current.ended = Boolean(msg.ended);
+          current.result = msg.result || "";
+          renderGame();
+        }
+      }
+
       function syncChips(delta = 0) {
         chips = Math.max(0, chips + delta);
         try { localStorage.setItem("dooz_chips", String(chips)); } catch (_) {}
         const el = document.getElementById("chips");
         if (el) el.textContent = String(chips);
       }
+      function pruneExpiredRooms() {
+        const now = Date.now();
+        let changed = false;
+        for (const [code, info] of Object.entries(rooms)) {
+          if (!info || !info.created || (now - info.created) > MULTIPLAYER_CFG.roomTtlMs) {
+            delete rooms[code]; changed = true;
+          }
+        }
+        if (changed) saveRooms();
+      }
       function saveRooms() { try { localStorage.setItem("dooz_rooms", JSON.stringify(rooms)); } catch (_) {} }
       function newTwoDigitCode() {
+        pruneExpiredRooms();
         for (let i = 0; i < 60; i++) {
           const c = String(Math.floor(10 + Math.random() * 90));
           if (!rooms[c]) return c;
@@ -408,6 +462,7 @@
       }
       function buildSeats(cap) {
         if (cap === 4) return [USER_NAME, "ربات چپ", "یار شما", "ربات راست"];
+        if (cap === 3) return [USER_NAME, "ربات ۱", "ربات ۲"];
         return [USER_NAME, "ربات"];
       }
       function makeRackBalls(W, H) {
@@ -418,7 +473,7 @@
         return balls;
       }
 
-      /* شطرنج (قفل و دست‌نخورده) */
+      /* شطرنج (قفل‌شده) */
       function isPseudoLegal(board, sr, sc, r, c) {
         if (sr === r && sc === c) return false;
         const p = board[sr][sc], t = board[r][c];
@@ -561,21 +616,54 @@
         return { turnIdx: 0 };
       }
 
-      function startGame(type, existingCode = null, capOverride = null) {
+      function startGame(type, existingCode = null, capOverride = null, opts = {}) {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
-        const meta = GAMES.find(x => x.id === type) || GAMES[0];
+        pruneExpiredRooms();
         const code = existingCode || newTwoDigitCode();
-        const cap = capOverride || (rooms[code] && rooms[code].cap) || meta.caps[0];
-        rooms[code] = { type, cap, created: Date.now() }; saveRooms();
-        current = { code, type, cap, seats: buildSeats(cap), ended: false, result: "", state: makeGameState(type, cap) };
-        setHint(type === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
+        const existingRoom = rooms[code];
+
+        /* اگر اتاق با این کد از قبل ثبت شده، نوع بازی و ظرفیت همان اتاق را حفظ کن */
+        const resolvedType = (existingCode && existingRoom && existingRoom.type) ? existingRoom.type : type;
+        const meta = GAMES.find(x => x.id === resolvedType) || GAMES[0];
+        const rawCap = capOverride || (existingRoom && existingRoom.cap) || meta.caps[0];
+        const cap = meta.caps.includes(rawCap) ? Math.min(rawCap, meta.maxPlayers) : meta.caps[0];
+
+        rooms[code] = { type: resolvedType, cap, created: Date.now() };
+        saveRooms();
+
+        current = { code, type: resolvedType, cap, seats: buildSeats(cap), ended: false, result: "", state: makeGameState(resolvedType, cap) };
+        setHint(resolvedType === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
         const inp = document.getElementById("joinCodeInput");
         if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden");
         document.getElementById("gameView").classList.remove("hidden");
         renderGame();
+
+        if (!opts.skipSync) {
+          RoomSync.connect(code, { type: resolvedType, cap });
+        }
       }
-      window.switchCap = (nextCap) => { if (current) startGame(current.type, current.code, nextCap); };
+      window.switchCap = (nextCap) => {
+        if (!current) return;
+        const meta = GAMES.find(x => x.id === current.type);
+        if (!meta || !meta.caps.includes(nextCap)) return;
+        startGame(current.type, current.code, nextCap);
+      };
+
+      function pushRoomAction(actionName, payload) {
+        if (!current) return;
+        RoomSync.send({
+          event: "game_action",
+          code: current.code,
+          type: current.type,
+          uid: USER_ID,
+          action: actionName,
+          payload,
+          state: current.state,
+          ended: current.ended,
+          result: current.result
+        });
+      }
 
       function renderGame() {
         const g = current; if (!g) return;
@@ -701,19 +789,19 @@
           st.teamPoints[champ]++; current.ended = true;
           current.result = champ === 0 ? "🏆 تیم شما به ۷ دست رسید!" : "🤖 تیم حریف به ۷ دست رسید!";
           if (champ === 0) syncChips(500);
-          st.hakemIdx = champ; return renderGame();
+          st.hakemIdx = champ; pushRoomAction("hokm_end", {}); return renderGame();
         }
-        st.turnIdx = best.idx; renderGame();
+        st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
         if (st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
       }
-      window.hokmChooseTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== 0) return; st.trump = s; st.phase = "play"; st.turnIdx = 0; renderGame(); };
+      window.hokmChooseTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== 0) return; st.trump = s; st.phase = "play"; st.turnIdx = 0; pushRoomAction("hokm_trump", { s }); renderGame(); };
       window.hokmPlay = (i) => {
         const st = current.state; if (current.ended || st.phase !== "play" || st.turnIdx !== 0) return;
         const hand = st.hands[0], card = hand[i], suit = card.slice(-1);
         if (st.leadSuit && suit !== st.leadSuit && hand.some(c => c.endsWith(st.leadSuit))) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit]||st.leadSuit} بازی کنید.`);
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: 0, card });
         if (st.table.length === current.cap) return resolveHokmTrick();
-        st.turnIdx = nextCounterClockwise(0, current.cap); renderGame(); setTimeout(hokmBotStep, 500);
+        st.turnIdx = nextCounterClockwise(0, current.cap); pushRoomAction("hokm_play", { i }); renderGame(); setTimeout(hokmBotStep, 500);
       };
 
       /* شلم جوکر */
@@ -749,15 +837,15 @@
         else st.passed[0] = true;
         const active = [0,1,2,3].filter(i => !st.passed[i]);
         if (active.length === 1 && active[0] === st.highestBidder) return finalizeShelemBid();
-        st.bidTurn = nextCounterClockwise(0, 4); renderGame(); shelemBotBids();
+        st.bidTurn = nextCounterClockwise(0, 4); pushRoomAction("shelem_bid", { kind }); renderGame(); shelemBotBids();
       };
       window.shelemCardClick = (i) => {
         const st = current.state;
         if (st.phase === "kitty" && st.hakemIdx === 0) { const pos = st.discardSel.indexOf(i); if (pos >= 0) st.discardSel.splice(pos, 1); else if (st.discardSel.length < 6) st.discardSel.push(i); return renderGame(); }
         if (st.phase === "play" && st.turnIdx === 0) shelemPlay(i);
       };
-      window.shelemConfirmDiscard = () => { const st = current.state; if (st.phase !== "kitty" || st.discardSel.length !== 6) return; const rem = new Set(st.discardSel); st.hands[0] = st.hands[0].filter((_, idx) => !rem.has(idx)); st.discardSel = []; st.phase = "trump"; st.turnIdx = 0; renderGame(); };
-      window.shelemPickTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== 0) return; st.trump = s; st.phase = "play"; st.turnIdx = 0; renderGame(); };
+      window.shelemConfirmDiscard = () => { const st = current.state; if (st.phase !== "kitty" || st.discardSel.length !== 6) return; const rem = new Set(st.discardSel); st.hands[0] = st.hands[0].filter((_, idx) => !rem.has(idx)); st.discardSel = []; st.phase = "trump"; st.turnIdx = 0; pushRoomAction("shelem_discard", {}); renderGame(); };
+      window.shelemPickTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== 0) return; st.trump = s; st.phase = "play"; st.turnIdx = 0; pushRoomAction("shelem_trump", { s }); renderGame(); };
       function shelemBotTrumpAndPlay() {
         if (!current || current.ended || current.type !== "shelem") return;
         const st = current.state;
@@ -777,7 +865,7 @@
         if (st.leadSuit && suit !== st.leadSuit && hand.some(c => cardSuit(c, st.trump, true) === st.leadSuit)) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit]||st.leadSuit} بازی کنید.`);
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: 0, card });
         if (st.table.length === 4) return resolveShelemTrick();
-        st.turnIdx = nextCounterClockwise(0, 4); renderGame(); setTimeout(shelemBotTrumpAndPlay, 500);
+        st.turnIdx = nextCounterClockwise(0, 4); pushRoomAction("shelem_play", { i }); renderGame(); setTimeout(shelemBotTrumpAndPlay, 500);
       }
       function resolveShelemTrick() {
         const st = current.state; let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, true);
@@ -793,9 +881,9 @@
             current.result = st.teamScores[0] >= st.teamScores[1] ? "🏆 قهرمان شلم شدید!" : "🤖 حریف قهرمان شد!";
             if (st.teamScores[0] >= st.teamScores[1]) syncChips(1000);
           }
-          return renderGame();
+          pushRoomAction("shelem_end", {}); return renderGame();
         }
-        st.turnIdx = best.idx; renderGame(); if (st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 550);
+        st.turnIdx = best.idx; pushRoomAction("shelem_trick", {}); renderGame(); if (st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
       /* تخته و بیلیارد */
@@ -881,13 +969,13 @@
           drawPool();
           if(any&&!current.ended){poolRaf=requestAnimationFrame(step);return;}
           st.moving=false; if(st.scratch){st.scratch=false;st.botScore+=10;}else if(potted>0)st.score+=potted*15;else st.botScore+=10;
-          renderGame();
+          pushRoomAction("pool_shot", {}); renderGame();
         };
         poolRaf=requestAnimationFrame(step);
       };
 
-      window.doozMove = (i) => { const st=current.state; if(current.ended||st.board[i])return; st.board[i]="X"; const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; const win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m); if(win("X")){current.ended=true;current.result="🏆 بردید!";syncChips(200);}else{const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0);if(e.length)st.board[e[Math.floor(Math.random()*e.length)]]="O";if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}} renderGame(); };
-      window.bjAct = (act) => { const st=current.state; if(current.ended)return; if(act==="hit"||act==="double"){if(act==="double"){st.bet*=2;syncChips(-250);}st.hands[0].push(st.deck.pop()||"A♠");if(bjTotal(st.hands[0])>21){st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!";renderGame();return;}if(act!=="double"){renderGame();return;}} st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦"); const m=bjTotal(st.hands[0]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`; if(b>21||m>b)syncChips(st.bet*2); renderGame(); };
+      window.doozMove = (i) => { const st=current.state; if(current.ended||st.board[i])return; st.board[i]="X"; const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; const win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m); if(win("X")){current.ended=true;current.result="🏆 بردید!";syncChips(200);}else{const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0);if(e.length)st.board[e[Math.floor(Math.random()*e.length)]]="O";if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}} pushRoomAction("dooz_move", { i }); renderGame(); };
+      window.bjAct = (act) => { const st=current.state; if(current.ended)return; if(act==="hit"||act==="double"){if(act==="double"){st.bet*=2;syncChips(-250);}st.hands[0].push(st.deck.pop()||"A♠");if(bjTotal(st.hands[0])>21){st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!";pushRoomAction("bj_bust", {}); renderGame();return;}if(act!=="double"){pushRoomAction("bj_hit", {}); renderGame();return;}} st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦"); const m=bjTotal(st.hands[0]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`; if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame(); };
       window.rpsAct = (p) => {
         if (!current || current.type !== "rps") return;
         const st = current.state;
@@ -898,23 +986,25 @@
         if (p === b) { st.stats[0].draws++; st.stats[1].draws++; current.result = "🤝 مساوی"; }
         else if (beats[p] === b) { st.stats[0].wins++; st.stats[1].losses++; current.result = `🏆 ${st.stats[0].name} برد!`; syncChips(150); }
         else { st.stats[1].wins++; st.stats[0].losses++; current.result = `🤖 ${st.stats[1].name} برد!`; }
-        renderGame();
+        pushRoomAction("rps_pick", { p }); renderGame();
       };
       window.updatePokerRaise = (v) => { current.state.raiseAmt=Number(v); const el=document.getElementById("pokerRaiseVal"); if(el)el.textContent=String(v); };
-      window.pokerAct = (act) => { const st=current.state; if(current.ended)return; if(act==="fold"){current.ended=true;current.result="🏳️ فولد کردید.";renderGame();return;} st.pot+=act==="raise"?(st.raiseAmt||200)*current.cap:150*current.cap; if(st.comm.length<5){st.comm.push(st.deck.pop()||"K♥");st.stage=st.comm.length===4?"Turn":"River";renderGame();return;} const my=evalPokerHand([...st.hands[0],...st.comm]); current.ended=true; current.result=`🏆 پایان (${my.name}) • پات ${st.pot}`; syncChips(st.pot); renderGame(); };
+      window.pokerAct = (act) => { const st=current.state; if(current.ended)return; if(act==="fold"){current.ended=true;current.result="🏳️ فولد کردید.";pushRoomAction("poker_fold", {}); renderGame();return;} st.pot+=act==="raise"?(st.raiseAmt||200)*current.cap:150*current.cap; if(st.comm.length<5){st.comm.push(st.deck.pop()||"K♥");st.stage=st.comm.length===4?"Turn":"River";pushRoomAction("poker_step", {}); renderGame();return;} const my=evalPokerHand([...st.hands[0],...st.comm]); current.ended=true; current.result=`🏆 پایان (${my.name}) • پات ${st.pot}`; syncChips(st.pot); pushRoomAction("poker_end", {}); renderGame(); };
 
-      window.bgDuel = () => { const st=current.state; let dW=0,dB=0; do{dW=Math.floor(Math.random()*6)+1;dB=Math.floor(Math.random()*6)+1;}while(dW===dB); st.dice=[dW,dB];st.diceRot=[-10,12];st.duelDone=true;st.moves=[dW,dB]; if(dW>dB){st.turnIdx=0;setHint(`دوئل: شما (${dW}) برنده شدید.`);}else{st.turnIdx=1;setHint(`دوئل: ربات (${dB}) برنده شد.`);renderGame();setTimeout(bgBotTurn,850);return;} renderGame(); };
-      window.bgRoll = () => { const st=current.state; if(current.ended||st.turnIdx!==0||st.moves.length)return; const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1; st.dice=[d1,d2];st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30];st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2]; if(st.barW>0)st.sel="BAR"; if(!bgHasAnyMove(st,true)){setHint("حرکت مجازی ندارید؛ نوبت ربات.");st.moves=[];st.sel=null;st.turnIdx=1;renderGame();setTimeout(bgBotTurn,850);return;} setHint("");renderGame(); };
-      window.bgBearOff = () => { const st=current.state; if(current.ended||st.turnIdx!==0||st.sel===null)return; const t=bgLegalTargetsForFrom(st,st.sel,true); if(!t.has("OFF"))return; bgApplyMove(st,st.sel,"OFF",t.get("OFF"),true); st.sel=null; finishBgStep(); };
-      window.bgClick = (i) => { const st=current.state; if(current.ended||st.turnIdx!==0||!st.duelDone||!st.moves.length)return; if(st.barW>0){st.sel="BAR";const t=bgLegalTargetsForFrom(st,"BAR",true);if(t.has(i)){bgApplyMove(st,"BAR",i,t.get(i),true);st.sel=st.barW>0?"BAR":null;return finishBgStep();}return setHint("ابتدا مهره Bar را وارد کنید.");} if(st.sel===null){if(st.pts[i]>0){st.sel=i;setHint("");}}else{const t=bgLegalTargetsForFrom(st,st.sel,true);if(t.has(i)){bgApplyMove(st,st.sel,i,t.get(i),true);st.sel=null;return finishBgStep();}st.sel=st.pts[i]>0?i:null;} renderGame(); };
+      window.bgDuel = () => { const st=current.state; let dW=0,dB=0; do{dW=Math.floor(Math.random()*6)+1;dB=Math.floor(Math.random()*6)+1;}while(dW===dB); st.dice=[dW,dB];st.diceRot=[-10,12];st.duelDone=true;st.moves=[dW,dB]; if(dW>dB){st.turnIdx=0;setHint(`دوئل: شما (${dW}) برنده شدید.`);}else{st.turnIdx=1;setHint(`دوئل: ربات (${dB}) برنده شد.`);pushRoomAction("bg_duel", {}); renderGame();setTimeout(bgBotTurn,850);return;} pushRoomAction("bg_duel", {}); renderGame(); };
+      window.bgRoll = () => { const st=current.state; if(current.ended||st.turnIdx!==0||st.moves.length)return; const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1; st.dice=[d1,d2];st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30];st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2]; if(st.barW>0)st.sel="BAR"; if(!bgHasAnyMove(st,true)){setHint("حرکت مجازی ندارید؛ نوبت ربات.");st.moves=[];st.sel=null;st.turnIdx=1;pushRoomAction("bg_roll", {}); renderGame();setTimeout(bgBotTurn,850);return;} setHint("");pushRoomAction("bg_roll", {}); renderGame(); };
+      window.bgBearOff = () => { const st=current.state; if(current.ended||st.turnIdx!==0||st.sel===null)return; const t=bgLegalTargetsForFrom(st,st.sel,true); if(!t.has("OFF"))return; bgApplyMove(st,st.sel,"OFF",t.get("OFF"),true); st.sel=null; pushRoomAction("bg_off", {}); finishBgStep(); };
+      window.bgClick = (i) => { const st=current.state; if(current.ended||st.turnIdx!==0||!st.duelDone||!st.moves.length)return; if(st.barW>0){st.sel="BAR";const t=bgLegalTargetsForFrom(st,"BAR",true);if(t.has(i)){bgApplyMove(st,"BAR",i,t.get(i),true);st.sel=st.barW>0?"BAR":null;pushRoomAction("bg_move", { i });return finishBgStep();}return setHint("ابتدا مهره Bar را وارد کنید.");} if(st.sel===null){if(st.pts[i]>0){st.sel=i;setHint("");}}else{const t=bgLegalTargetsForFrom(st,st.sel,true);if(t.has(i)){bgApplyMove(st,st.sel,i,t.get(i),true);st.sel=null;pushRoomAction("bg_move", { i });return finishBgStep();}st.sel=st.pts[i]>0?i:null;} renderGame(); };
       function finishBgStep() { const st=current.state; if(st.borne>=15){current.ended=true;current.result="🏆 بردید!";syncChips(400);return renderGame();} if(!st.moves.length||!bgHasAnyMove(st,true)){st.moves=[];st.sel=null;st.turnIdx=1;renderGame();setTimeout(bgBotTurn,850);return;} renderGame(); }
       function bgBotTurn() { if(!current||current.ended||current.type!=="backgammon")return; const st=current.state; if(!st.moves.length){const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1;st.dice=[d1,d2];st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];} while(st.moves.length&&bgHasAnyMove(st,false)){let moved=false;if(st.barB>0){const ts=bgLegalTargetsForFrom(st,"BAR",false);if(ts.size){const[to,mIdx]=ts.entries().next().value;bgApplyMove(st,"BAR",to,mIdx,false);moved=true;}}else{for(let i=0;i<24&&!moved;i++)if(st.pts[i]<0){const ts=bgLegalTargetsForFrom(st,i,false);if(ts.size){const e=ts.has("OFF")?["OFF",ts.get("OFF")]:ts.entries().next().value;bgApplyMove(st,i,e[0],e[1],false);moved=true;}}}if(!moved)break;} if(st.botBorne>=15){current.ended=true;current.result="🤖 ربات برد!";return renderGame();} st.moves=[];st.turnIdx=0;setHint("نوبت شماست.");renderGame(); }
 
-      window.chessClick = (r,c) => { const st=current.state; if(current.ended||st.turnIdx!==0)return; if(!st.sel){if(WHITE_PIECES.has(st.board[r][c]))st.sel=[r,c];}else{const[sr,sc]=st.sel;if(isLegalChessMove(st.board,sr,sc,r,c)){st.board[r][c]=st.board[sr][sc];st.board[sr][sc]="";if(st.board[r][c]==="♙"&&r===0)st.board[r][c]="♕";st.sel=null;st.turnIdx=1;const bm=getAllLegalMoves(st.board,false);if(!bm.length){current.ended=true;current.result=isKingInCheck(st.board,false)?"🏆 کیش و مات!":"🤝 پات";return renderGame();}renderGame();setTimeout(()=>{if(!current||current.ended)return;const m=bm[Math.floor(Math.random()*bm.length)];st.board[m[2]][m[3]]=st.board[m[0]][m[1]];st.board[m[0]][m[1]]="";if(st.board[m[2]][m[3]]==="♟"&&m[2]===7)st.board[m[2]][m[3]]="♛";st.turnIdx=0;renderGame();},450);return;}st.sel=WHITE_PIECES.has(st.board[r][c])?[r,c]:null;} renderGame(); };
-      window.chessResign = () => { if(current&&!current.ended){current.ended=true;current.result="🏳️ تسلیم شدید.";renderGame();} };
+      window.chessClick = (r,c) => { const st=current.state; if(current.ended||st.turnIdx!==0)return; if(!st.sel){if(WHITE_PIECES.has(st.board[r][c]))st.sel=[r,c];}else{const[sr,sc]=st.sel;if(isLegalChessMove(st.board,sr,sc,r,c)){st.board[r][c]=st.board[sr][sc];st.board[sr][sc]="";if(st.board[r][c]==="♙"&&r===0)st.board[r][c]="♕";st.sel=null;st.turnIdx=1;const bm=getAllLegalMoves(st.board,false);if(!bm.length){current.ended=true;current.result=isKingInCheck(st.board,false)?"🏆 کیش و مات!":"🤝 پات";pushRoomAction("chess_end", {});return renderGame();}pushRoomAction("chess_move", { sr, sc, r, c });renderGame();setTimeout(()=>{if(!current||current.ended)return;const m=bm[Math.floor(Math.random()*bm.length)];st.board[m[2]][m[3]]=st.board[m[0]][m[1]];st.board[m[0]][m[1]]="";if(st.board[m[2]][m[3]]==="♟"&&m[2]===7)st.board[m[2]][m[3]]="♛";st.turnIdx=0;renderGame();},450);return;}st.sel=WHITE_PIECES.has(st.board[r][c])?[r,c]:null;} renderGame(); };
+      window.chessResign = () => { if(current&&!current.ended){current.ended=true;current.result="🏳️ تسلیم شدید.";pushRoomAction("chess_resign", {});renderGame();} };
 
       document.getElementById("userName").textContent = USER_NAME;
       syncChips(0);
+      pruneExpiredRooms();
+      updateNetBadges();
       document.getElementById("lobbyGrid").innerHTML = GAMES.map(g => `<div class="game-card" data-game="${g.id}"><div style="font-size:24px;">${g.icon}</div><div style="font-size:12px;font-weight:800;">${g.title}</div><div class="muted">${g.capText}</div></div>`).join("");
       document.getElementById("lobbyGrid").addEventListener("click", (e) => {
         const card = e.target.closest("[data-game]");
@@ -923,7 +1013,10 @@
       document.getElementById("joinCodeBtn").addEventListener("click", () => {
         const code = normCode(document.getElementById("joinCodeInput").value);
         if (!code) return setHint("کد اتاق باید ۲ رقم باشد.");
-        startGame(rooms[code]?.type || "dooz", code);
+        pruneExpiredRooms();
+        const existing = rooms[code];
+        if (!existing) return setHint("این کد اتاق ثبت نشده یا منقضی شده؛ ابتدا یک بازی بسازید.");
+        startGame(existing.type, code, existing.cap);
       });
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
@@ -931,11 +1024,13 @@
           const prevStats = current.state.stats || initRpsState(current.seats).stats;
           current.ended = false; current.result = "";
           current.state = { pick: null, botPick: null, turnIdx: 0, stats: prevStats };
+          pushRoomAction("rematch", {});
           return renderGame();
         }
         if (current.type === "hokm") {
           current.ended = false; current.result = "";
           current.state = initHokmHand(current.cap, current.state.hakemIdx ?? 0, current.state.teamPoints || [0,0]);
+          pushRoomAction("rematch", {});
           renderGame();
           if (current.state.turnIdx !== 0) setTimeout(hokmBotStep, 550);
           return;
@@ -945,12 +1040,15 @@
           const nextHakem = st.teamTrickPts[hTeam] >= st.currentBid ? st.hakemIdx : nextCounterClockwise(st.hakemIdx, 4);
           current.ended = false; current.result = "";
           current.state = initShelemJokerHand(4, st.teamScores, 120, nextHakem);
+          pushRoomAction("rematch", {});
           renderGame(); shelemBotBids(); return;
         }
         startGame(current.type, current.code, current.cap);
       });
       document.getElementById("leaveBtn").addEventListener("click", () => {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
+        RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
+        RoomSync.disconnect();
         current = null; setHint("");
         document.getElementById("gameView").classList.add("hidden");
         document.getElementById("lobbyView").classList.remove("hidden");
