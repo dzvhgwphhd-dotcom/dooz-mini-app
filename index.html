@@ -96,7 +96,6 @@
       border: 1px solid rgba(255, 215, 128, 0.55);
       border-radius: 18px; padding: 5px 12px 5px 6px;
     }
-    /* آواتار جدید دیلر خانم با قاب کاملاً کنترل‌شده */
     .dealer-avatar-new {
       position: relative;
       width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0;
@@ -106,60 +105,73 @@
       overflow: hidden;
       box-shadow: 0 4px 12px rgba(0,0,0,0.45);
     }
-    .dealer-hair-back {
-      position: absolute; top: 10px; width: 38px; height: 34px;
-      border-radius: 18px 18px 12px 12px;
-      background: linear-gradient(180deg, #f7d279, #9a6216);
-    }
-    .dealer-shoulders {
-      position: absolute; bottom: -4px; width: 46px; height: 22px;
-      border-radius: 22px 22px 0 0;
-      background: linear-gradient(180deg, #6d28d9, #1e1b4b);
-      border-top: 2px solid #f8fafc;
-    }
-    .dealer-head {
-      position: relative; z-index: 2; top: -4px;
-      width: 26px; height: 30px; border-radius: 14px;
-      background: linear-gradient(180deg, #ffe5d2, #e0a382);
-      border: 1px solid rgba(120,53,15,0.25);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    }
+    .dealer-hair-back { position: absolute; top: 10px; width: 38px; height: 34px; border-radius: 18px 18px 12px 12px; background: linear-gradient(180deg, #f7d279, #9a6216); }
+    .dealer-shoulders { position: absolute; bottom: -4px; width: 46px; height: 22px; border-radius: 22px 22px 0 0; background: linear-gradient(180deg, #6d28d9, #1e1b4b); border-top: 2px solid #f8fafc; }
+    .dealer-head { position: relative; z-index: 2; top: -4px; width: 26px; height: 30px; border-radius: 14px; background: linear-gradient(180deg, #ffe5d2, #e0a382); border: 1px solid rgba(120,53,15,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
     .dealer-eyes { display: flex; gap: 6px; font-size: 6px; line-height: 1; color: #0f172a; font-weight: 900; }
     .dealer-smile { width: 9px; height: 4px; border-radius: 0 0 9px 9px; background: #e11d48; margin-top: 1px; }
-    .dealer-badge-d {
-      position: absolute; bottom: 2px; right: 2px; z-index: 3;
-      font-size: 9px; font-weight: 900; color: #111827; background: #ffd166;
-      padding: 0 4px; border-radius: 5px; line-height: 1.3;
-    }
+    .dealer-badge-d { position: absolute; bottom: 2px; right: 2px; z-index: 3; font-size: 9px; font-weight: 900; color: #111827; background: #ffd166; padding: 0 4px; border-radius: 5px; line-height: 1.3; }
 
-    /* کارت‌های جدید پوکر (کاملاً درون کادر، بدون SVG گوشه‌بریده) */
-    .pk-deck-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; min-height: 98px; align-items: center; }
+    /* گرافیک یکپارچه کارت‌های کارتی (پوکر، حکم، بلک‌جک، شلم) + پشت کارت جذاب */
+    .pk-deck-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 86px; align-items: center; }
     .pk-card {
-      width: 66px; height: 96px; border-radius: 9px;
+      position: relative;
+      width: 60px; height: 88px; border-radius: 9px;
       background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
       border: 2px solid #cbd5e1;
       box-shadow: 0 6px 14px rgba(0,0,0,0.55);
-      padding: 5px 6px;
+      padding: 4px 5px;
       display: flex; flex-direction: column; justify-content: space-between;
-      user-select: none; flex-shrink: 0;
+      user-select: none; flex-shrink: 0; cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
+    .pk-card:hover { transform: translateY(-4px); }
+    .pk-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 16px rgba(0,0,0,0.65); }
+    .pk-card.compact { width: 50px; height: 74px; border-radius: 8px; padding: 3px 4px; }
     .pk-card.back {
-      background: linear-gradient(145deg, #6b1120, #31060e);
+      background:
+        repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 9px),
+        linear-gradient(155deg, #7c1224 0%, #3a0712 60%, #1c0409 100%);
       border-color: #ffd166;
       align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .pk-card.back::before {
+      content: "";
+      position: absolute; inset: 4px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(255, 224, 148, 0.72);
+      pointer-events: none;
     }
     .pk-card.back::after {
-      content: "♦"; color: #ffd166; font-size: 26px;
-      border: 1.5px solid rgba(255,209,102,0.55); border-radius: 6px; padding: 4px 10px;
+      content: "✦";
+      position: relative; z-index: 1;
+      color: #ffd166; font-size: 22px;
+      width: 32px; height: 32px; border-radius: 999px;
+      background: rgba(14, 22, 48, 0.72);
+      border: 1.5px solid rgba(255, 209, 102, 0.85);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 12px rgba(255,209,102,0.35);
     }
     .pk-card.red { color: #c81e2b; }
     .pk-card.blk { color: #0f172a; }
-    .pk-corner { display: flex; flex-direction: column; align-items: center; width: 22px; line-height: 1.02; font-weight: 900; }
+    .pk-corner { display: flex; flex-direction: column; align-items: center; width: 20px; line-height: 1.02; font-weight: 900; }
     .pk-corner.top { align-self: flex-start; }
     .pk-corner.bot { align-self: flex-end; transform: rotate(180deg); }
-    .pk-rank { font-size: 14px; font-family: Arial, sans-serif; }
-    .pk-suit-sm { font-size: 11px; }
-    .pk-center { text-align: center; font-size: 26px; line-height: 1; font-weight: 900; }
+    .pk-rank { font-size: 13px; font-family: Arial, sans-serif; }
+    .pk-suit-sm { font-size: 10px; }
+    .pk-center { text-align: center; font-size: 24px; line-height: 1; font-weight: 900; }
+    .pk-card.compact .pk-rank { font-size: 11px; }
+    .pk-card.compact .pk-center { font-size: 19px; }
+
+    .dealer-draw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; max-width: 340px; }
+    .dealer-draw-slot {
+      background: rgba(6, 14, 26, 0.72);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 12px; padding: 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+    }
+    .dealer-draw-slot.winner { border-color: var(--gold); box-shadow: 0 0 14px rgba(255,209,102,0.35); }
 
     .poker-comm-spot {
       position: relative; z-index: 2;
@@ -174,31 +186,16 @@
       background: linear-gradient(180deg, rgba(2, 10, 7, 0.22) 0%, rgba(1, 5, 4, 0.86) 100%);
       box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.62);
     }
-    .poker-hand-hud {
-      display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center;
-      font-size: 11px; font-weight: 800;
-    }
-    .poker-action-log {
-      width: 100%; max-height: 46px; overflow-y: auto;
-      display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
-      padding: 2px 6px; font-size: 10px; color: #fde68a;
-    }
-    .poker-log-chip {
-      padding: 1px 6px; border-radius: 999px;
-      background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 209, 102, 0.28);
-    }
+    .poker-hand-hud { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 11px; font-weight: 800; }
+    .poker-action-log { width: 100%; max-height: 46px; overflow-y: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; padding: 2px 6px; font-size: 10px; color: #fde68a; }
+    .poker-log-chip { padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 209, 102, 0.28); }
     .poker-controls-dock { width: 100%; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
     .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
     .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 84px; }
     .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 4px 2px; }
-    .svg-card { width: 56px; height: 82px; border-radius: 8px; overflow: hidden; cursor: pointer; user-select: none; flex-shrink: 0; box-shadow: 0 6px 12px rgba(0,0,0,0.48); transition: transform 0.14s ease; }
-    .svg-card:hover { transform: translateY(-5px); }
-    .svg-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 14px rgba(0,0,0,0.6); }
-    .svg-card svg { width: 100%; height: 100%; display: block; }
     .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.88); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
     .trump-btn { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22); background: #162038; color: #f8fafc; font-weight: 900; font-size: 12px; cursor: pointer; }
     .trump-btn.red { color: #ff6b6b; }
-    .trump-btn.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,102,0.45); }
     .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 320px; background: rgba(0,0,0,0.48); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
     .poker-seats { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
@@ -211,22 +208,11 @@
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
 
     .rps-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-    .rps-score-box {
-      background: rgba(255,255,255,0.07); backdrop-filter: blur(8px);
-      border: 1px solid rgba(0,245,212,0.28); border-radius: 11px;
-      padding: 6px 8px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
+    .rps-score-box { background: rgba(255,255,255,0.07); backdrop-filter: blur(8px); border: 1px solid rgba(0,245,212,0.28); border-radius: 11px; padding: 6px 8px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rps-score-box strong { font-size: 14px; color: var(--gold); line-height: 1; }
     .rps-score-sub { font-size: 10px; color: var(--muted); font-weight: 700; }
     .rps-arena { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 18px; }
-    .rps-hand {
-      flex: 1; max-width: 158px; height: 156px; border-radius: 26px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-      background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.2), rgba(8,14,32,0.92));
-      border: 2px solid rgba(0,245,212,0.48); box-shadow: 0 10px 24px rgba(0,0,0,0.42);
-      transition: transform 0.16s ease, border-color 0.16s ease;
-    }
+    .rps-hand { flex: 1; max-width: 158px; height: 156px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.2), rgba(8,14,32,0.92)); border: 2px solid rgba(0,245,212,0.48); box-shadow: 0 10px 24px rgba(0,0,0,0.42); transition: transform 0.16s ease, border-color 0.16s ease; }
     .rps-hand .emoji { font-size: 82px; line-height: 1; }
     .rps-hand.win { border-color: #10b981; transform: scale(1.04); }
     .rps-hand.lose { border-color: #ef4444; opacity: 0.86; }
@@ -580,13 +566,15 @@
         return pts;
       }
 
-      /* رندر جدید کارت‌های پوکر (کاملاً مستقل از طراحی قبلی) */
-      function pokerCardHtml(c, back = false) {
-        if (back) return `<div class="pk-card back"></div>`;
-        const suit = c.slice(-1), rank = c.slice(0, -1);
-        const isRed = suit === "♥" || suit === "♦";
+      /* کارت یکپارچه برای پوکر، حکم، بلک‌جک و شلم + پشت کارت جذاب */
+      function pokerCardHtml(c, back = false, extraClass = "") {
+        if (back) return `<div class="pk-card back ${extraClass}"></div>`;
+        const j = isJoker(c);
+        const suit = j ? "🃏" : c.slice(-1);
+        const rank = c === "🃏JR" ? "JR" : c === "🃏JB" ? "JB" : c.slice(0, -1);
+        const isRed = suit === "♥" || suit === "♦" || c === "🃏JR";
         return `
-          <div class="pk-card ${isRed ? "red" : "blk"}">
+          <div class="pk-card ${isRed ? "red" : "blk"} ${extraClass}">
             <div class="pk-corner top"><span class="pk-rank">${rank}</span><span class="pk-suit-sm">${suit}</span></div>
             <div class="pk-center">${suit}</div>
             <div class="pk-corner bot"><span class="pk-rank">${rank}</span><span class="pk-suit-sm">${suit}</span></div>
@@ -594,7 +582,6 @@
         `;
       }
 
-      /* رندر جدید آواتار دیلر خانم (کاملاً مستقل از طراحی قبلی) */
       function pokerDealerHtml() {
         return `
           <div class="dealer-avatar-new" aria-label="دیلر خانم">
@@ -607,14 +594,6 @@
             <span class="dealer-badge-d">D</span>
           </div>
         `;
-      }
-
-      function cardSvg(c, back = false, extraClass = "") {
-        const cls = `svg-card ${extraClass}`;
-        if (back) return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#5b0f1b" stroke="#f8fafc" stroke-width="3"/><circle cx="50" cy="70" r="22" fill="none" stroke="#ffd166" stroke-width="2.5"/></svg></div>`;
-        const j = isJoker(c), suit = j ? "♠" : c.slice(-1), rank = c === "🃏JR" ? "JR" : c === "🃏JB" ? "JB" : c.slice(0, -1);
-        const col = (suit === "♥" || suit === "♦" || c === "🃏JR") ? "#dc2626" : "#0f172a";
-        return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="22" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="18">${suit}</text><text x="56" y="106" text-anchor="middle" fill="${col}" font-size="56">${suit}</text></svg></div>`;
       }
 
       function chessPieceSvg(p) {
@@ -783,10 +762,32 @@
         else { if (st.pts[to] === 1) { st.pts[to] = -1; st.barW++; } else st.pts[to]--; }
       }
 
-      function initHokmHand(cap, hakemIdx, teamPoints) {
-        const d = newDeck(false), hands = Array.from({ length: cap }, () => sortHand(d.splice(0, 5)));
-        return { cap, phase: "trump", deck: d, hands, hakemIdx, trump: null, leadSuit: null, table: [], tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: hakemIdx, trickNum: 0 };
+      /* حکم: ابتدا پخش یک کارت جلوی هر نفر برای تعیین حاکم اول */
+      function initHokmHand(cap, hakemIdx, teamPoints, skipDraw = false) {
+        const d = newDeck(false);
+        if (!skipDraw && typeof hakemIdx !== "number") {
+          const drawCards = Array.from({ length: cap }, () => d.pop());
+          let bestSeat = 0, bestScore = -1;
+          drawCards.forEach((c, idx) => {
+            const rankScore = (RANK_VAL[c.slice(0, -1)] || 0) * 10 + (3 - (SUIT_ORDER[c.slice(-1)] ?? 3));
+            if (rankScore > bestScore) { bestScore = rankScore; bestSeat = idx; }
+          });
+          return {
+            cap, phase: "draw_hakem", deck: d, drawCards, drawnWinner: bestSeat,
+            hands: Array.from({ length: cap }, () => []),
+            hakemIdx: bestSeat, trump: null, leadSuit: null, table: [],
+            tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: bestSeat, trickNum: 0
+          };
+        }
+        const hIdx = typeof hakemIdx === "number" ? hakemIdx : 0;
+        const hands = Array.from({ length: cap }, () => sortHand(d.splice(0, 5)));
+        return {
+          cap, phase: "trump", deck: d, drawCards: null, drawnWinner: hIdx,
+          hands, hakemIdx: hIdx, trump: null, leadSuit: null, table: [],
+          tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: hIdx, trickNum: 0
+        };
       }
+
       function initShelemJokerHand(cap, teamScores, bidBase, hakemBase) {
         const d = newDeck(true), kitty = sortHand(d.splice(0, 6)), hands = Array.from({ length: cap }, () => sortHand(d.splice(0, 12)));
         const startBidder = hakemBase ?? Math.floor(Math.random() * cap);
@@ -802,11 +803,7 @@
         const stacks = Array(cap).fill(15000), bets = Array(cap).fill(0), folded = Array(cap).fill(false), allIn = Array(cap).fill(false), acted = Array(cap).fill(false);
         const pay = (idx, amt) => { const actual = Math.min(stacks[idx], amt); stacks[idx] -= actual; bets[idx] += actual; if (stacks[idx] === 0) allIn[idx] = true; return actual; };
         const pot = pay(sbIdx, sb) + pay(bbIdx, bb), firstTurn = cap === 2 ? sbIdx : (bbIdx + 1) % cap;
-        return {
-          deck: d, hands, fullBoard, comm: [], pot, stacks, bets, currentBet: bb, minRaise: bb,
-          folded, allIn, acted, raiseAmt: 500, stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn,
-          showdownScores: null, lastAction: `بلایندها (${sb}/${bb}) گذاشته شدند.`, actionLog: [`${sb}/${bb} بلایند`]
-        };
+        return { deck: d, hands, fullBoard, comm: [], pot, stacks, bets, currentBet: bb, minRaise: bb, folded, allIn, acted, raiseAmt: 500, stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn, showdownScores: null, lastAction: `بلایندها (${sb}/${bb}) گذاشته شدند.`, actionLog: [`${sb}/${bb} بلایند`] };
       }
 
       function makeGameState(type, cap) {
@@ -815,7 +812,7 @@
         if (type === "bj") { const d = newDeck(false); return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 }; }
         if (type === "rps") return initRpsState(seats);
         if (type === "billiard") { const W = 410, H = 255; return { W, H, r: 9.5, cue: { x: W * 0.22, y: H * 0.5, vx: 0, vy: 0, potted: false }, balls: makeRackBalls(W, H), aimAngle: 0, pull: 22, moving: false, scratch: false, score: 0, botScore: 0, turnIdx: 0 }; }
-        if (type === "hokm") return initHokmHand(cap, Math.floor(Math.random() * cap), [0, 0]);
+        if (type === "hokm") return initHokmHand(cap, null, [0, 0], false);
         if (type === "shelem") return initShelemJokerHand(4, [0, 0], 120, null);
         if (type === "poker") return initPokerState(cap, 0);
         if (type === "backgammon") {
@@ -871,7 +868,7 @@
           stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${st.board.map((v,i)=>`<button class="ttt-cell ${v==="X"?"x":v==="O"?"o":""}" onclick="doozMove(${i})">${v}</button>`).join("")}</div></div>`;
         } else if (g.type === "bj") {
           const myHand = st.hands[0] || [];
-          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="cards-row">${st.dealer.map((c,i)=>cardSvg(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="hand-scroll">${myHand.map(c=>cardSvg(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
+          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
         } else if (g.type === "rps") {
           const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
           if (!st.stats) st.stats = initRpsState(g.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -884,9 +881,20 @@
           stage.innerHTML = `<div class="glass pool-wrap" style="padding:10px;"><div class="row-center" style="margin-bottom:8px;"><span class="pill">امتیاز: ${st.score}</span><span class="seat-chip">حریف: ${st.botScore}</span><span class="muted">باقی‌مانده: ${st.balls.filter(b=>!b.potted).length}</span></div><canvas id="poolCanvas" width="${st.W}" height="${st.H}"></canvas><div class="raise-bar" style="margin:8px auto 6px;"><span class="muted">قدرت:</span><input id="poolPowerRange" type="range" min="10" max="62" value="${st.pull}" oninput="setPoolPower(this.value)" /><span class="pill" id="poolPowerVal">${Math.round((st.pull/62)*100)}%</span></div><div class="row-center"><button class="btn" onclick="nudgeAim(-0.06)">↺ چرخش دقیق</button><button class="btn" onclick="nudgeAim(0.06)">↻ چرخش دقیق</button><button class="btn btn-cyan" onclick="shootCue()">🎱 ضربه</button></div></div>`;
           bindPoolCanvas(); drawPool();
         } else if (g.type === "hokm") {
-          const myHand = st.hands[g.mySeat] || st.hands[0] || [], needTrump = st.phase === "trump" && st.hakemIdx === g.mySeat;
-          const picker = needTrump ? `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="hokmChooseTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>` : "";
-          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"در انتظار حاکم"} • دست ${st.trickNum+1}/13</div><div class="muted">دست‌ها: تیم شما ${st.tricksWon[0]} | حریف ${st.tricksWon[1]} • کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}</div></div><div class="cards-row">${st.table.map(x=>cardSvg(x.card)).join("")||`<span class="muted">زمین خالی است</span>`}</div><div class="table-zone">${picker}<div class="hand-scroll">${myHand.map((c,i)=>`<div onclick="hokmPlay(${i})">${cardSvg(c)}</div>`).join("")}</div></div></div>`;
+          if (st.phase === "draw_hakem") {
+            const slots = (st.drawCards || []).map((c, idx) => `
+              <div class="dealer-draw-slot ${idx === st.drawnWinner ? "winner" : ""}">
+                <div class="muted">${g.seats[idx]}${idx === st.drawnWinner ? " • حاکم اول" : ""}</div>
+                ${pokerCardHtml(c, false, "compact")}
+              </div>
+            `).join("");
+            stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">قرعه‌کشی حاکم اول توسط دیلر</div><div class="muted">بالاترین کارت حاکم می‌شود: ${g.seats[st.drawnWinner]}</div></div><div class="dealer-draw-grid">${slots}</div><div class="row-center"><button class="btn btn-ok" onclick="hokmConfirmDraw()">🃏 پخش ۵ کارت و انتخاب حکم</button></div></div>`;
+          } else {
+            const myHand = st.hands[g.mySeat] || st.hands[0] || [], needTrump = st.phase === "trump" && st.hakemIdx === g.mySeat;
+            const picker = needTrump ? `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="hokmChooseTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>` : "";
+            const oppBacks = g.seats.map((name, i) => i === g.mySeat ? "" : `<span class="seat-chip">${name}: ${st.hands[i]?.length || 0} کارت ${pokerCardHtml("", true, "compact")}</span>`).join("");
+            stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"در انتظار حاکم"} • دست ${st.trickNum+1}/13</div><div class="muted">دست‌ها: تیم شما ${st.tricksWon[0]} | حریف ${st.tricksWon[1]} • کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}</div><div class="row-center" style="margin-top:4px;">${oppBacks}</div></div><div class="pk-deck-row">${st.table.map(x=>pokerCardHtml(x.card)).join("")||`<span class="muted">زمین خالی است</span>`}</div><div class="table-zone">${picker}<div class="pk-deck-row">${myHand.map((c,i)=>`<div onclick="hokmPlay(${i})">${pokerCardHtml(c)}</div>`).join("")}</div></div></div>`;
+          }
         } else if (g.type === "shelem") {
           const myHand = st.hands[g.mySeat] || st.hands[0] || [];
           let controls = "";
@@ -895,7 +903,7 @@
             controls = `<div class="trump-picker"><button class="btn btn-ok" onclick="shelemBidAction('raise')">خواندن ${nextBid}</button><button class="btn btn-pink" onclick="shelemBidAction('shelem')">شلم (۲۰۰)</button>${st.highestBidder!==g.mySeat?`<button class="btn btn-cyan" onclick="shelemBidAction('sarshelem')">سرشلم</button>`:""}<button class="btn" onclick="shelemBidAction('pass')">پاس</button></div>`;
           } else if (st.phase === "kitty" && st.hakemIdx === g.mySeat) controls = `<div class="trump-picker"><span class="muted">۶ کارت برای خواباندن (${st.discardSel.length}/6)</span><button class="btn btn-ok" onclick="shelemConfirmDiscard()" ${st.discardSel.length!==6?"disabled":""}>تایید</button></div>`;
           else if (st.phase === "trump" && st.hakemIdx === g.mySeat) controls = `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="shelemPickTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>`;
-          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">ادعا: ${st.shelemCalled?"شلم":String(st.currentBid)} • حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"—"} • هدف: ${st.goal}</div><div class="muted">کل: ${st.teamScores[0]} - ${st.teamScores[1]} • دست: ${st.teamTrickPts[0]} - ${st.teamTrickPts[1]}</div></div><div class="cards-row">${st.table.map(x=>cardSvg(x.card)).join("")||`<span class="muted">${st.kittyVisible?"زمین ۶ برگی (نمایشی)":"زمین خالی است"}</span>`}</div><div class="table-zone">${controls}<div class="hand-scroll">${myHand.map((c,i)=>`<div onclick="shelemCardClick(${i})">${cardSvg(c,false,st.discardSel.includes(i)?"selected-drop":"")}</div>`).join("")}</div></div></div>`;
+          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">ادعا: ${st.shelemCalled?"شلم":String(st.currentBid)} • حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"—"} • هدف: ${st.goal}</div><div class="muted">کل: ${st.teamScores[0]} - ${st.teamScores[1]} • دست: ${st.teamTrickPts[0]} - ${st.teamTrickPts[1]}</div></div><div class="pk-deck-row">${st.table.map(x=>pokerCardHtml(x.card)).join("")||`<span class="muted">${st.kittyVisible?"زمین ۶ برگی (نمایشی)":"زمین خالی است"}</span>`}</div><div class="table-zone">${controls}<div class="pk-deck-row">${myHand.map((c,i)=>`<div onclick="shelemCardClick(${i})">${pokerCardHtml(c,false,st.discardSel.includes(i)?"selected-drop":"")}</div>`).join("")}</div></div></div>`;
         } else if (g.type === "poker") {
           const seat = g.mySeat, toCall = Math.max(0, (st.currentBet || 0) - (st.bets[seat] || 0)), myTurn = isMyTurn(), showAllHands = g.ended || st.stage === "Showdown";
           const myCards = st.hands[seat] || st.hands[0] || [], myEval = evalPokerHand([...myCards, ...st.comm]);
@@ -951,9 +959,20 @@
         }
       }
 
+      /* حکم */
+      window.hokmConfirmDraw = () => {
+        if (!current || current.type !== "hokm" || current.state.phase !== "draw_hakem") return;
+        const st = current.state, hakemIdx = st.drawnWinner ?? 0;
+        const nextSt = initHokmHand(current.cap, hakemIdx, st.teamPoints || [0, 0], true);
+        current.state = nextSt;
+        pushRoomAction("hokm_draw_done", {});
+        renderGame();
+        if (!hasHumanOpponent() && nextSt.turnIdx !== 0) setTimeout(hokmBotStep, 550);
+      };
       function hokmBotStep() {
         if (!current || current.ended || current.type !== "hokm" || hasHumanOpponent()) return;
         const st = current.state;
+        if (st.phase === "draw_hakem") return;
         if (st.phase === "trump") { if (st.turnIdx === 0) return; st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame(); if (st.turnIdx !== 0) setTimeout(hokmBotStep, 550); return; }
         if (st.turnIdx === 0) return;
         const hand = st.hands[st.turnIdx]; let cIdx = 0;
@@ -967,15 +986,28 @@
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
         const winTeam = teamOf(best.idx, current.cap); st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null;
         if (st.tricksWon[0] >= 7 || st.tricksWon[1] >= 7) {
-          const champ = st.tricksWon[0] >= 7 ? 0 : 1; st.teamPoints[champ]++; current.ended = true;
-          current.result = champ === 0 ? "🏆 تیم شما به ۷ دست رسید!" : "🤖 تیم حریف به ۷ دست رسید!";
-          if (teamOf(current.mySeat, current.cap) === champ) syncChips(500);
+          const champ = st.tricksWon[0] >= 7 ? 0 : 1, loser = 1 - champ;
+          const hokmSar = st.tricksWon[loser] === 0;
+          const ptsGain = hokmSar ? 2 : 1;
+          st.teamPoints[champ] += ptsGain; current.ended = true;
+          current.result = champ === 0
+            ? (hokmSar ? "🏆 حکم سر! تیم شما ۲ امتیاز گرفت!" : "🏆 تیم شما به ۷ دست رسید!")
+            : (hokmSar ? "🤖 حکم سر! تیم حریف ۲ امتیاز گرفت!" : "🤖 تیم حریف به ۷ دست رسید!");
+          if (teamOf(current.mySeat, current.cap) === champ) syncChips(hokmSar ? 1000 : 500);
           st.hakemIdx = champ; pushRoomAction("hokm_end", {}); return renderGame();
         }
         st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
         if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
       }
-      window.hokmChooseTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return; st.trump = s; st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("hokm_trump", { s }); renderGame(); };
+      window.hokmChooseTrump = (s) => {
+        const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
+        st.trump = s;
+        for (let i = 0; i < current.cap; i++) {
+          const need = Math.max(0, 13 - st.hands[i].length);
+          if (need > 0) st.hands[i] = sortHand([...st.hands[i], ...st.deck.splice(0, need)]);
+        }
+        st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("hokm_trump", { s }); renderGame();
+      };
       window.hokmPlay = (i) => {
         const st = current.state; if (current.ended || st.phase !== "play" || !isMyTurn()) return;
         const seat = current.mySeat, hand = st.hands[seat], card = hand[i], suit = card.slice(-1);
@@ -986,6 +1018,7 @@
         if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 500);
       };
 
+      /* شلم جوکر */
       function shelemBotBids() {
         if (hasHumanOpponent()) return;
         const st = current.state; let guard = 0;
@@ -1367,7 +1400,7 @@
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         if (current.type === "rps") return window.rpsNextRound();
         if (current.type === "poker") { const nextDealer = ((current.state.dealerIdx ?? 0) + 1) % current.cap; current.ended = false; current.result = ""; current.state = initPokerState(current.cap, nextDealer); pushRoomAction("rematch", {}); renderGame(); schedulePokerBotIfNeeded(); return; }
-        if (current.type === "hokm") { current.ended = false; current.result = ""; current.state = initHokmHand(current.cap, current.state.hakemIdx ?? 0, current.state.teamPoints || [0,0]); pushRoomAction("rematch", {}); renderGame(); if (!hasHumanOpponent() && current.state.turnIdx !== 0) setTimeout(hokmBotStep, 550); return; }
+        if (current.type === "hokm") { current.ended = false; current.result = ""; current.state = initHokmHand(current.cap, current.state.hakemIdx ?? 0, current.state.teamPoints || [0,0], true); pushRoomAction("rematch", {}); renderGame(); if (!hasHumanOpponent() && current.state.turnIdx !== 0) setTimeout(hokmBotStep, 550); return; }
         if (current.type === "shelem") { const st = current.state, hTeam = teamOf(st.hakemIdx, 4); const nextHakem = st.teamTrickPts[hTeam] >= st.currentBid ? st.hakemIdx : nextCounterClockwise(st.hakemIdx, 4); current.ended = false; current.result = ""; current.state = initShelemJokerHand(4, st.teamScores, 120, nextHakem); pushRoomAction("rematch", {}); renderGame(); shelemBotBids(); return; }
         const fresh = makeGameState(current.type, current.cap); if (current.type === "rps" && current.state.stats) fresh.stats = current.state.stats;
         current.ended = false; current.result = ""; current.state = fresh;
