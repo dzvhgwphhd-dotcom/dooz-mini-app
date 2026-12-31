@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مینی‌اپ بازی‌ها — نسخه پایدار</title>
+  <title>مینی‌اپ بازی‌ها — نسخه یکپارچه</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -78,6 +78,10 @@
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
 
+    /* سنگ‌کاغذ‌قیچی (به‌روزرسانی‌شده) */
+    .rps-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .rps-score-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; padding: 8px; text-align: center; font-size: 11px; font-weight: 800; }
+    .rps-score-box strong { display: block; font-size: 16px; color: var(--gold); margin-top: 2px; }
     .rps-arena { display: flex; justify-content: space-around; align-items: center; gap: 10px; margin: 12px 0 16px; }
     .rps-hand { width: 118px; height: 118px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), rgba(8,14,32,0.9)); border: 2px solid rgba(0,245,212,0.45); }
     .rps-hand .emoji { font-size: 62px; line-height: 1; }
@@ -88,6 +92,7 @@
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
     #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; cursor: crosshair; }
 
+    /* شطرنج (قفل و دست‌نخورده) */
     .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #5c3216, #2d1607); border: 3px solid #c38c52; }
     .chess-board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; margin: 0 auto; border: 3px solid #deb887; border-radius: 6px; overflow: hidden; }
     .chess-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%; }
@@ -104,6 +109,7 @@
     .sq-coord.r { top: 2px; left: 3px; color: #3d210e; }
     .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
 
+    /* تخته نرد */
     .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; }
     .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px; }
     .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 10px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; }
@@ -127,7 +133,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی (۹ بازی)</strong>
-          <span class="muted" style="color:#6ee7b7;">حکم و شلم جوکر کامل</span>
+          <span class="muted" style="color:#6ee7b7;">شطرنج قفل • RPS به‌روز</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -226,7 +232,6 @@
         const el = document.getElementById("hintBox");
         if (el) el.textContent = msg;
       }
-
       function nextCounterClockwise(idx, n) { return (idx + n - 1) % n; }
       function teamOf(idx, cap) { return cap === 4 ? (idx % 2) : idx; }
 
@@ -283,7 +288,6 @@
         }
         return pts;
       }
-
       function cardSvg(c, back = false, extraClass = "") {
         const cls = `svg-card ${extraClass}`;
         if (back) {
@@ -296,7 +300,6 @@
         const col = red ? "#d61f26" : "#111827";
         return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="22" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="18">${suit}</text><text x="56" y="106" text-anchor="middle" fill="${col}" font-size="56">${suit}</text></svg></div>`;
       }
-
       function chessPieceSvg(p) {
         if (!p) return "";
         const isW = WHITE_PIECES.has(p);
@@ -315,7 +318,6 @@
         };
         return `<svg viewBox="0 0 50 48">${defs}${shapes[type]}<ellipse cx="25" cy="41.5" rx="14" ry="3.2" fill="url(#${id})" stroke="${stroke}" stroke-width="1.8"/></svg>`;
       }
-
       function bjTotal(hand) {
         let t = 0, aces = 0;
         for (const c of hand) {
@@ -358,7 +360,7 @@
         return balls;
       }
 
-      /* شطرنج */
+      /* شطرنج (قفل و دست‌نخورده) */
       function isPseudoLegal(board, sr, sc, r, c) {
         if (sr === r && sc === c) return false;
         const p = board[sr][sc], t = board[r][c];
@@ -465,12 +467,23 @@
         const startBidder = hakemBase ?? Math.floor(Math.random() * cap);
         return { cap, phase: "bid", currentBid: bidBase || 120, highestBidder: startBidder, shelemCalled: false, sarshelemBy: null, passed: Array(cap).fill(false), bidTurn: startBidder, hakemIdx: startBidder, trump: null, kitty, kittyVisible: false, discardSel: [], leadSuit: null, table: [], teamTrickPts: [0, 0], teamTricksCount: [0, 0], teamScores: teamScores || [0, 0], turnIdx: startBidder, trickNum: 0, goal: 1400, minBid: 120, handPts: 200 };
       }
+      function initRpsState(seats) {
+        const p0 = (seats && seats[0]) || USER_NAME;
+        const p1 = (seats && seats[1]) || "حریف";
+        return {
+          pick: null, botPick: null, turnIdx: 0,
+          stats: [
+            { name: p0, wins: 0, losses: 0, draws: 0 },
+            { name: p1, wins: 0, losses: 0, draws: 0 }
+          ]
+        };
+      }
 
       function makeGameState(type, cap) {
         const seats = buildSeats(cap);
         if (type === "dooz") return { board: Array(9).fill(""), turnIdx: 0 };
         if (type === "bj") { const d = newDeck(false); return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 }; }
-        if (type === "rps") return { pick: null, botPick: null, turnIdx: 0 };
+        if (type === "rps") return initRpsState(seats);
         if (type === "billiard") { const W = 410, H = 255; return { W, H, r: 9.5, cue: { x: W * 0.22, y: H * 0.5, vx: 0, vy: 0, potted: false }, balls: makeRackBalls(W, H), aimAngle: 0, pull: 22, moving: false, scratch: false, score: 0, botScore: 0, turnIdx: 0 }; }
         if (type === "hokm") return initHokmHand(cap, Math.floor(Math.random() * cap), [0, 0]);
         if (type === "shelem") return initShelemJokerHand(4, [0, 0], 120, null);
@@ -526,10 +539,28 @@
           const myHand = st.hands[0] || [];
           stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="cards-row">${st.dealer.map((c,i)=>cardSvg(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="hand-scroll">${myHand.map(c=>cardSvg(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
         } else if (g.type === "rps") {
-          const beats = { rock:"scissors", paper:"rock", scissors:"paper" };
-          const mc = st.pick&&st.botPick?(st.pick===st.botPick?"":beats[st.pick]===st.botPick?"win":"lose"):"";
-          const bc = st.pick&&st.botPick?(st.pick===st.botPick?"":beats[st.pick]===st.botPick?"win":"lose"):"";
-          stage.innerHTML = `<div class="glass" style="padding:18px;text-align:center;"><div class="rps-arena"><div class="rps-hand ${mc}"><div class="emoji">${st.pick?RPS_FA[st.pick].split(" ")[0]:"🤜"}</div><div class="muted">شما</div></div><div class="pill">VS</div><div class="rps-hand ${bc}"><div class="emoji">${st.botPick?RPS_FA[st.botPick].split(" ")[0]:"🤛"}</div><div class="muted">حریف</div></div></div><div class="row-center"><button class="btn btn-cyan rps-btn" onclick="rpsAct('rock')">✊ سنگ</button><button class="btn btn-cyan rps-btn" onclick="rpsAct('paper')">✋ کاغذ</button><button class="btn btn-cyan rps-btn" onclick="rpsAct('scissors')">✌️ قیچی</button></div></div>`;
+          const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+          if (!st.stats) st.stats = initRpsState(g.seats).stats;
+          const p0 = st.stats[0].name, p1 = st.stats[1].name;
+          const mc = st.pick && st.botPick ? (st.pick === st.botPick ? "" : beats[st.pick] === st.botPick ? "win" : "lose") : "";
+          const bc = st.pick && st.botPick ? (st.pick === st.botPick ? "" : beats[st.pick] === st.botPick ? "win" : "lose") : "";
+          stage.innerHTML = `<div class="glass" style="padding:18px;text-align:center;">
+            <div class="rps-scores">
+              <div class="rps-score-box">${p0} — برد<strong>${st.stats[0].wins}</strong><span class="muted">باخت: ${st.stats[0].losses}</span></div>
+              <div class="rps-score-box">مساوی<strong>${st.stats[0].draws}</strong><span class="muted">تا خروج</span></div>
+              <div class="rps-score-box">${p1} — برد<strong>${st.stats[1].wins}</strong><span class="muted">باخت: ${st.stats[1].losses}</span></div>
+            </div>
+            <div class="rps-arena">
+              <div class="rps-hand ${mc}"><div class="emoji">${st.pick ? RPS_FA[st.pick].split(" ")[0] : "🤜"}</div><div class="muted">${p0}</div></div>
+              <div class="pill">VS</div>
+              <div class="rps-hand ${bc}"><div class="emoji">${st.botPick ? RPS_FA[st.botPick].split(" ")[0] : "🤛"}</div><div class="muted">${p1}</div></div>
+            </div>
+            <div class="row-center">
+              <button class="btn btn-cyan rps-btn" onclick="rpsAct('rock')">✊ سنگ</button>
+              <button class="btn btn-cyan rps-btn" onclick="rpsAct('paper')">✋ کاغذ</button>
+              <button class="btn btn-cyan rps-btn" onclick="rpsAct('scissors')">✌️ قیچی</button>
+            </div>
+          </div>`;
         } else if (g.type === "billiard") {
           stage.innerHTML = `<div class="glass pool-wrap" style="padding:10px;"><div class="row-center" style="margin-bottom:8px;"><span class="pill">امتیاز: ${st.score}</span><span class="seat-chip">حریف: ${st.botScore}</span><span class="muted">باقی‌مانده: ${st.balls.filter(b=>!b.potted).length}</span></div><canvas id="poolCanvas" width="${st.W}" height="${st.H}"></canvas><div class="raise-bar" style="margin:8px auto 6px;"><span class="muted">قدرت:</span><input id="poolPowerRange" type="range" min="10" max="62" value="${st.pull}" oninput="setPoolPower(this.value)" /><span class="pill" id="poolPowerVal">${Math.round((st.pull/62)*100)}%</span></div><div class="row-center"><button class="btn" onclick="nudgeAim(-0.06)">↺ چرخش دقیق</button><button class="btn" onclick="nudgeAim(0.06)">↻ چرخش دقیق</button><button class="btn btn-cyan" onclick="shootCue()">🎱 ضربه</button></div></div>`;
           bindPoolCanvas(); drawPool();
@@ -799,7 +830,18 @@
 
       window.doozMove = (i) => { const st=current.state; if(current.ended||st.board[i])return; st.board[i]="X"; const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; const win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m); if(win("X")){current.ended=true;current.result="🏆 بردید!";syncChips(200);}else{const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0);if(e.length)st.board[e[Math.floor(Math.random()*e.length)]]="O";if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}} renderGame(); };
       window.bjAct = (act) => { const st=current.state; if(current.ended)return; if(act==="hit"||act==="double"){if(act==="double"){st.bet*=2;syncChips(-250);}st.hands[0].push(st.deck.pop()||"A♠");if(bjTotal(st.hands[0])>21){st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!";renderGame();return;}if(act!=="double"){renderGame();return;}} st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦"); const m=bjTotal(st.hands[0]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`; if(b>21||m>b)syncChips(st.bet*2); renderGame(); };
-      window.rpsAct = (p) => { const opts=["rock","paper","scissors"],beats={rock:"scissors",paper:"rock",scissors:"paper"},b=opts[Math.floor(Math.random()*3)]; current.state.pick=p;current.state.botPick=b; current.result=p===b?"🤝 مساوی":beats[p]===b?"🏆 بردید!":"🤖 حریف برد!"; if(beats[p]===b)syncChips(150); renderGame(); };
+      window.rpsAct = (p) => {
+        if (!current || current.type !== "rps") return;
+        const st = current.state;
+        if (!st.stats) st.stats = initRpsState(current.seats).stats;
+        const opts = ["rock", "paper", "scissors"], beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+        const b = opts[Math.floor(Math.random() * 3)];
+        st.pick = p; st.botPick = b;
+        if (p === b) { st.stats[0].draws++; st.stats[1].draws++; current.result = "🤝 مساوی"; }
+        else if (beats[p] === b) { st.stats[0].wins++; st.stats[1].losses++; current.result = `🏆 ${st.stats[0].name} برد!`; syncChips(150); }
+        else { st.stats[1].wins++; st.stats[0].losses++; current.result = `🤖 ${st.stats[1].name} برد!`; }
+        renderGame();
+      };
       window.updatePokerRaise = (v) => { current.state.raiseAmt=Number(v); const el=document.getElementById("pokerRaiseVal"); if(el)el.textContent=String(v); };
       window.pokerAct = (act) => { const st=current.state; if(current.ended)return; if(act==="fold"){current.ended=true;current.result="🏳️ فولد کردید.";renderGame();return;} st.pot+=act==="raise"?(st.raiseAmt||200)*current.cap:150*current.cap; if(st.comm.length<5){st.comm.push(st.deck.pop()||"K♥");st.stage=st.comm.length===4?"Turn":"River";renderGame();return;} const my=evalPokerHand([...st.hands[0],...st.comm]); current.ended=true; current.result=`🏆 پایان (${my.name}) • پات ${st.pot}`; syncChips(st.pot); renderGame(); };
 
@@ -827,6 +869,12 @@
       });
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
+        if (current.type === "rps") {
+          const prevStats = current.state.stats || initRpsState(current.seats).stats;
+          current.ended = false; current.result = "";
+          current.state = { pick: null, botPick: null, turnIdx: 0, stats: prevStats };
+          return renderGame();
+        }
         if (current.type === "hokm") {
           current.ended = false; current.result = "";
           current.state = initHokmHand(current.cap, current.state.hakemIdx ?? 0, current.state.teamPoints || [0,0]);
