@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="3.0.0",
+    version="3.1.1",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -29,18 +29,19 @@ TARGET_SHELEM_SCORE = 1200
 
 # ترتیب و نام دقیق بازی‌ها (فقط فارسی)
 GAMES: List[dict] = [
-    {"id": "pool8", "title": "بیلیارد", "mode": "2p", "icon": "🎱", "cat": "arcade"},
-    {"id": "ttt", "title": "دوز", "mode": "2p", "icon": "❌", "cat": "board"},
-    {"id": "rps", "title": "سنگ کاغذ قیچی", "mode": "2p", "icon": "✌️", "cat": "arcade"},
-    {"id": "hokm", "title": "حکم", "mode": "4p", "icon": "♠️", "cat": "card"},
-    {"id": "shelem", "title": "شلم", "mode": "4p", "icon": "🃏", "cat": "card"},
-    {"id": "blackjack", "title": "۲۱بلک جک", "mode": "solo_table", "icon": "🂡", "cat": "card"},
-    {"id": "poker", "title": "پوکر", "mode": "multi", "icon": "🪙", "cat": "card"},
-    {"id": "backgammon", "title": "تخته نرد", "mode": "2p", "icon": "🎲", "cat": "board"},
-    {"id": "chess", "title": "شطرنج", "mode": "2p", "icon": "♟️", "cat": "board"},
+    {"id": "pool8", "title": "بیلیارد", "min_p": 1, "max_p": 2, "icon": "🎱", "cat": "arcade"},
+    {"id": "ttt", "title": "دوز", "min_p": 1, "max_p": 2, "icon": "❌", "cat": "board"},
+    {"id": "rps", "title": "سنگ کاغذ قیچی", "min_p": 1, "max_p": 2, "icon": "✌️", "cat": "arcade"},
+    {"id": "hokm", "title": "حکم", "min_p": 1, "max_p": 4, "icon": "♠️", "cat": "card"},
+    {"id": "shelem", "title": "شلم", "min_p": 1, "max_p": 4, "icon": "🃏", "cat": "card"},
+    {"id": "blackjack", "title": "۲۱بلک جک", "min_p": 1, "max_p": 5, "icon": "🂡", "cat": "card"},
+    {"id": "poker", "title": "پوکر", "min_p": 1, "max_p": 5, "icon": "🪙", "cat": "card"},
+    {"id": "backgammon", "title": "تخته نرد", "min_p": 1, "max_p": 2, "icon": "🎲", "cat": "board"},
+    {"id": "chess", "title": "شطرنج", "min_p": 1, "max_p": 2, "icon": "♟️", "cat": "board"},
 ]
 
-VALID_GAME_IDS = {g["id"] for g in GAMES}
+GAME_CAPACITY: Dict[str, int] = {g["id"]: g["max_p"] for g in GAMES}
+VALID_GAME_IDS = set(GAME_CAPACITY.keys())
 DB_PATH = os.environ.get("GAMES_DB_PATH", "games_state.json")
 
 DB: dict = {"users": {}, "rooms": {}, "games": {}}
@@ -106,9 +107,17 @@ def ensure_user(uid: int, name: Optional[str] = None) -> dict:
     return user
 
 
+def is_bot_uid(uid: int) -> bool:
+    return uid < 0
+
+
+def bot_name_for_uid(uid: int) -> str:
+    return f"ربات {abs(int(uid))}"
+
+
 def get_user_display_name(uid: int, game: Optional[dict] = None) -> str:
-    if uid == -1:
-        return "بات"
+    if is_bot_uid(uid):
+        return bot_name_for_uid(uid)
     if game and isinstance(game.get("players_info"), dict):
         info = game["players_info"].get(str(uid))
         if info and info.get("name"):
@@ -117,25 +126,33 @@ def get_user_display_name(uid: int, game: Optional[dict] = None) -> str:
     return user["name"] if (user and user.get("name")) else f"کاربر {uid}"
 
 
+def max_players_for_game(game_id: str) -> int:
+    return GAME_CAPACITY.get(game_id, 2)
+
+
+def build_seats_with_bots(game_id: str, online_uids: List[int]) -> List[int]:
+    cap = max_players_for_game(game_id)
+    humans: List[int] = []
+    for u in online_uids:
+        if not is_bot_uid(u) and u not in humans:
+            humans.append(u)
+    humans = humans[:cap]
+    seats = list(humans)
+    bot_slot = 1
+    while len(seats) < cap:
+        seats.append(-bot_slot)
+        bot_slot += 1
+    return seats
+
+
 def generate_two_digit_room_code() -> str:
     used = set(DB["rooms"].keys())
     candidates = [str(c) for c in range(10, 100) if str(c) not in used]
     if candidates:
         return random.choice(candidates)
-    # اگر همه کدهای دو رقمی پر شده بودند، قدیمی‌ترین اتاق را آزاد می‌کنیم
     oldest_code = next(iter(DB["rooms"].keys()))
     DB["rooms"].pop(oldest_code, None)
     return oldest_code
-
-
-def max_players_for_game(game_id: str) -> int:
-    if game_id in ("hokm", "shelem"):
-        return 4
-    if game_id == "blackjack":
-        return 1
-    if game_id == "poker":
-        return 6
-    return 2
 
 
 SUITS = ["S", "H", "D", "C"]
@@ -182,20 +199,34 @@ def sort_hand(cards: List[str], trump: Optional[str] = None) -> List[str]:
 
 
 def finish_stats(game: dict, winner_uid: Optional[int], draw: bool = False) -> None:
-    pids = [p for p in game.get("player_ids", []) if p != -1]
+    pids = [p for p in game.get("player_ids", []) if not is_bot_uid(p)]
     if draw:
         for pid in pids:
             ensure_user(pid)["draws"] += 1
         return
-    if winner_uid is not None and winner_uid != -1:
+    if winner_uid is not None and not is_bot_uid(winner_uid):
         ensure_user(winner_uid)["wins"] += 1
         for pid in pids:
             if pid != winner_uid:
                 ensure_user(pid)["losses"] += 1
 
 
+def _build_players_info(player_ids: List[int], existing: Optional[dict] = None) -> dict:
+    info: dict = dict(existing or {})
+    for p in player_ids:
+        k = str(p)
+        if is_bot_uid(p):
+            info[k] = {"uid": p, "name": bot_name_for_uid(p), "chips": STARTING_CHIPS, "is_bot": True}
+        else:
+            u = ensure_user(p)
+            info[k] = {"uid": p, "name": u["name"], "chips": u["chips"], "is_bot": False}
+    return info
+
+
 # ------------------ ۱. بیلیارد ------------------
-def init_pool8_state(p1: int, p2: int = -1) -> dict:
+def init_pool8_state(pids: List[int]) -> dict:
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     balls = [{"id": 0, "group": "cue", "pocketed": False}]
     for b in range(1, 16):
         balls.append(
@@ -217,9 +248,10 @@ def init_pool8_state(p1: int, p2: int = -1) -> dict:
 
 def apply_pool8_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    p1, p2 = pids[0], pids[1] if len(pids) > 1 else -1
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     if action == "rematch":
-        game["state"] = init_pool8_state(p1, p2)
+        game["state"] = init_pool8_state(pids)
         game["turn"], game["ended"], game["result_text"] = p1, False, ""
         return
     if game.get("ended"):
@@ -232,23 +264,20 @@ def apply_pool8_move(game: dict, uid: int, action: str) -> None:
         power = float(parts[1]) if len(parts) > 1 and parts[1] else 0.65
         st["last_shot"] = {"by": uid, "angle": angle, "power": power, "seq": int(time.time() * 1000)}
         remaining = [b for b in st["balls"] if not b["pocketed"] and b["id"] not in (0, 8)]
-        foul = False
+        foul = random.random() < 0.14
         pocketed_now: List[int] = []
-        if random.random() < 0.14:
-            foul = True
-            st["foul"] = "خطای اسکرچ (افتادن توپ سفید) - توپ در دست حریف"
+        if foul:
+            st["foul"] = f"خطای اسکرچ توسط {get_user_display_name(uid, game)}"
         else:
             st["foul"] = ""
-            if remaining and random.random() < (0.35 + power * 0.35):
+            if remaining and random.random() < (0.38 + power * 0.35):
                 target = random.choice(remaining)
                 target["pocketed"] = True
                 pocketed_now.append(target["id"])
                 if not st["groups"].get(str(uid)) and target["group"] in ("solids", "stripes"):
                     grp = target["group"]
-                    opp_grp = "stripes" if grp == "solids" else "solids"
                     st["groups"][str(uid)] = grp
-                    if p2 != -1:
-                        st["groups"][str(p2)] = opp_grp
+                    st["groups"][str(p2)] = "stripes" if grp == "solids" else "solids"
         st["break_done"] = True
         if not remaining and not foul and random.random() < 0.45:
             eight = next(b for b in st["balls"] if b["id"] == 8)
@@ -259,13 +288,15 @@ def apply_pool8_move(game: dict, uid: int, action: str) -> None:
             return
         if foul or not pocketed_now:
             st["ball_in_hand"] = foul
-            game["turn"] = p2 if (uid == p1 and p2 != -1) else p1
+            game["turn"] = p2 if uid == p1 else p1
         else:
             st["ball_in_hand"] = False
 
 
 # ------------------ ۲. دوز ------------------
-def init_ttt_state(p1: int, p2: int = -1) -> dict:
+def init_ttt_state(pids: List[int]) -> dict:
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     return {"board": [""] * 9, "marks": {str(p1): "X", str(p2): "O"}, "win_line": []}
 
 
@@ -284,9 +315,10 @@ def _ttt_winner(board: List[str]) -> Tuple[str, List[int]]:
 
 def apply_ttt_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    p1, p2 = pids[0], pids[1] if len(pids) > 1 else -1
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     if action == "rematch":
-        game["state"] = init_ttt_state(p1, p2)
+        game["state"] = init_ttt_state(pids)
         game["turn"], game["ended"], game["result_text"] = p1, False, ""
         return
     if game.get("ended") or game["turn"] != uid:
@@ -308,17 +340,20 @@ def apply_ttt_move(game: dict, uid: int, action: str) -> None:
                 game["result_text"] = "🤝 بازی مساوی شد."
                 finish_stats(game, None, draw=True)
             else:
-                game["turn"] = p2 if (uid == p1 and p2 != -1) else p1
+                game["turn"] = p2 if uid == p1 else p1
 
 
 # ------------------ ۳. سنگ کاغذ قیچی ------------------
-def init_rps_state(p1: int, p2: int = -1) -> dict:
+def init_rps_state(pids: List[int]) -> dict:
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     return {"choices": {}, "revealed": False, "round_num": 1, "scores": {str(p1): 0, str(p2): 0}}
 
 
 def apply_rps_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    p1, p2 = pids[0], pids[1] if len(pids) > 1 else -1
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     if action == "rematch":
         st = game["state"]
         st["choices"] = {}
@@ -330,14 +365,15 @@ def apply_rps_move(game: dict, uid: int, action: str) -> None:
         return
     st = game["state"]
     st["choices"][str(uid)] = action
-    if p2 == -1:
-        st["choices"]["-1"] = random.choice(["rock", "paper", "scissors"])
-    needed = [str(p) for p in pids if p != -1]
+    for pid in pids:
+        if is_bot_uid(pid) and str(pid) not in st["choices"]:
+            st["choices"][str(pid)] = random.choice(["rock", "paper", "scissors"])
+    needed = [str(p) for p in pids]
     if all(k in st["choices"] for k in needed):
         st["revealed"] = True
         game["ended"] = True
         c1 = st["choices"].get(str(p1), "")
-        c2 = st["choices"].get(str(p2) if p2 != -1 else "-1", "")
+        c2 = st["choices"].get(str(p2), "")
         beats = {"rock": "scissors", "paper": "rock", "scissors": "paper"}
         if c1 == c2:
             game["result_text"] = "🤝 مساوی!"
@@ -347,16 +383,16 @@ def apply_rps_move(game: dict, uid: int, action: str) -> None:
             game["result_text"] = f"🏆 {get_user_display_name(p1, game)} برنده این دور شد!"
             finish_stats(game, p1)
         else:
-            if p2 != -1:
-                st["scores"][str(p2)] = st["scores"].get(str(p2), 0) + 1
+            st["scores"][str(p2)] = st["scores"].get(str(p2), 0) + 1
             game["result_text"] = f"🏆 {get_user_display_name(p2, game)} برنده این دور شد!"
-            finish_stats(game, p2 if p2 != -1 else None)
+            finish_stats(game, p2)
     else:
-        game["result_text"] = "⏳ منتظر انتخاب بازیکن مقابل..."
+        game["result_text"] = "⏳ منتظر انتخاب بقیه بازیکنان..."
 
 
 # ------------------ ۴. حکم ------------------
 def init_hokm_state(pids: List[int]) -> dict:
+    seats = build_seats_with_bots("hokm", pids)
     deck = make_deck(1, include_jokers=False)
     deal_order: List[dict] = []
     hands: List[List[str]] = [[] for _ in range(4)]
@@ -364,7 +400,7 @@ def init_hokm_state(pids: List[int]) -> dict:
         seat = i % 4
         card = deck[i]
         hands[seat].append(card)
-        deal_order.append({"seq": i + 1, "seat": seat, "card": card})
+        deal_order.append({"seq": i + 1, "seat": seat, "uid": seats[seat], "card": card})
     hands = [sort_hand(h) for h in hands]
     return {
         "hands": hands,
@@ -410,7 +446,7 @@ def apply_hokm_move(game: dict, uid: int, action: str) -> None:
         hand.remove(card)
         if not st["trick"]:
             st["lead_suit"] = card_suit(card)
-        st["trick"].append({"seat": seat, "card": card})
+        st["trick"].append({"seat": seat, "uid": uid, "card": card})
         if len(st["trick"]) == 4:
             trump = st["trump"]
             lead_s = st["lead_suit"]
@@ -445,12 +481,12 @@ def apply_hokm_move(game: dict, uid: int, action: str) -> None:
                     game["state"] = fresh
                     game["turn"] = pids[w_seat]
         else:
-            next_seat = (seat + 1) % 4
-            game["turn"] = pids[next_seat]
+            game["turn"] = pids[(seat + 1) % 4]
 
 
-# ------------------ ۵. شلم (برداشتن ۶ کارت زمین + گذاشتن ۶ کارت) ------------------
+# ------------------ ۵. شلم ------------------
 def init_shelem_state(pids: List[int]) -> dict:
+    seats = build_seats_with_bots("shelem", pids)
     deck = make_deck(1, include_jokers=True)
     deal_order: List[dict] = []
     hands: List[List[str]] = [[] for _ in range(4)]
@@ -458,7 +494,7 @@ def init_shelem_state(pids: List[int]) -> dict:
         seat = i % 4
         card = deck[i]
         hands[seat].append(card)
-        deal_order.append({"seq": i + 1, "seat": seat, "card": card})
+        deal_order.append({"seq": i + 1, "seat": seat, "uid": seats[seat], "card": card})
     kitty = deck[48:54]
     hands = [sort_hand(h) for h in hands]
     return {
@@ -488,35 +524,32 @@ def apply_shelem_move(game: dict, uid: int, action: str) -> None:
         game["turn"], game["ended"], game["result_text"] = pids[0], False, ""
         return
 
-    # مرحله مزایده -> برداشتن ۶ کارت زمین توسط برنده مزایده
     if action.startswith("bid:") and st["phase"] == "bid":
         val = int(action.split(":", 1)[1])
         if val > st["highest_bid"]:
             st["highest_bid"] = val
             st["bidder_seat"] = seat
-        # ثبت بید و انتقال به مرحله برداشتن/گذاشتن ۶ کارت
         winner_seat = st["bidder_seat"] if st["bidder_seat"] is not None else seat
         st["bidder_seat"] = winner_seat
-        picked_kitty = list(st["kitty"])
+        picked = list(st["kitty"])
         st["kitty"] = []
-        st["hands"][winner_seat] = sort_hand(st["hands"][winner_seat] + picked_kitty)
-        st["phase"] = "discard_6"
-        game["turn"] = pids[winner_seat]
-        game["result_text"] = f"۶ کارت زمین برداشته شد؛ ۶ کارت از دست خود کنار بگذارید."
-        return
-
-    if action == "pass_bid" and st["phase"] == "bid":
-        winner_seat = st["bidder_seat"] if st["bidder_seat"] is not None else seat
-        st["bidder_seat"] = winner_seat
-        picked_kitty = list(st["kitty"])
-        st["kitty"] = []
-        st["hands"][winner_seat] = sort_hand(st["hands"][winner_seat] + picked_kitty)
+        st["hands"][winner_seat] = sort_hand(st["hands"][winner_seat] + picked)
         st["phase"] = "discard_6"
         game["turn"] = pids[winner_seat]
         game["result_text"] = "۶ کارت زمین برداشته شد؛ ۶ کارت از دست خود کنار بگذارید."
         return
 
-    # گذاشتن دقیق ۶ کارت کنار گذاشته شده
+    if action == "pass_bid" and st["phase"] == "bid":
+        winner_seat = st["bidder_seat"] if st["bidder_seat"] is not None else seat
+        st["bidder_seat"] = winner_seat
+        picked = list(st["kitty"])
+        st["kitty"] = []
+        st["hands"][winner_seat] = sort_hand(st["hands"][winner_seat] + picked)
+        st["phase"] = "discard_6"
+        game["turn"] = pids[winner_seat]
+        game["result_text"] = "۶ کارت زمین برداشته شد؛ ۶ کارت از دست خود کنار بگذارید."
+        return
+
     if action.startswith("discard:") and st["phase"] == "discard_6":
         if seat != st["bidder_seat"]:
             return
@@ -533,7 +566,7 @@ def apply_shelem_move(game: dict, uid: int, action: str) -> None:
         st["discarded"] = raw_cards
         st["hands"][seat] = sort_hand(hand)
         st["phase"] = "choose_trump"
-        game["result_text"] = "۶ کارت کنار گذاشته شد؛ حالا حکم را انتخاب کنید."
+        game["result_text"] = "۶ کارت کنار گذاشته شد؛ حکم را انتخاب کنید."
         return
 
     if action.startswith("trump:") and st["phase"] == "choose_trump":
@@ -551,7 +584,7 @@ def apply_shelem_move(game: dict, uid: int, action: str) -> None:
         hand = st["hands"][seat]
         if card in hand:
             hand.remove(card)
-            st["trick"].append({"seat": seat, "card": card})
+            st["trick"].append({"seat": seat, "uid": uid, "card": card})
             team = seat % 2
             pts = 10 if card in ("JOKER_BIG", "JOKER_SMALL", "AS", "AH", "AD", "AC") else 5
             st["trick_points"][team] += pts
@@ -560,7 +593,7 @@ def apply_shelem_move(game: dict, uid: int, action: str) -> None:
             game["turn"] = pids[(seat + 1) % 4]
 
 
-# ------------------ ۶. ۲۱بلک جک (با دیلر و پخش ترتیبی) ------------------
+# ------------------ ۶. ۲۱بلک جک ------------------
 def _bj_score(cards: List[str]) -> int:
     total = 0
     aces = 0
@@ -581,23 +614,25 @@ def _bj_score(cards: List[str]) -> int:
     return total
 
 
-def init_blackjack_state(uid: int, shoe: Optional[List[str]] = None) -> dict:
-    s = shoe if (shoe and len(shoe) >= 12) else make_deck(4, include_jokers=False)
-    # پخش نوبتی مثل دیلر: بازیکن، دیلر، بازیکن، دیلر
-    p1 = s.pop()
-    d1 = s.pop()
-    p2 = s.pop()
-    d2 = s.pop()
-    deal_seq = [
-        {"target": "player", "card": p1},
-        {"target": "dealer", "card": d1},
-        {"target": "player", "card": p2},
-        {"target": "dealer", "card": d2},
-    ]
+def init_blackjack_state(pids: List[int], shoe: Optional[List[str]] = None) -> dict:
+    seats = build_seats_with_bots("blackjack", pids)
+    s = shoe if (shoe and len(shoe) >= 24) else make_deck(4, include_jokers=False)
+    hands: Dict[str, List[str]] = {str(p): [] for p in seats}
+    dealer_cards: List[str] = []
+    deal_seq: List[dict] = []
+    for rnd in range(2):
+        for p in seats:
+            c = s.pop()
+            hands[str(p)].append(c)
+            deal_seq.append({"target": str(p), "round": rnd + 1, "card": c})
+        dc = s.pop()
+        dealer_cards.append(dc)
+        deal_seq.append({"target": "dealer", "round": rnd + 1, "card": dc})
     return {
         "shoe": s,
-        "player": [p1, p2],
-        "dealer": [d1, d2],
+        "seats": seats,
+        "hands": hands,
+        "dealer": dealer_cards,
         "dealer_hidden": True,
         "deal_seq": deal_seq,
         "bet": 200,
@@ -606,71 +641,116 @@ def init_blackjack_state(uid: int, shoe: Optional[List[str]] = None) -> dict:
     }
 
 
-def apply_blackjack_move(game: dict, uid: int, action: str) -> None:
+def _settle_blackjack_dealer(game: dict) -> None:
     st = game["state"]
-    user = ensure_user(uid)
-    if action in ("next_round", "rematch"):
-        game["state"] = init_blackjack_state(uid, shoe=st.get("shoe"))
-        game["ended"], game["result_text"] = False, ""
-        return
-    if action == "hit" and st["phase"] == "player_turn" and st["shoe"]:
-        card = st["shoe"].pop()
-        st["player"].append(card)
-        st["deal_seq"].append({"target": "player", "card": card})
-        if _bj_score(st["player"]) > 21:
-            st["dealer_hidden"] = False
-            st["phase"] = "done"
-            user["chips"] = max(0, user["chips"] - st["bet"])
-            game["ended"] = True
-            game["result_text"] = f"💥 دست شما بالای ۲۱ شد! ({st['bet']} سکه کسر شد)"
-            finish_stats(game, None, draw=False)
-    elif action == "stand" and st["phase"] == "player_turn":
-        st["dealer_hidden"] = False
-        while _bj_score(st["dealer"]) < 17 and st["shoe"]:
-            card = st["shoe"].pop()
-            st["dealer"].append(card)
-            st["deal_seq"].append({"target": "dealer", "card": card})
-        p_sc = _bj_score(st["player"])
-        d_sc = _bj_score(st["dealer"])
-        st["phase"] = "done"
-        game["ended"] = True
-        if d_sc > 21 or p_sc > d_sc:
-            user["chips"] += st["bet"]
-            game["result_text"] = f"🏆 بردید! ({p_sc} در برابر {d_sc})"
-            finish_stats(game, uid)
-        elif p_sc == d_sc:
-            game["result_text"] = f"🤝 مساوی ({p_sc})"
-            finish_stats(game, None, draw=True)
+    st["dealer_hidden"] = False
+    while _bj_score(st["dealer"]) < 17 and st["shoe"]:
+        c = st["shoe"].pop()
+        st["dealer"].append(c)
+        st["deal_seq"].append({"target": "dealer", "card": c})
+    d_sc = _bj_score(st["dealer"])
+    st["phase"] = "done"
+    game["ended"] = True
+    summary: List[str] = []
+    for p in game["player_ids"]:
+        sc = _bj_score(st["hands"].get(str(p), []))
+        if is_bot_uid(p):
+            summary.append(f"{bot_name_for_uid(p)}: {sc}")
         else:
-            user["chips"] = max(0, user["chips"] - st["bet"])
-            game["result_text"] = f"دیـلر برد ({d_sc} در برابر {p_sc})"
+            u = ensure_user(p)
+            if sc <= 21 and (d_sc > 21 or sc > d_sc):
+                u["chips"] += st["bet"]
+                summary.append(f"{u['name']}: برد ({sc})")
+                finish_stats(game, p)
+            elif sc == d_sc and sc <= 21:
+                summary.append(f"{u['name']}: مساوی ({sc})")
+                finish_stats(game, None, draw=True)
+            else:
+                u["chips"] = max(0, u["chips"] - st["bet"])
+                summary.append(f"{u['name']}: باخت ({sc})")
+    game["result_text"] = f"دیلر: {d_sc} | " + " • ".join(summary)
 
 
-# ------------------ ۷. پوکر (با دیلر و پخش ترتیبی) ------------------
+def _advance_blackjack_bots(game: dict) -> None:
+    pids = game["player_ids"]
+    st = game["state"]
+    if game.get("ended") or st.get("phase") != "player_turn":
+        return
+    guard = 0
+    while is_bot_uid(game["turn"]) and guard < 20:
+        guard += 1
+        b_uid = game["turn"]
+        b_hand = st["hands"].setdefault(str(b_uid), [])
+        while _bj_score(b_hand) < 17 and st["shoe"]:
+            c = st["shoe"].pop()
+            b_hand.append(c)
+            st["deal_seq"].append({"target": str(b_uid), "card": c})
+        idx = pids.index(b_uid) if b_uid in pids else 0
+        if idx + 1 < len(pids):
+            game["turn"] = pids[idx + 1]
+        else:
+            _settle_blackjack_dealer(game)
+            break
+
+
+def apply_blackjack_move(game: dict, uid: int, action: str) -> None:
+    pids = game["player_ids"]
+    st = game["state"]
+    if action in ("next_round", "rematch"):
+        game["state"] = init_blackjack_state(pids, shoe=st.get("shoe"))
+        game["turn"], game["ended"], game["result_text"] = pids[0], False, ""
+        _advance_blackjack_bots(game)
+        return
+    if game.get("ended") or game["turn"] != uid:
+        return
+    if action == "hit" and st["shoe"]:
+        c = st["shoe"].pop()
+        st["hands"].setdefault(str(uid), []).append(c)
+        st["deal_seq"].append({"target": str(uid), "card": c})
+        if _bj_score(st["hands"][str(uid)]) > 21:
+            idx = pids.index(uid) if uid in pids else 0
+            if idx + 1 < len(pids):
+                game["turn"] = pids[idx + 1]
+                _advance_blackjack_bots(game)
+            else:
+                _settle_blackjack_dealer(game)
+    elif action == "stand":
+        idx = pids.index(uid) if uid in pids else 0
+        if idx + 1 < len(pids):
+            game["turn"] = pids[idx + 1]
+            _advance_blackjack_bots(game)
+        else:
+            _settle_blackjack_dealer(game)
+
+
+# ------------------ ۷. پوکر ------------------
 def init_poker_state(pids: List[int]) -> dict:
+    seats = build_seats_with_bots("poker", pids)
     deck = make_deck(1, include_jokers=False)
-    active = [p for p in pids if p != -1]
     stacks: Dict[str, int] = {}
     hands: Dict[str, List[str]] = {}
     deal_seq: List[dict] = []
-    # دور اول و دوم پخش مثل دیلر
     for rnd in range(2):
-        for pid in active:
+        for p in seats:
             if rnd == 0:
-                u = ensure_user(pid)
-                take = min(u["chips"], 2000)
-                u["chips"] -= take
-                stacks[str(pid)] = take
-                hands[str(pid)] = []
+                if is_bot_uid(p):
+                    stacks[str(p)] = STARTING_CHIPS
+                else:
+                    u = ensure_user(p)
+                    take = min(u["chips"], 2000)
+                    u["chips"] -= take
+                    stacks[str(p)] = take
+                hands[str(p)] = []
             c = deck.pop()
-            hands[str(pid)].append(c)
-            deal_seq.append({"target": str(pid), "round": rnd + 1, "card": c})
+            hands[str(p)].append(c)
+            deal_seq.append({"target": str(p), "round": rnd + 1, "card": c})
     return {
         "deck": deck,
+        "seats": seats,
         "community": [],
         "dealer_seat": 0,
         "stage": "preflop",
-        "pot": 100 * max(1, len(active)),
+        "pot": 100 * len(seats),
         "current_bet": 100,
         "stacks": stacks,
         "hands": hands,
@@ -682,14 +762,13 @@ def init_poker_state(pids: List[int]) -> dict:
 
 def apply_poker_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    active = [p for p in pids if p != -1]
     st = game["state"]
     if action == "rematch":
         for k, v in st.get("stacks", {}).items():
-            if k.isdigit():
+            if k.lstrip("-").isdigit() and not is_bot_uid(int(k)):
                 ensure_user(int(k))["chips"] += v
         game["state"] = init_poker_state(pids)
-        game["turn"], game["ended"], game["result_text"] = active[0] if active else uid, False, ""
+        game["turn"], game["ended"], game["result_text"] = pids[0], False, ""
         return
     if game.get("ended"):
         return
@@ -697,14 +776,6 @@ def apply_poker_move(game: dict, uid: int, action: str) -> None:
     if action == "fold":
         if ukey not in st["folded"]:
             st["folded"].append(ukey)
-        alive = [p for p in active if str(p) not in st["folded"]]
-        if len(alive) == 1:
-            winner = alive[0]
-            ensure_user(winner)["chips"] += st["pot"]
-            game["ended"] = True
-            game["result_text"] = f"🏆 {get_user_display_name(winner, game)} پات ({st['pot']}) را برد!"
-            finish_stats(game, winner)
-            return
     elif action == "call":
         take = min(st["stacks"].get(ukey, 0), 100)
         st["stacks"][ukey] = st["stacks"].get(ukey, 0) - take
@@ -716,7 +787,26 @@ def apply_poker_move(game: dict, uid: int, action: str) -> None:
         st["pot"] += take
         st["current_bet"] += take
 
-    # پیشرفت مرحله کارت‌های مشترک از سمت دیلر
+    for p in pids:
+        if is_bot_uid(p) and str(p) not in st["folded"]:
+            bk = str(p)
+            if random.random() < 0.15:
+                st["folded"].append(bk)
+            else:
+                take = min(st["stacks"].get(bk, 0), 100)
+                st["stacks"][bk] = st["stacks"].get(bk, 0) - take
+                st["pot"] += take
+
+    alive = [p for p in pids if str(p) not in st["folded"]]
+    if len(alive) == 1:
+        winner = alive[0]
+        if not is_bot_uid(winner):
+            ensure_user(winner)["chips"] += st["pot"]
+            finish_stats(game, winner)
+        game["ended"] = True
+        game["result_text"] = f"🏆 {get_user_display_name(winner, game)} پات ({st['pot']}) را برد!"
+        return
+
     deck = st.get("deck", [])
     if st["stage"] == "preflop" and len(deck) >= 3:
         st["community"] = [deck.pop(), deck.pop(), deck.pop()]
@@ -728,20 +818,21 @@ def apply_poker_move(game: dict, uid: int, action: str) -> None:
         st["community"].append(deck.pop())
         st["stage"] = "river"
     elif st["stage"] == "river":
-        alive = [p for p in active if str(p) not in st["folded"]]
-        winner = alive[0] if alive else uid
-        ensure_user(winner)["chips"] += st["pot"]
+        winner = random.choice(alive) if alive else uid
+        if not is_bot_uid(winner):
+            ensure_user(winner)["chips"] += st["pot"]
+            finish_stats(game, winner)
         game["ended"] = True
         game["result_text"] = f"🏆 پایان دست؛ {get_user_display_name(winner, game)} برنده {st['pot']} سکه شد!"
-        finish_stats(game, winner)
         return
-    if active:
-        idx = active.index(uid) if uid in active else 0
-        game["turn"] = active[(idx + 1) % len(active)]
+    idx = pids.index(uid) if uid in pids else 0
+    game["turn"] = pids[(idx + 1) % len(pids)]
 
 
 # ------------------ ۸. تخته نرد ------------------
-def init_backgammon_state(p1: int, p2: int = -1, match_scores: Optional[dict] = None) -> dict:
+def init_backgammon_state(pids: List[int], match_scores: Optional[dict] = None) -> dict:
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     pts = [0] * 24
     pts[0], pts[5], pts[7], pts[11], pts[12], pts[16], pts[18], pts[23] = 2, -5, -3, 5, -5, 3, 5, -2
     scores = dict(match_scores or {str(p1): 0, str(p2): 0})
@@ -762,9 +853,10 @@ def init_backgammon_state(p1: int, p2: int = -1, match_scores: Optional[dict] = 
 
 def apply_backgammon_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    p1, p2 = pids[0], pids[1] if len(pids) > 1 else -1
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     if action in ("new_match", "rematch"):
-        game["state"] = init_backgammon_state(p1, p2, {str(p1): 0, str(p2): 0})
+        game["state"] = init_backgammon_state(pids, {str(p1): 0, str(p2): 0})
         game["turn"], game["ended"], game["result_text"] = p1, False, ""
         return
     st = game["state"]
@@ -781,7 +873,6 @@ def apply_backgammon_move(game: dict, uid: int, action: str) -> None:
             color = st["colors"].get(str(uid), "cream")
             sign = 1 if color == "cream" else -1
             if 0 <= src < 24 and 0 <= dst < 24 and pts[src] * sign > 0:
-                # زدن مهره تک حریف به Bar
                 if pts[dst] * (-sign) == 1:
                     opp_color = "brown" if color == "cream" else "cream"
                     st["bar"][opp_color] += 1
@@ -792,11 +883,13 @@ def apply_backgammon_move(game: dict, uid: int, action: str) -> None:
                     if st["moves_left"]:
                         st["moves_left"].pop(0)
                     if not st["moves_left"]:
-                        game["turn"] = p2 if (uid == p1 and p2 != -1) else p1
+                        game["turn"] = p2 if uid == p1 else p1
 
 
 # ------------------ ۹. شطرنج ------------------
-def init_chess_state(p1: int, p2: int = -1) -> dict:
+def init_chess_state(pids: List[int]) -> dict:
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     back = ["r", "n", "b", "q", "k", "b", "n", "r"]
     board = [
         [c.upper() for c in back],
@@ -811,15 +904,37 @@ def init_chess_state(p1: int, p2: int = -1) -> dict:
     return {"board": board, "colors": {str(p1): "w", str(p2): "b"}, "status": "در جریان", "last_move": None}
 
 
+def _bot_chess_move(board: List[List[str]]) -> None:
+    moves: List[Tuple[int, int, int, int]] = []
+    for r in range(8):
+        for c in range(8):
+            piece = board[r][c]
+            if piece and piece.islower():
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        if dr == 0 and dc == 0:
+                            continue
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8:
+                            target = board[nr][nc]
+                            if not target or target.isupper():
+                                moves.append((r, c, nr, nc))
+    if moves:
+        sr, sc, tr, tc = random.choice(moves)
+        board[tr][tc] = board[sr][sc]
+        board[sr][sc] = ""
+
+
 def apply_chess_move(game: dict, uid: int, action: str) -> None:
     pids = game["player_ids"]
-    p1, p2 = pids[0], pids[1] if len(pids) > 1 else -1
+    p1 = pids[0]
+    p2 = pids[1] if len(pids) > 1 else -1
     if action == "rematch":
-        game["state"] = init_chess_state(p1, p2)
+        game["state"] = init_chess_state(pids)
         game["turn"], game["ended"], game["result_text"] = p1, False, ""
         return
     if action == "resign":
-        winner = p2 if (uid == p1 and p2 != -1) else p1
+        winner = p2 if uid == p1 else p1
         game["ended"] = True
         game["result_text"] = f"🏳️ تسلیم؛ {get_user_display_name(winner, game)} برنده شد!"
         finish_stats(game, winner)
@@ -840,35 +955,34 @@ def apply_chess_move(game: dict, uid: int, action: str) -> None:
                     board[tr][tc] = piece
                     board[sr][sc] = ""
                     game["state"]["last_move"] = {"from": [sr, sc], "to": [tr, tc]}
-                    game["turn"] = p2 if (uid == p1 and p2 != -1) else p1
+                    if is_bot_uid(p2):
+                        _bot_chess_move(board)
+                        game["turn"] = p1
+                    else:
+                        game["turn"] = p2 if uid == p1 else p1
 
 
-def create_game_instance(game_id: str, player_ids: List[int], room_code: Optional[str] = None) -> dict:
+def create_game_instance(game_id: str, online_uids: List[int], room_code: Optional[str] = None) -> dict:
     gid = f"{game_id}_{int(time.time() * 1000)}_{random.randint(10, 99)}"
-    p1 = player_ids[0]
-    p2 = player_ids[1] if len(player_ids) > 1 else -1
+    seats = build_seats_with_bots(game_id, online_uids)
     builders = {
-        "pool8": lambda: init_pool8_state(p1, p2),
-        "ttt": lambda: init_ttt_state(p1, p2),
-        "rps": lambda: init_rps_state(p1, p2),
-        "hokm": lambda: init_hokm_state(player_ids),
-        "shelem": lambda: init_shelem_state(player_ids),
-        "blackjack": lambda: init_blackjack_state(p1),
-        "poker": lambda: init_poker_state(player_ids),
-        "backgammon": lambda: init_backgammon_state(p1, p2),
-        "chess": lambda: init_chess_state(p1, p2),
+        "pool8": lambda: init_pool8_state(seats),
+        "ttt": lambda: init_ttt_state(seats),
+        "rps": lambda: init_rps_state(seats),
+        "hokm": lambda: init_hokm_state(seats),
+        "shelem": lambda: init_shelem_state(seats),
+        "blackjack": lambda: init_blackjack_state(seats),
+        "poker": lambda: init_poker_state(seats),
+        "backgammon": lambda: init_backgammon_state(seats),
+        "chess": lambda: init_chess_state(seats),
     }
     game = {
         "gid": gid,
         "game_id": game_id,
         "room_code": room_code,
-        "player_ids": player_ids,
-        "players_info": {
-            str(p): {"uid": p, "name": ensure_user(p)["name"], "chips": ensure_user(p)["chips"]}
-            for p in player_ids
-            if p != -1
-        },
-        "turn": p1,
+        "player_ids": seats,
+        "players_info": _build_players_info(seats),
+        "turn": seats[0],
         "ended": False,
         "result_text": "",
         "state": builders[game_id](),
@@ -894,6 +1008,47 @@ def sanitize_game_for_viewer(game: dict, viewer_uid: int) -> dict:
     return payload
 
 
+def _auto_play_bots_if_needed(game: dict) -> None:
+    gid = game["game_id"]
+    st = game.get("state", {})
+    pids = game.get("player_ids", [])
+    if game.get("ended") or not pids:
+        return
+    if gid == "ttt" and is_bot_uid(game.get("turn", 0)):
+        board = st.get("board", [])
+        empty = [i for i, v in enumerate(board) if not v]
+        if empty:
+            apply_ttt_move(game, game["turn"], f"cell:{random.choice(empty)}")
+    elif gid == "hokm":
+        seat = pids.index(game["turn"]) if game["turn"] in pids else 0
+        if is_bot_uid(game["turn"]):
+            if st.get("phase") == "choose_trump":
+                apply_hokm_move(game, game["turn"], f"trump:{random.choice(SUITS)}")
+            elif st.get("phase") == "play":
+                hand = st["hands"][seat]
+                if hand:
+                    lead = st.get("lead_suit")
+                    legal = [c for c in hand if card_suit(c) == lead] if lead else hand
+                    card = random.choice(legal or hand)
+                    apply_hokm_move(game, game["turn"], f"play:{card}")
+    elif gid == "shelem":
+        seat = pids.index(game["turn"]) if game["turn"] in pids else 0
+        if is_bot_uid(game["turn"]):
+            phase = st.get("phase")
+            if phase == "bid":
+                apply_shelem_move(game, game["turn"], "pass_bid")
+            elif phase == "discard_6":
+                hand = list(st["hands"][seat])
+                if len(hand) >= 6:
+                    apply_shelem_move(game, game["turn"], "discard:" + ",".join(hand[:6]))
+            elif phase == "choose_trump":
+                apply_shelem_move(game, game["turn"], f"trump:{random.choice(SUITS)}")
+            elif phase == "play":
+                hand = st["hands"][seat]
+                if hand:
+                    apply_shelem_move(game, game["turn"], f"play:{random.choice(hand)}")
+
+
 def _dispatch_move(game: dict, uid: int, action: str) -> None:
     fn = {
         "pool8": apply_pool8_move,
@@ -908,10 +1063,8 @@ def _dispatch_move(game: dict, uid: int, action: str) -> None:
     }.get(game["game_id"])
     if fn:
         fn(game, uid, action)
-        for p in game.get("player_ids", []):
-            if p != -1 and str(p) in game.get("players_info", {}):
-                u = ensure_user(p)
-                game["players_info"][str(p)]["chips"] = u["chips"]
+        _auto_play_bots_if_needed(game)
+        game["players_info"] = _build_players_info(game.get("player_ids", []), game.get("players_info"))
 
 
 async def broadcast_room(room_code: str) -> None:
@@ -936,7 +1089,7 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "3.0.0"}
+    return {"ok": True, "version": "3.1.1"}
 
 
 @app.get("/api/games")
@@ -969,41 +1122,51 @@ async def api_register_compat(req: Request):
     return {"ok": True, "user": user}
 
 
-@app.post("/api/rooms/create")
+@app.api_route("/api/rooms/create", methods=["GET", "POST"])
 async def api_create_room(req: Request):
-    data = await req.json()
-    uid = int(data.get("uid", 0) or 0)
-    if uid <= 0:
-        return JSONResponse({"ok": False, "error": "شناسه کاربر نامعتبر است."}, status_code=400)
-    game_id = data.get("game_id", "")
+    data: dict = {}
+    if req.method == "POST":
+        try:
+            data = await req.json()
+        except Exception:
+            data = {}
+    else:
+        data = dict(req.query_params)
+    uid = int(data.get("uid", 0) or 0) or 1
+    game_id = str(data.get("game_id", "") or "")
     if game_id not in VALID_GAME_IDS:
         return JSONResponse({"ok": False, "error": "بازی نامعتبر است."}, status_code=400)
     tg_name = data.get("name")
     async with DB_LOCK:
         user = ensure_user(uid, tg_name)
         code = generate_two_digit_room_code()
-        needed = max_players_for_game(game_id)
-        pids = [uid] + [-1] * (needed - 1)
-        game = create_game_instance(game_id, pids, room_code=code)
+        cap = max_players_for_game(game_id)
+        game = create_game_instance(game_id, [uid], room_code=code)
         room = {
             "code": code,
             "game_id": game_id,
             "game_gid": game["gid"],
             "host_uid": uid,
             "players": [uid],
-            "max_players": needed,
+            "max_players": cap,
+            "bot_count": sum(1 for p in game["player_ids"] if is_bot_uid(p)),
         }
         DB["rooms"][code] = room
         _save_db()
-    return {"ok": True, "user": user, "room": room, "game": sanitize_game_for_viewer(game, uid)}
+    return {"ok": True, "user": user, "room": room, "suggested_code": code, "game": sanitize_game_for_viewer(game, uid)}
 
 
-@app.post("/api/rooms/join")
+@app.api_route("/api/rooms/join", methods=["GET", "POST"])
 async def api_join_room(req: Request):
-    data = await req.json()
-    uid = int(data.get("uid", 0) or 0)
-    if uid <= 0:
-        return JSONResponse({"ok": False, "error": "شناسه کاربر نامعتبر است."}, status_code=400)
+    data: dict = {}
+    if req.method == "POST":
+        try:
+            data = await req.json()
+        except Exception:
+            data = {}
+    else:
+        data = dict(req.query_params)
+    uid = int(data.get("uid", 0) or 0) or 1
     code = str(data.get("code", "")).strip()
     if not (code.isdigit() and len(code) == 2):
         return JSONResponse({"ok": False, "error": "کد اتاق باید دو رقمی (10 تا 99) باشد."}, status_code=400)
@@ -1013,17 +1176,24 @@ async def api_join_room(req: Request):
         room = DB["rooms"].get(code)
         if not room:
             return JSONResponse({"ok": False, "error": "اتاقی با این کد دو رقمی پیدا نشد."}, status_code=404)
-        max_p = max_players_for_game(room["game_id"])
+        cap = max_players_for_game(room["game_id"])
         if uid not in room["players"]:
-            if len(room["players"]) >= max_p:
+            if len(room["players"]) >= cap:
                 return JSONResponse({"ok": False, "error": "ظرفیت این اتاق پر است."}, status_code=400)
             room["players"].append(uid)
+        room["max_players"] = cap
         game = DB["games"].get(room.get("game_gid", ""))
         if game:
-            game["player_ids"] = (list(room["players"]) + [-1] * max(0, max_p - len(room["players"])))[:max_p]
-            game["players_info"][str(uid)] = {"uid": uid, "name": user["name"], "chips": user["chips"]}
+            new_seats = build_seats_with_bots(room["game_id"], room["players"])
+            game["player_ids"] = new_seats
+            game["players_info"] = _build_players_info(new_seats, game.get("players_info"))
+            room["bot_count"] = sum(1 for p in new_seats if is_bot_uid(p))
             if game["game_id"] == "poker":
-                game["state"] = init_poker_state(game["player_ids"])
+                game["state"] = init_poker_state(new_seats)
+            elif game["game_id"] == "blackjack":
+                game["state"] = init_blackjack_state(new_seats)
+            if game["turn"] not in new_seats:
+                game["turn"] = new_seats[0]
         _save_db()
     await broadcast_room(code)
     return {"ok": True, "user": user, "room": room, "game": sanitize_game_for_viewer(game, uid) if game else None}
@@ -1032,7 +1202,7 @@ async def api_join_room(req: Request):
 @app.post("/api/move")
 async def api_move(req: Request):
     data = await req.json()
-    uid = int(data.get("uid", 0) or 0)
+    uid = int(data.get("uid", 0) or 0) or 1
     gid = data.get("gid", "")
     action = data.get("action", "")
     async with DB_LOCK:
