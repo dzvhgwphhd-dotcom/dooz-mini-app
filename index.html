@@ -78,16 +78,74 @@
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
 
-    /* سنگ‌کاغذ‌قیچی (به‌روزرسانی‌شده) */
-    .rps-scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .rps-score-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-radius: 12px; padding: 8px; text-align: center; font-size: 11px; font-weight: 800; }
-    .rps-score-box strong { display: block; font-size: 16px; color: var(--gold); margin-top: 2px; }
-    .rps-arena { display: flex; justify-content: space-around; align-items: center; gap: 10px; margin: 12px 0 16px; }
-    .rps-hand { width: 118px; height: 118px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), rgba(8,14,32,0.9)); border: 2px solid rgba(0,245,212,0.45); }
-    .rps-hand .emoji { font-size: 62px; line-height: 1; }
-    .rps-hand.win { border-color: #10b981; transform: scale(1.05); }
-    .rps-hand.lose { border-color: #ef4444; opacity: 0.85; }
-    .rps-btn { min-width: 96px; padding: 11px 14px; font-size: 14px; }
+    /* سنگ‌کاغذ‌قیچی (تابلوی مستطیلی جمع‌وجور + دست‌های بزرگ‌تر) */
+    .rps-scores {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .rps-score-box {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0,245,212,0.28);
+      border-radius: 11px;
+      padding: 6px 8px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rps-score-box strong {
+      font-size: 14px;
+      color: var(--gold);
+      line-height: 1;
+    }
+    .rps-score-sub {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .rps-arena {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .rps-hand {
+      flex: 1;
+      max-width: 158px;
+      height: 156px;
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.2), rgba(8,14,32,0.92));
+      border: 2px solid rgba(0,245,212,0.48);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.42);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .rps-hand .emoji { font-size: 82px; line-height: 1; }
+    .rps-hand.win { border-color: #10b981; transform: scale(1.04); }
+    .rps-hand.lose { border-color: #ef4444; opacity: 0.86; }
+    .rps-btn {
+      flex: 1;
+      min-width: 92px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+    }
 
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
     #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; cursor: crosshair; }
@@ -133,7 +191,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی (۹ بازی)</strong>
-          <span class="muted" style="color:#6ee7b7;">شطرنج قفل • RPS به‌روز</span>
+          <span class="muted" style="color:#6ee7b7;">شطرنج قفل • RPS اصلاح‌شده</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -544,11 +602,11 @@
           const p0 = st.stats[0].name, p1 = st.stats[1].name;
           const mc = st.pick && st.botPick ? (st.pick === st.botPick ? "" : beats[st.pick] === st.botPick ? "win" : "lose") : "";
           const bc = st.pick && st.botPick ? (st.pick === st.botPick ? "" : beats[st.pick] === st.botPick ? "win" : "lose") : "";
-          stage.innerHTML = `<div class="glass" style="padding:18px;text-align:center;">
+          stage.innerHTML = `<div class="glass" style="padding:14px;text-align:center;">
             <div class="rps-scores">
-              <div class="rps-score-box">${p0} — برد<strong>${st.stats[0].wins}</strong><span class="muted">باخت: ${st.stats[0].losses}</span></div>
-              <div class="rps-score-box">مساوی<strong>${st.stats[0].draws}</strong><span class="muted">تا خروج</span></div>
-              <div class="rps-score-box">${p1} — برد<strong>${st.stats[1].wins}</strong><span class="muted">باخت: ${st.stats[1].losses}</span></div>
+              <div class="rps-score-box" title="${p0}: برد ${st.stats[0].wins} / باخت ${st.stats[0].losses}"><span>${p0}</span><strong>${st.stats[0].wins}</strong><span class="rps-score-sub">ب:${st.stats[0].losses}</span></div>
+              <div class="rps-score-box" title="مساوی تا خروج از اتاق"><span>مساوی</span><strong>${st.stats[0].draws}</strong></div>
+              <div class="rps-score-box" title="${p1}: برد ${st.stats[1].wins} / باخت ${st.stats[1].losses}"><span>${p1}</span><strong>${st.stats[1].wins}</strong><span class="rps-score-sub">ب:${st.stats[1].losses}</span></div>
             </div>
             <div class="rps-arena">
               <div class="rps-hand ${mc}"><div class="emoji">${st.pick ? RPS_FA[st.pick].split(" ")[0] : "🤜"}</div><div class="muted">${p0}</div></div>
