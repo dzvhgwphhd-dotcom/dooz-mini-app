@@ -239,11 +239,12 @@
         return /^\d{2}$/.test(out) ? out : null;
       }
 
-      /* اگر نفر دوم انسانی متصل باشد، ربات غیرفعال می‌شود؛ در غیر این صورت ربات جای حریف بازی می‌کند */
+      /* تنها وقتی اتصال واقعی نفر دوم باز باشد، ربات غیرفعال است */
       function hasHumanOpponent() {
         if (!current) return false;
-        if (RoomSync.connected || RoomSync.guestConns.size > 0 || Boolean(RoomSync.hostConn && RoomSync.hostConn.open)) return true;
-        return current.seats.some((s, i) => i > 0 && s && !String(s).startsWith("ربات"));
+        const hasOpenGuest = Array.from(RoomSync.guestConns.values()).some(g => g && g.conn && g.conn.open);
+        const hasOpenHost = Boolean(RoomSync.hostConn && RoomSync.hostConn.open);
+        return hasOpenGuest || hasOpenHost;
       }
 
       function isMyTurn() {
@@ -1290,6 +1291,7 @@
             if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}
             else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";}
           }
+          st.turnIdx = 0;
         }
         pushRoomAction("dooz_move", { i }); renderGame();
       };
@@ -1325,6 +1327,7 @@
         if (!hasHumanOpponent()) {
           const opts = ["rock", "paper", "scissors"];
           st.picks[1] = opts[Math.floor(Math.random() * 3)];
+          st.stats[1].name = "ربات";
         }
 
         if (st.picks[0] && st.picks[1]) {
@@ -1471,7 +1474,7 @@
         st.dice=[d1,d2];st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30];
         st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];
         let guard=0;
-        while(st.moves.length&&bgHasAnyMove(st,false)&&guard++<12){
+        while(st.moves.length&&bgHasAnyMove(st,false)&&guard++<16){
           let moved=false;
           if(st.barB>0){
             const ts=bgLegalTargetsForFrom(st,"BAR",false);
