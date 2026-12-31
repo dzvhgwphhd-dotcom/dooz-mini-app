@@ -93,25 +93,25 @@
     }
     .hokm-hud-strip { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 100%; }
     .hokm-hud-chip { font-size: 10px; font-weight: 900; color: #fef3c7; background: rgba(0, 0, 0, 0.58); border: 1px solid rgba(255, 209, 102, 0.45); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
-    .hokm-cross-arena { position: relative; width: 100%; min-height: 296px; display: grid; grid-template-columns: 54px 1fr 54px; grid-template-rows: auto 1fr auto; align-items: center; justify-items: center; gap: 2px; padding: 2px 0; }
+    .hokm-cross-arena { position: relative; width: 100%; min-height: 296px; display: grid; grid-template-columns: 74px 1fr 74px; grid-template-rows: auto 1fr auto; align-items: center; justify-items: center; gap: 2px; padding: 2px 0; }
     .hokm-pos-top { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .hokm-pos-top.mode-2p { transform: translateY(-10px); }
-    .hokm-pos-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: start; padding-left: 2px; }
+    .hokm-pos-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: start; padding-left: 2px; max-width: 74px; }
     .hokm-pos-center { grid-column: 2; grid-row: 2; position: relative; width: 100%; min-height: 170px; display: flex; align-items: center; justify-content: center; }
-    .hokm-pos-right { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: end; padding-right: 2px; }
+    .hokm-pos-right { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: end; padding-right: 2px; max-width: 74px; }
     .hokm-pos-bottom { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .hokm-center-cross { position: relative; width: 210px; height: 166px; }
+    .hokm-center-cross { position: relative; width: 196px; height: 166px; }
     .hokm-center-cross.mode-2p { width: 150px; height: 150px; }
     .hokm-play-slot { position: absolute; transition: transform 0.45s ease, opacity 0.45s ease; }
     .hokm-play-slot.slot-bottom { bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 4; }
     .hokm-play-slot.slot-top { top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; }
-    .hokm-play-slot.slot-left { left: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
-    .hokm-play-slot.slot-right { right: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
+    .hokm-play-slot.slot-left { left: 4px; top: 50%; transform: translateY(-50%); z-index: 2; }
+    .hokm-play-slot.slot-right { right: 4px; top: 50%; transform: translateY(-50%); z-index: 2; }
     .hokm-play-slot.collect-center { top: 50%; left: 50%; bottom: auto; right: auto; transform: translate(-50%, -50%) scale(0.72); opacity: 0; }
-    .hokm-seat-tag { font-size: 9px; font-weight: 800; color: #fef3c7; background: rgba(0,0,0,0.62); border: 1px solid rgba(255,255,255,0.22); padding: 1px 5px; border-radius: 999px; white-space: nowrap; }
+    .hokm-seat-tag { font-size: 9px; font-weight: 800; color: #fef3c7; background: rgba(0,0,0,0.68); border: 1px solid rgba(255,255,255,0.22); padding: 1px 5px; border-radius: 999px; white-space: nowrap; max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
     .hokm-seat-tag.turn { border-color: var(--gold); color: var(--gold); }
-    .hokm-hand-row { display: flex; justify-content: center; align-items: flex-end; width: 100%; padding: 16px 4px 10px; overflow: visible; touch-action: pan-x; }
-    .hokm-hand-card { margin-left: -22px; position: relative; z-index: 1; transition: transform 0.14s ease, box-shadow 0.14s ease; touch-action: none; }
+    .hokm-hand-row { display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-end; width: 100%; max-width: 100%; padding: 18px 4px 10px; overflow: visible; touch-action: pan-x; }
+    .hokm-hand-card { margin-left: -22px; position: relative; z-index: 1; flex-shrink: 0; transition: transform 0.14s ease, box-shadow 0.14s ease; touch-action: none; }
     .hokm-hand-card:first-child { margin-left: 0; }
     .hokm-hand-card.lifted { transform: translateY(-18px) scale(1.06); z-index: 35; }
     .hokm-hand-card.lifted .pk-card { box-shadow: 0 0 0 2.5px var(--gold), 0 14px 24px rgba(0,0,0,0.75); }
@@ -199,11 +199,11 @@
     .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.45)); position: relative; z-index: 1; }
     .sq-coord { position: absolute; font-size: 8px; font-weight: 900; opacity: 0.72; pointer-events: none; }
     .sq-coord.r { top: 2px; left: 3px; color: #3d210e; } .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
-    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; }
+    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; min-height: 620px; display: flex; flex-direction: column; justify-content: space-between; }
     .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px; }
     .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 10px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; }
-    .bg-svg-box { position: relative; width: 100%; border-radius: 10px; overflow: hidden; }
-    #bgSvg { width: 100%; height: auto; display: block; }
+    .bg-svg-box { position: relative; width: 100%; flex: 1; min-height: 440px; border-radius: 10px; overflow: hidden; display: flex; align-items: stretch; }
+    #bgSvg { width: 100%; height: 100%; min-height: 440px; display: block; }
     .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15,8,4,0.8); border: 1px solid rgba(255,209,102,0.5); pointer-events: none; z-index: 6; }
     .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #d9dee7); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; transform: rotate(var(--rot, 0deg)); }
   </style>
@@ -352,6 +352,17 @@
       }
       function buildEmptySeats(cap) {
         return Array.from({ length: cap }, () => "صندلی خالی");
+      }
+      function ensureFilledSeats(cap, seats) {
+        const botLabels = cap === 4 ? ["ربات چپ", "یار شما", "ربات راست"] : Array.from({ length: cap - 1 }, (_, i) => `ربات ${i + 1}`);
+        let b = 0;
+        const out = Array.from({ length: cap }, (_, i) => {
+          const val = seats && seats[i];
+          if (!val || val === "صندلی خالی") return botLabels[b++] || `ربات ${i}`;
+          return val;
+        });
+        if (!out[0] || out[0].startsWith("ربات")) out[0] = USER_NAME;
+        return out;
       }
 
       const RoomSync = {
@@ -941,11 +952,7 @@
 
       window.fillBotsInEmptySeats = () => {
         if (!current || current.started) return;
-        const botLabels = current.cap === 4 ? ["ربات چپ", "یار شما", "ربات راست"] : Array.from({ length: current.cap - 1 }, (_, i) => `ربات ${i + 1}`);
-        let b = 0;
-        for (let i = 0; i < current.cap; i++) {
-          if (current.seats[i] === "صندلی خالی") current.seats[i] = botLabels[b++] || `ربات ${i}`;
-        }
+        current.seats = ensureFilledSeats(current.cap, current.seats);
         swapPickIdx = null;
         pushRoomAction("fill_bots", {});
         renderGame();
@@ -967,11 +974,7 @@
         clearHokmTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
-        const botLabels = current.cap === 4 ? ["ربات چپ", "یار شما", "ربات راست"] : Array.from({ length: current.cap - 1 }, (_, i) => `ربات ${i + 1}`);
-        let b = 0;
-        for (let i = 0; i < current.cap; i++) {
-          if (current.seats[i] === "صندلی خالی") current.seats[i] = botLabels[b++] || `ربات ${i}`;
-        }
+        current.seats = ensureFilledSeats(current.cap, current.seats);
         const myIdx = current.seats.indexOf(USER_NAME);
         if (myIdx >= 0) current.mySeat = myIdx;
         current.started = true;
@@ -1073,8 +1076,9 @@
               const seatIdx = (mySeat + relIdx) % g.cap;
               const cnt = (st.hands[seatIdx] || []).length;
               const isT = g.started && !g.ended && st.turnIdx === seatIdx;
+              const labelName = g.seats[seatIdx] || "ربات";
               const back = cnt > 0 ? pokerCardHtml("", true, "mini") : "";
-              return `<div class="hokm-seat-tag ${isT?"turn":""}">${g.seats[seatIdx]} (${cnt})</div>${back}`;
+              return `<div class="hokm-seat-tag ${isT?"turn":""}">${labelName} (${cnt})</div>${back}`;
             };
             const crossArena = is2p
               ? `<div class="hokm-cross-arena"><div class="hokm-pos-top mode-2p">${seatBack(1)}</div><div class="hokm-pos-center"><div class="hokm-center-cross mode-2p">${centerCards}</div></div><div class="hokm-pos-bottom"><span class="hokm-seat-tag ${g.started&&!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div></div>`
@@ -1112,22 +1116,32 @@
           const mp = Array.isArray(st.matchPts) ? st.matchPts : [0, 0];
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat), canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
           const diceTray = (st.dice[0] > 0 || st.dice[1] > 0) ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0] || "؟"}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1] || "؟"}</div></div>` : "";
-          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 385"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
+          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 440"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • حرکت از چپ به راست • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
           drawBackgammonSvg();
         } else if (g.type === "chess") {
+          const isBlackView = g.mySeat === 1;
+          const isWhiteSeat = g.mySeat === 0;
           const legalTargets = st.sel ? getLegalTargets(st.board, st.sel[0], st.sel[1]) : new Set(), inCW = isKingInCheck(st.board, true), inCB = isKingInCheck(st.board, false), files = ["a","b","c","d","e","f","g","h"];
           let pathsSvg = "";
           if (st.sel && legalTargets.size) {
-            const [sr, sc] = st.sel, x1 = (sc + 0.5) * 12.5, y1 = (sr + 0.5) * 12.5;
-            const lines = [...legalTargets].map(key => { const [r,c]=key.split(",").map(Number); return `<line x1="${x1}" y1="${y1}" x2="${(c+0.5)*12.5}" y2="${(r+0.5)*12.5}" stroke="rgba(255,255,255,0.86)" stroke-width="1.35" stroke-linecap="round"/>`; }).join("");
+            const [sr, sc] = st.sel;
+            const vsr = isBlackView ? 7 - sr : sr, vsc = isBlackView ? 7 - sc : sc;
+            const x1 = (vsc + 0.5) * 12.5, y1 = (vsr + 0.5) * 12.5;
+            const lines = [...legalTargets].map(key => {
+              const [r,c]=key.split(",").map(Number);
+              const vr = isBlackView ? 7 - r : r, vc = isBlackView ? 7 - c : c;
+              return `<line x1="${x1}" y1="${y1}" x2="${(vc+0.5)*12.5}" y2="${(vr+0.5)*12.5}" stroke="rgba(255,255,255,0.86)" stroke-width="1.35" stroke-linecap="round"/>`;
+            }).join("");
             pathsSvg = `<svg class="chess-path-svg" viewBox="0 0 100 100">${lines}</svg>`;
           }
           let html = `<div class="chess-frame"><div class="chess-board-wrap">${pathsSvg}<div class="chess-board">`;
-          for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+          for (let vr=0;vr<8;vr++) for (let vc=0;vc<8;vc++) {
+            const r = isBlackView ? 7 - vr : vr;
+            const c = isBlackView ? 7 - vc : vc;
             const p = st.board[r][c], isSel = st.sel&&st.sel[0]===r&&st.sel[1]===c, isLegal = legalTargets.has(`${r},${c}`), isCheck = (p==="♔"&&inCW)||(p==="♚"&&inCB);
-            html += `<div class="chess-sq ${(r+c)%2===0?"l":"d"}${isSel?" sel":""}${isLegal?(p?" capture":" legal"):""}${isCheck?" check":""}" onclick="chessClick(${r},${c})">${c===0?`<span class="sq-coord r">${8-r}</span>`:""}${r===7?`<span class="sq-coord f">${files[c]}</span>`:""}${chessPieceSvg(p)}</div>`;
+            html += `<div class="chess-sq ${(r+c)%2===0?"l":"d"}${isSel?" sel":""}${isLegal?(p?" capture":" legal"):""}${isCheck?" check":""}" onclick="chessClick(${r},${c})">${vc===0?`<span class="sq-coord r">${8-r}</span>`:""}${vr===7?`<span class="sq-coord f">${files[c]}</span>`:""}${chessPieceSvg(p)}</div>`;
           }
-          stage.innerHTML = html + `</div></div><div class="row-center" style="margin-top:8px;"><button class="btn btn-err" onclick="chessResign()">🏳️ تسلیم</button></div></div>`;
+          stage.innerHTML = html + `</div></div><div class="row-center" style="margin-top:8px;"><span class="muted">دید شما: ${isWhiteSeat?"سفید (پایین به بالا)":"سیاه (پایین به بالا)"}</span><button class="btn btn-err" onclick="chessResign()">🏳️ تسلیم</button></div></div>`;
         }
       }
 
@@ -1136,6 +1150,7 @@
         els.forEach((el) => {
           const mode = el.getAttribute("data-card-mode");
           const idx = Number(el.getAttribute("data-card-idx"));
+          const resetEl = () => { el.style.transform = ""; el.style.zIndex = ""; };
           const onStart = (e) => {
             if (!current || !current.started || current.ended) return;
             const pt = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
@@ -1156,8 +1171,7 @@
             if (!cardDragState || cardDragState.el !== el) return;
             const { mode: m, idx: i, dy } = cardDragState;
             cardDragState = null;
-            el.style.transform = "";
-            el.style.zIndex = "";
+            resetEl();
             if (dy <= -34) {
               liftedCardIndex = null;
               if (m === "hokm") window.hokmPlay(i);
@@ -1182,6 +1196,7 @@
           el.ontouchmove = onMove;
           el.onmouseup = onEnd;
           el.ontouchend = onEnd;
+          el.ontouchcancel = () => { cardDragState = null; resetEl(); };
         });
       }
 
@@ -1201,7 +1216,7 @@
         const st = current.state;
         if (st.phase === "draw_hakem" || st.collecting) return;
         if (st.phase === "trump") {
-          if (!shouldHokmBotPlaySeat(st.turnIdx)) return;
+          if (!shouldHokmBotPlaySeat(st.hakemIdx)) return;
           st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)];
           for (let i = 0; i < current.cap; i++) {
             const need = Math.max(0, 13 - st.hands[i].length);
@@ -1395,23 +1410,28 @@
         if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
+      /* تخته نرد (حرکت چپ به راست برای هر دو طرف + حفظ دید میزبان) */
       function drawBackgammonSvg() {
         const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
         const st = current.state, isWhiteSeat = current.mySeat === 0, targets = (isMyTurn() && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isWhiteSeat) : new Map();
-        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="385" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="385" fill="#4a2610"/>`;
+        const toViewPt = (ptIdx) => isWhiteSeat ? ptIdx : (23 - ptIdx);
+        const fromViewPt = (viewPt) => isWhiteSeat ? viewPt : (23 - viewPt);
+        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="440" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="440" fill="#4a2610"/>`;
         for (let i=0;i<12;i++) {
-          const ptTop=23-i, ptBot=i, x=14+i*44+(i>=6?32:0);
-          out += `<polygon points="${x},18 ${x+40},18 ${x+20},158" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},367 ${x+40},367 ${x+20},227" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="13" fill="#fde68a" font-size="9" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="380" fill="#fde68a" font-size="9" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
-          if (st.sel===ptTop) out += `<rect x="${x}" y="18" width="40" height="140" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (st.sel===ptBot) out += `<rect x="${x}" y="227" width="40" height="140" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="20" width="36" height="136" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
-          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="229" width="36" height="136" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
-          const vTop=st.pts[ptTop], vBot=st.pts[ptBot];
-          for (let k=0;k<Math.min(5,Math.abs(vTop));k++) out += `<circle cx="${x+20}" cy="${34+k*24}" r="12" fill="url(#${vTop>0?"cwGrad":"cbGrad"})" stroke="${vTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
-          for (let k=0;k<Math.min(5,Math.abs(vBot));k++) out += `<circle cx="${x+20}" cy="${351-k*24}" r="12" fill="url(#${vBot>0?"cwGrad":"cbGrad"})" stroke="${vBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
+          const vTop=23-i, vBot=i;
+          const ptTop=fromViewPt(vTop), ptBot=fromViewPt(vBot);
+          const x=14+i*44+(i>=6?32:0);
+          out += `<polygon points="${x},20 ${x+40},20 ${x+20},182" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},420 ${x+40},420 ${x+20},258" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="14" fill="#fde68a" font-size="10" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="434" fill="#fde68a" font-size="10" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
+          if (st.sel===ptTop) out += `<rect x="${x}" y="20" width="40" height="162" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (st.sel===ptBot) out += `<rect x="${x}" y="258" width="40" height="162" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="22" width="36" height="158" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="260" width="36" height="158" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          const valTop=st.pts[ptTop], valBot=st.pts[ptBot];
+          for (let k=0;k<Math.min(5,Math.abs(valTop));k++) out += `<circle cx="${x+20}" cy="${37+k*27}" r="12.5" fill="url(#${valTop>0?"cwGrad":"cbGrad"})" stroke="${valTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(valBot));k++) out += `<circle cx="${x+20}" cy="${403-k*27}" r="12.5" fill="url(#${valBot>0?"cwGrad":"cbGrad"})" stroke="${valBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
         }
-        if (st.barW>0) out += `<circle cx="300" cy="300" r="13" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="304" fill="#2b1708" font-size="11" font-weight="900" text-anchor="middle">${st.barW}</text>`;
-        if (st.barB>0) out += `<circle cx="300" cy="85" r="13" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="89" fill="#fff7ed" font-size="11" font-weight="900" text-anchor="middle">${st.barB}</text>`;
+        if (st.barW>0) out += `<circle cx="300" cy="340" r="13.5" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="344" fill="#2b1708" font-size="11" font-weight="900" text-anchor="middle">${st.barW}</text>`;
+        if (st.barB>0) out += `<circle cx="300" cy="98" r="13.5" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="102" fill="#fff7ed" font-size="11" font-weight="900" text-anchor="middle">${st.barB}</text>`;
         svg.innerHTML = out;
         svg.onclick = (e) => {
           if (!current.started || current.ended || !isMyTurn()) return;
@@ -1420,7 +1440,8 @@
           const myBar = isWhiteSeat ? st.barW : st.barB;
           if (local.x>=282&&local.x<=318&&myBar>0) { st.sel="BAR"; return renderGame(); }
           const col = Math.min(11,Math.max(0,Math.floor((local.x-(local.x>300?46:14))/44)));
-          window.bgClick(local.y<192?23-col:col);
+          const viewPt = local.y<220?23-col:col;
+          window.bgClick(fromViewPt(viewPt));
         };
       }
       function drawPool() {
