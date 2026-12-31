@@ -200,12 +200,13 @@
         { id: "billiard", title: "بیلیارد", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🎱" },
       ];
 
-      /* آدرس سرور WebSocket اتاق‌ها (برای تلگرام حتماً wss://) */
+      /* === شروع بخش اتصال اتاق و همگام‌سازی آنلاین === */
       const MULTIPLAYER_CFG = {
-        wsUrl: "",
+        wsUrl: "wss://YOUR-SERVER-DOMAIN/ws",
         apiUrl: "",
         roomTtlMs: 30 * 60 * 1000
       };
+      /* === پایان تنظیمات اتصال === */
 
       const RPS_FA = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
       const WHITE_PIECES = new Set(["♖","♘","♗","♕","♔","♙"]);
@@ -237,24 +238,40 @@
       let poolRaf = null;
       let poolDrag = null;
 
+      function normCode(raw) {
+        const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
+        const out = String(raw || "").replace(/[۰-۹٠-٩]/g, ch => String(fa.indexOf(ch) % 10)).trim();
+        return /^\d{2}$/.test(out) ? out : null;
+      }
+
       const RoomSync = {
         ws: null,
         connected: false,
+        roomCode: null,
         connect(roomCode, meta) {
           this.disconnect();
-          if (!MULTIPLAYER_CFG.wsUrl) {
+          const code = normCode(roomCode);
+          if (!code || !MULTIPLAYER_CFG.wsUrl || MULTIPLAYER_CFG.wsUrl.includes("YOUR-SERVER-DOMAIN")) {
             this.connected = false;
             updateNetBadges();
             return;
           }
+          const base = MULTIPLAYER_CFG.wsUrl.replace(/\/+$/, "");
+          const sep = base.includes("?") ? "&" : "?";
+          const url =
+            `${base}${sep}room=${encodeURIComponent(code)}` +
+            `&uid=${encodeURIComponent(USER_ID)}` +
+            `&name=${encodeURIComponent(USER_NAME)}` +
+            `&type=${encodeURIComponent(meta.type)}` +
+            `&cap=${encodeURIComponent(meta.cap)}`;
           try {
-            const url = `${MULTIPLAYER_CFG.wsUrl}?room=${encodeURIComponent(roomCode)}&uid=${encodeURIComponent(USER_ID)}&name=${encodeURIComponent(USER_NAME)}&type=${encodeURIComponent(meta.type)}&cap=${encodeURIComponent(meta.cap)}`;
             const ws = new WebSocket(url);
             this.ws = ws;
+            this.roomCode = code;
             ws.onopen = () => {
               this.connected = true;
               updateNetBadges();
-              this.send({ event: "join_room", code: roomCode, type: meta.type, cap: meta.cap, uid: USER_ID, name: USER_NAME });
+              this.send({ event: "join_room", code, type: meta.type, cap: meta.cap, uid: USER_ID, name: USER_NAME });
             };
             ws.onmessage = (ev) => {
               try {
@@ -263,6 +280,10 @@
               } catch (_) {}
             };
             ws.onclose = () => {
+              this.connected = false;
+              updateNetBadges();
+            };
+            ws.onerror = () => {
               this.connected = false;
               updateNetBadges();
             };
@@ -279,6 +300,7 @@
         disconnect() {
           if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
           this.connected = false;
+          this.roomCode = null;
           updateNetBadges();
         }
       };
@@ -293,7 +315,7 @@
       }
 
       function handleRemoteRoomEvent(msg) {
-        if (!current || !msg || msg.code !== current.code) return;
+        if (!current || !msg || normCode(msg.code) !== current.code) return;
         if (msg.event === "room_full") {
           setHint("ظرفیت این اتاق تکمیل است.");
           return;
@@ -307,7 +329,11 @@
           if (typeof msg.seatIndex === "number") current.mySeat = msg.seatIndex;
           if (Array.isArray(msg.seats)) current.seats = msg.seats;
           if (msg.type && msg.type !== current.type) {
-            startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true, mySeat: current.mySeat });
+            startGame(msg.type, current.code, msg.cap || current.cap, {
+              skipSync: true,
+              mySeat: current.mySeat,
+              seats: current.seats
+            });
             return;
           }
           renderGame();
@@ -346,11 +372,6 @@
           if (!rooms[c]) return c;
         }
         return String(10 + (Date.now() % 90));
-      }
-      function normCode(raw) {
-        const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
-        const out = String(raw || "").replace(/[۰-۹٠-٩]/g, ch => String(fa.indexOf(ch) % 10)).trim();
-        return /^\d{2}$/.test(out) ? out : null;
       }
       function setHint(msg = "") {
         const el = document.getElementById("hintBox");
@@ -647,7 +668,7 @@
           type: resolvedType,
           cap,
           mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0,
-          seats: buildSeats(cap),
+          seats: Array.isArray(opts.seats) ? opts.seats : buildSeats(cap),
           ended: false,
           result: "",
           state: makeGameState(resolvedType, cap)
@@ -1036,7 +1057,7 @@
         if (!code) return setHint("کد اتاق باید ۲ رقم باشد.");
         pruneExpiredRooms();
         const existing = rooms[code];
-        startGame(existing ? existing.type : "dooz", code, existing ? existing.cap : undefined);
+        startGame(existing ? existing.type : "dooz", code, existing ? existing.cap : 2, { isJoinOnly: !existing });
       });
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
