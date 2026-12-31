@@ -57,12 +57,83 @@
     .hint-box { color: #fca5a5; font-size: 12px; text-align: center; min-height: 18px; font-weight: 700; }
 
     .casino-table {
-      width: 100%; min-height: 455px; border-radius: 150px / 96px;
+      position: relative;
+      width: 100%; min-height: 495px; border-radius: 150px / 96px;
       background: radial-gradient(ellipse at 50% 42%, rgba(168,26,42,0.96) 0%, rgba(105,12,24,0.98) 62%, rgba(46,5,12,1) 100%);
       border: 10px solid #1e2338;
       box-shadow: inset 0 0 0 3px rgba(255,209,102,0.42), inset 0 0 58px rgba(0,0,0,0.74), 0 16px 34px rgba(0,0,0,0.65);
-      padding: 16px 10px 20px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 16px 12px 18px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px;
+      overflow: hidden;
     }
+
+    /* چیدمان به علاوه‌ای حکم */
+    .hokm-cross-arena {
+      position: relative;
+      width: 100%;
+      min-height: 250px;
+      display: grid;
+      grid-template-columns: 78px 1fr 78px;
+      grid-template-rows: auto 1fr auto;
+      align-items: center;
+      justify-items: center;
+      gap: 4px;
+      padding: 4px 2px;
+    }
+    .hokm-pos-top { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .hokm-pos-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .hokm-pos-center { grid-column: 2; grid-row: 2; position: relative; width: 100%; min-height: 122px; display: flex; align-items: center; justify-content: center; }
+    .hokm-pos-right { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .hokm-pos-bottom { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+
+    .hokm-corner-pile {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .hokm-corner-pile.team0 { bottom: 6px; left: 10px; }
+    .hokm-corner-pile.team1 { top: 6px; right: 10px; }
+    .hokm-pile-stack {
+      position: relative;
+      width: 34px;
+      height: 46px;
+    }
+    .hokm-pile-stack .pk-card.mini {
+      position: absolute;
+      top: 0; left: 0;
+      width: 30px; height: 42px; border-radius: 5px; padding: 0;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+    }
+    .hokm-pile-stack .pk-card.mini::after { width: 16px; height: 16px; font-size: 10px; }
+    .hokm-pile-label {
+      font-size: 9px; font-weight: 900; color: #fde68a;
+      background: rgba(0,0,0,0.55); border: 1px solid rgba(255,209,102,0.45);
+      padding: 1px 6px; border-radius: 999px;
+    }
+
+    .hokm-center-cross {
+      position: relative;
+      width: 148px;
+      height: 118px;
+    }
+    .hokm-play-slot { position: absolute; transition: transform 0.25s ease, opacity 0.25s ease; }
+    .hokm-play-slot.slot-bottom { bottom: 0; left: 50%; transform: translateX(-50%); }
+    .hokm-play-slot.slot-top { top: 0; left: 50%; transform: translateX(-50%); }
+    .hokm-play-slot.slot-left { left: 2px; top: 50%; transform: translateY(-50%); }
+    .hokm-play-slot.slot-right { right: 2px; top: 50%; transform: translateY(-50%); }
+    .hokm-play-slot.collect-team0 { transform: translate(-95px, 72px) scale(0.55); opacity: 0.2; }
+    .hokm-play-slot.collect-team1 { transform: translate(95px, -72px) scale(0.55); opacity: 0.2; }
+
+    .hokm-seat-tag {
+      font-size: 10px; font-weight: 800; color: #fef3c7;
+      background: rgba(0,0,0,0.48); border: 1px solid rgba(255,255,255,0.18);
+      padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+    }
+    .hokm-seat-tag.turn { border-color: var(--gold); color: var(--gold); }
+
     .poker-table {
       position: relative;
       width: 100%; min-height: 540px; border-radius: 164px / 98px;
@@ -113,10 +184,10 @@
     .dealer-badge-d { position: absolute; bottom: 2px; right: 2px; z-index: 3; font-size: 9px; font-weight: 900; color: #111827; background: #ffd166; padding: 0 4px; border-radius: 5px; line-height: 1.3; }
 
     /* گرافیک یکپارچه کارت‌های کارتی (پوکر، حکم، بلک‌جک، شلم) + پشت کارت جذاب */
-    .pk-deck-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 86px; align-items: center; }
+    .pk-deck-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 76px; align-items: center; }
     .pk-card {
       position: relative;
-      width: 60px; height: 88px; border-radius: 9px;
+      width: 56px; height: 82px; border-radius: 9px;
       background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
       border: 2px solid #cbd5e1;
       box-shadow: 0 6px 14px rgba(0,0,0,0.55);
@@ -127,7 +198,7 @@
     }
     .pk-card:hover { transform: translateY(-4px); }
     .pk-card.selected-drop { transform: translateY(-8px); box-shadow: 0 0 0 2.5px var(--gold), 0 8px 16px rgba(0,0,0,0.65); }
-    .pk-card.compact { width: 50px; height: 74px; border-radius: 8px; padding: 3px 4px; }
+    .pk-card.compact { width: 42px; height: 60px; border-radius: 7px; padding: 2px 3px; }
     .pk-card.back {
       background:
         repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 9px),
@@ -138,31 +209,32 @@
     }
     .pk-card.back::before {
       content: "";
-      position: absolute; inset: 4px;
-      border-radius: 6px;
+      position: absolute; inset: 3px;
+      border-radius: 5px;
       border: 1.5px solid rgba(255, 224, 148, 0.72);
       pointer-events: none;
     }
     .pk-card.back::after {
       content: "✦";
       position: relative; z-index: 1;
-      color: #ffd166; font-size: 22px;
-      width: 32px; height: 32px; border-radius: 999px;
+      color: #ffd166; font-size: 20px;
+      width: 28px; height: 28px; border-radius: 999px;
       background: rgba(14, 22, 48, 0.72);
       border: 1.5px solid rgba(255, 209, 102, 0.85);
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 12px rgba(255,209,102,0.35);
     }
+    .pk-card.compact.back::after { width: 18px; height: 18px; font-size: 12px; }
     .pk-card.red { color: #c81e2b; }
     .pk-card.blk { color: #0f172a; }
-    .pk-corner { display: flex; flex-direction: column; align-items: center; width: 20px; line-height: 1.02; font-weight: 900; }
+    .pk-corner { display: flex; flex-direction: column; align-items: center; width: 18px; line-height: 1.02; font-weight: 900; }
     .pk-corner.top { align-self: flex-start; }
     .pk-corner.bot { align-self: flex-end; transform: rotate(180deg); }
-    .pk-rank { font-size: 13px; font-family: Arial, sans-serif; }
-    .pk-suit-sm { font-size: 10px; }
-    .pk-center { text-align: center; font-size: 24px; line-height: 1; font-weight: 900; }
-    .pk-card.compact .pk-rank { font-size: 11px; }
-    .pk-card.compact .pk-center { font-size: 19px; }
+    .pk-rank { font-size: 12px; font-family: Arial, sans-serif; }
+    .pk-suit-sm { font-size: 9px; }
+    .pk-center { text-align: center; font-size: 22px; line-height: 1; font-weight: 900; }
+    .pk-card.compact .pk-rank { font-size: 10px; }
+    .pk-card.compact .pk-center { font-size: 16px; }
 
     .dealer-draw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; max-width: 340px; }
     .dealer-draw-slot {
@@ -190,9 +262,7 @@
     .poker-action-log { width: 100%; max-height: 46px; overflow-y: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; padding: 2px 6px; font-size: 10px; color: #fde68a; }
     .poker-log-chip { padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 209, 102, 0.28); }
     .poker-controls-dock { width: 100%; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
-    .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 84px; }
-    .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 4px 2px; }
+    .table-zone { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; }
     .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.88); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
     .trump-btn { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22); background: #162038; color: #f8fafc; font-weight: 900; font-size: 12px; cursor: pointer; }
     .trump-btn.red { color: #ff6b6b; }
@@ -340,7 +410,7 @@
       let chips = Number(localStorage.getItem("dooz_chips") || "20000");
       let rooms = {};
       try { rooms = JSON.parse(localStorage.getItem("dooz_rooms") || "{}"); } catch (_) { rooms = {}; }
-      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null;
+      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, hokmCollectTimer = null;
 
       function normCode(raw) {
         const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -566,7 +636,6 @@
         return pts;
       }
 
-      /* کارت یکپارچه برای پوکر، حکم، بلک‌جک و شلم + پشت کارت جذاب */
       function pokerCardHtml(c, back = false, extraClass = "") {
         if (back) return `<div class="pk-card back ${extraClass}"></div>`;
         const j = isJoker(c);
@@ -762,7 +831,6 @@
         else { if (st.pts[to] === 1) { st.pts[to] = -1; st.barW++; } else st.pts[to]--; }
       }
 
-      /* حکم: ابتدا پخش یک کارت جلوی هر نفر برای تعیین حاکم اول */
       function initHokmHand(cap, hakemIdx, teamPoints, skipDraw = false) {
         const d = newDeck(false);
         if (!skipDraw && typeof hakemIdx !== "number") {
@@ -776,6 +844,7 @@
             cap, phase: "draw_hakem", deck: d, drawCards, drawnWinner: bestSeat,
             hands: Array.from({ length: cap }, () => []),
             hakemIdx: bestSeat, trump: null, leadSuit: null, table: [],
+            collectingTeam: null, collectedPiles: [[], []],
             tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: bestSeat, trickNum: 0
           };
         }
@@ -784,6 +853,7 @@
         return {
           cap, phase: "trump", deck: d, drawCards: null, drawnWinner: hIdx,
           hands, hakemIdx: hIdx, trump: null, leadSuit: null, table: [],
+          collectingTeam: null, collectedPiles: [[], []],
           tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: hIdx, trickNum: 0
         };
       }
@@ -833,6 +903,7 @@
       function startGame(type, existingCode = null, capOverride = null, opts = {}) {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        if (hokmCollectTimer) { clearTimeout(hokmCollectTimer); hokmCollectTimer = null; }
         pruneExpiredRooms();
         const code = existingCode || newTwoDigitCode(), existingRoom = rooms[code];
         const resolvedType = (existingCode && existingRoom && existingRoom.type) ? existingRoom.type : type;
@@ -890,10 +961,49 @@
             `).join("");
             stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">قرعه‌کشی حاکم اول توسط دیلر</div><div class="muted">بالاترین کارت حاکم می‌شود: ${g.seats[st.drawnWinner]}</div></div><div class="dealer-draw-grid">${slots}</div><div class="row-center"><button class="btn btn-ok" onclick="hokmConfirmDraw()">🃏 پخش ۵ کارت و انتخاب حکم</button></div></div>`;
           } else {
-            const myHand = st.hands[g.mySeat] || st.hands[0] || [], needTrump = st.phase === "trump" && st.hakemIdx === g.mySeat;
+            const mySeat = g.mySeat;
+            const myHand = st.hands[mySeat] || [];
+            const needTrump = st.phase === "trump" && st.hakemIdx === mySeat;
             const picker = needTrump ? `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="hokmChooseTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>` : "";
-            const oppBacks = g.seats.map((name, i) => i === g.mySeat ? "" : `<span class="seat-chip">${name}: ${st.hands[i]?.length || 0} کارت ${pokerCardHtml("", true, "compact")}</span>`).join("");
-            stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"در انتظار حاکم"} • دست ${st.trickNum+1}/13</div><div class="muted">دست‌ها: تیم شما ${st.tricksWon[0]} | حریف ${st.tricksWon[1]} • کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}</div><div class="row-center" style="margin-top:4px;">${oppBacks}</div></div><div class="pk-deck-row">${st.table.map(x=>pokerCardHtml(x.card)).join("")||`<span class="muted">زمین خالی است</span>`}</div><div class="table-zone">${picker}<div class="pk-deck-row">${myHand.map((c,i)=>`<div onclick="hokmPlay(${i})">${pokerCardHtml(c)}</div>`).join("")}</div></div></div>`;
+            const deckRem = (st.deck || []).length;
+            const deckCorner = deckRem > 0 ? `<div class="hokm-corner-pile" style="top:6px;left:10px;"><div class="hokm-pile-stack">${pokerCardHtml("", true, "mini")}</div><span class="hokm-pile-label">باقیمانده ${deckRem}</span></div>` : "";
+            const piles = st.collectedPiles || [[], []];
+            const pile0 = `<div class="hokm-corner-pile team0"><div class="hokm-pile-stack">${Array.from({length:Math.min(4,piles[0].length)},(_,k)=>`<div style="transform:translate(${k*2}px,${-k*2}px)">${pokerCardHtml("",true,"mini")}</div>`).join("")}</div><span class="hokm-pile-label">تیم ۱: ${st.tricksWon[0]}</span></div>`;
+            const pile1 = `<div class="hokm-corner-pile team1"><div class="hokm-pile-stack">${Array.from({length:Math.min(4,piles[1].length)},(_,k)=>`<div style="transform:translate(${k*2}px,${-k*2}px)">${pokerCardHtml("",true,"mini")}</div>`).join("")}</div><span class="hokm-pile-label">تیم ۲: ${st.tricksWon[1]}</span></div>`;
+
+            const slotClassMap = g.cap === 4
+              ? { 0: "slot-bottom", 1: "slot-right", 2: "slot-top", 3: "slot-left" }
+              : { 0: "slot-bottom", 1: "slot-top" };
+            const collectCls = st.collectingTeam === 0 ? " collect-team0" : st.collectingTeam === 1 ? " collect-team1" : "";
+            const centerCards = (st.table || []).map(x => {
+              const rel = (x.idx - mySeat + g.cap) % g.cap;
+              const cls = slotClassMap[rel] || "slot-bottom";
+              return `<div class="hokm-play-slot ${cls}${collectCls}">${pokerCardHtml(x.card, false, "compact")}</div>`;
+            }).join("");
+
+            const seatRel = (relIdx) => {
+              const seatIdx = (mySeat + relIdx) % g.cap;
+              const cnt = (st.hands[seatIdx] || []).length;
+              const isT = !g.ended && st.turnIdx === seatIdx;
+              const backs = Array.from({length:Math.min(5,cnt)},()=>pokerCardHtml("",true,"mini")).join("");
+              return `<div class="hokm-seat-tag ${isT?"turn":""}">${g.seats[seatIdx]} (${cnt})</div><div class="row-center" style="gap:2px;">${backs}</div>`;
+            };
+
+            const crossArena = g.cap === 4
+              ? `<div class="hokm-cross-arena">
+                   <div class="hokm-pos-top">${seatRel(2)}</div>
+                   <div class="hokm-pos-left">${seatRel(3)}</div>
+                   <div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards || `<span class="muted">زمین خالی</span>`}</div></div>
+                   <div class="hokm-pos-right">${seatRel(1)}</div>
+                   <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (شما)</span></div>
+                 </div>`
+              : `<div class="hokm-cross-arena">
+                   <div class="hokm-pos-top">${seatRel(1)}</div>
+                   <div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards || `<span class="muted">زمین خالی</span>`}</div></div>
+                   <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (شما)</span></div>
+                 </div>`;
+
+            stage.innerHTML = `<div class="casino-table">${deckCorner}${pile0}${pile1}<div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${st.trickNum+1}/13</div><div class="muted">کل: ${st.teamPoints[0]} - ${st.teamPoints[1]}</div></div>${crossArena}<div class="table-zone">${picker}<div class="pk-deck-row">${myHand.map((c,i)=>`<div onclick="hokmPlay(${i})">${pokerCardHtml(c)}</div>`).join("")}</div></div></div>`;
           }
         } else if (g.type === "shelem") {
           const myHand = st.hands[g.mySeat] || st.hands[0] || [];
@@ -972,8 +1082,18 @@
       function hokmBotStep() {
         if (!current || current.ended || current.type !== "hokm" || hasHumanOpponent()) return;
         const st = current.state;
-        if (st.phase === "draw_hakem") return;
-        if (st.phase === "trump") { if (st.turnIdx === 0) return; st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame(); if (st.turnIdx !== 0) setTimeout(hokmBotStep, 550); return; }
+        if (st.phase === "draw_hakem" || st.collectingTeam !== null) return;
+        if (st.phase === "trump") {
+          if (st.turnIdx === 0) return;
+          st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)];
+          for (let i = 0; i < current.cap; i++) {
+            const need = Math.max(0, 13 - st.hands[i].length);
+            if (need > 0) st.hands[i] = sortHand([...st.hands[i], ...st.deck.splice(0, need)]);
+          }
+          st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame();
+          if (st.turnIdx !== 0) setTimeout(hokmBotStep, 550);
+          return;
+        }
         if (st.turnIdx === 0) return;
         const hand = st.hands[st.turnIdx]; let cIdx = 0;
         if (st.leadSuit) { const same = hand.findIndex(c => c.endsWith(st.leadSuit)); if (same >= 0) cIdx = same; }
@@ -984,20 +1104,30 @@
       function resolveHokmTrick() {
         const st = current.state; let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, false);
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
-        const winTeam = teamOf(best.idx, current.cap); st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null;
-        if (st.tricksWon[0] >= 7 || st.tricksWon[1] >= 7) {
-          const champ = st.tricksWon[0] >= 7 ? 0 : 1, loser = 1 - champ;
-          const hokmSar = st.tricksWon[loser] === 0;
-          const ptsGain = hokmSar ? 2 : 1;
-          st.teamPoints[champ] += ptsGain; current.ended = true;
-          current.result = champ === 0
-            ? (hokmSar ? "🏆 حکم سر! تیم شما ۲ امتیاز گرفت!" : "🏆 تیم شما به ۷ دست رسید!")
-            : (hokmSar ? "🤖 حکم سر! تیم حریف ۲ امتیاز گرفت!" : "🤖 تیم حریف به ۷ دست رسید!");
-          if (teamOf(current.mySeat, current.cap) === champ) syncChips(hokmSar ? 1000 : 500);
-          st.hakemIdx = champ; pushRoomAction("hokm_end", {}); return renderGame();
-        }
-        st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
-        if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
+        const winTeam = teamOf(best.idx, current.cap);
+        st.collectingTeam = winTeam;
+        renderGame();
+        if (hokmCollectTimer) clearTimeout(hokmCollectTimer);
+        hokmCollectTimer = setTimeout(() => {
+          if (!current || current.type !== "hokm") return;
+          const pileCards = st.table.map(x => x.card);
+          st.collectedPiles[winTeam].push(...pileCards);
+          st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null; st.collectingTeam = null;
+          const targetTricks = current.cap === 2 ? 7 : 7;
+          if (st.tricksWon[0] >= targetTricks || st.tricksWon[1] >= targetTricks) {
+            const champ = st.tricksWon[0] >= targetTricks ? 0 : 1, loser = 1 - champ;
+            const hokmSar = st.tricksWon[loser] === 0;
+            const ptsGain = hokmSar ? 2 : 1;
+            st.teamPoints[champ] += ptsGain; current.ended = true;
+            current.result = champ === 0
+              ? (hokmSar ? "🏆 حکم سر! تیم شما ۲ امتیاز گرفت!" : "🏆 تیم شما به ۷ دست رسید!")
+              : (hokmSar ? "🤖 حکم سر! تیم حریف ۲ امتیاز گرفت!" : "🤖 تیم حریف به ۷ دست رسید!");
+            if (teamOf(current.mySeat, current.cap) === champ) syncChips(hokmSar ? 1000 : 500);
+            st.hakemIdx = champ; pushRoomAction("hokm_end", {}); return renderGame();
+          }
+          st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
+          if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
+        }, 900);
       }
       window.hokmChooseTrump = (s) => {
         const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
@@ -1009,7 +1139,7 @@
         st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("hokm_trump", { s }); renderGame();
       };
       window.hokmPlay = (i) => {
-        const st = current.state; if (current.ended || st.phase !== "play" || !isMyTurn()) return;
+        const st = current.state; if (current.ended || st.phase !== "play" || st.collectingTeam !== null || !isMyTurn()) return;
         const seat = current.mySeat, hand = st.hands[seat], card = hand[i], suit = card.slice(-1);
         if (st.leadSuit && suit !== st.leadSuit && hand.some(c => c.endsWith(st.leadSuit))) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit]||st.leadSuit} بازی کنید.`);
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: seat, card });
@@ -1398,6 +1528,7 @@
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        if (hokmCollectTimer) { clearTimeout(hokmCollectTimer); hokmCollectTimer = null; }
         if (current.type === "rps") return window.rpsNextRound();
         if (current.type === "poker") { const nextDealer = ((current.state.dealerIdx ?? 0) + 1) % current.cap; current.ended = false; current.result = ""; current.state = initPokerState(current.cap, nextDealer); pushRoomAction("rematch", {}); renderGame(); schedulePokerBotIfNeeded(); return; }
         if (current.type === "hokm") { current.ended = false; current.result = ""; current.state = initHokmHand(current.cap, current.state.hakemIdx ?? 0, current.state.teamPoints || [0,0], true); pushRoomAction("rematch", {}); renderGame(); if (!hasHumanOpponent() && current.state.turnIdx !== 0) setTimeout(hokmBotStep, 550); return; }
@@ -1410,6 +1541,7 @@
       document.getElementById("leaveBtn").addEventListener("click", () => {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        if (hokmCollectTimer) { clearTimeout(hokmCollectTimer); hokmCollectTimer = null; }
         RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
         RoomSync.disconnect(); current = null; setHint("");
         document.getElementById("gameView").classList.add("hidden"); document.getElementById("lobbyView").classList.remove("hidden");
