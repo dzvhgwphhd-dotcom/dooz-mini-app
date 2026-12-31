@@ -188,7 +188,6 @@
 
   <script>
     (function () {
-      /* ظرفیت دقیق هر بازی (برای جلوگیری از اشغال بی‌مورد اتاق) */
       const GAMES = [
         { id: "dooz", title: "دوز", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🟥" },
         { id: "bj", title: "بلک‌جک ۲۱", caps: [2, 3, 4], maxPlayers: 4, capText: "۲-۴ نفره", icon: "🃏" },
@@ -201,10 +200,10 @@
         { id: "billiard", title: "بیلیارد", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🎱" },
       ];
 
-      /* لایه آماده اتصال به سرور/اتاق واقعی (وقتی wsUrl را تنظیم کنید خودکار وصل می‌شود) */
+      /* آدرس سرور WebSocket اتاق‌ها (برای تلگرام حتماً wss://) */
       const MULTIPLAYER_CFG = {
-        wsUrl: "", // مثال: "wss://your-server.example.com/ws"
-        apiUrl: "", // اختیاری: REST fallback برای ساخت/بررسی کد اتاق
+        wsUrl: "",
+        apiUrl: "",
         roomTtlMs: 30 * 60 * 1000
       };
 
@@ -238,7 +237,6 @@
       let poolRaf = null;
       let poolDrag = null;
 
-      /* کلاینت اتاق (در حال حاضر لوکال + آماده اتصال WebSocket) */
       const RoomSync = {
         ws: null,
         connected: false,
@@ -296,13 +294,27 @@
 
       function handleRemoteRoomEvent(msg) {
         if (!current || !msg || msg.code !== current.code) return;
-        if (msg.event === "room_meta" && msg.type && msg.type !== current.type) {
-          // اگر سرور نوع بازیِ واقعی اتاق را بفرستد، دستگاه با همان بازی همگام می‌شود
-          startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true });
+        if (msg.event === "room_full") {
+          setHint("ظرفیت این اتاق تکمیل است.");
+          return;
+        }
+        if (msg.event === "room_seats" && Array.isArray(msg.seats)) {
+          current.seats = msg.seats;
+          renderGame();
+          return;
+        }
+        if (msg.event === "room_meta") {
+          if (typeof msg.seatIndex === "number") current.mySeat = msg.seatIndex;
+          if (Array.isArray(msg.seats)) current.seats = msg.seats;
+          if (msg.type && msg.type !== current.type) {
+            startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true, mySeat: current.mySeat });
+            return;
+          }
+          renderGame();
           return;
         }
         if (msg.event === "room_state" && msg.state) {
-          current.seats = Array.isArray(msg.seats) ? msg.seats.slice(0, current.cap) : current.seats;
+          if (Array.isArray(msg.seats)) current.seats = msg.seats.slice(0, current.cap);
           current.state = msg.state;
           current.ended = Boolean(msg.ended);
           current.result = msg.result || "";
@@ -622,7 +634,6 @@
         const code = existingCode || newTwoDigitCode();
         const existingRoom = rooms[code];
 
-        /* اگر اتاق با این کد از قبل ثبت شده، نوع بازی و ظرفیت همان اتاق را حفظ کن */
         const resolvedType = (existingCode && existingRoom && existingRoom.type) ? existingRoom.type : type;
         const meta = GAMES.find(x => x.id === resolvedType) || GAMES[0];
         const rawCap = capOverride || (existingRoom && existingRoom.cap) || meta.caps[0];
@@ -631,7 +642,16 @@
         rooms[code] = { type: resolvedType, cap, created: Date.now() };
         saveRooms();
 
-        current = { code, type: resolvedType, cap, seats: buildSeats(cap), ended: false, result: "", state: makeGameState(resolvedType, cap) };
+        current = {
+          code,
+          type: resolvedType,
+          cap,
+          mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0,
+          seats: buildSeats(cap),
+          ended: false,
+          result: "",
+          state: makeGameState(resolvedType, cap)
+        };
         setHint(resolvedType === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
         const inp = document.getElementById("joinCodeInput");
         if (inp) inp.value = code;
@@ -675,7 +695,8 @@
         document.getElementById("seatsStrip").innerHTML = `${g.seats.map((n, i) => {
           const isTurn = !g.ended && g.state.turnIdx === i;
           const isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i;
-          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""}">${n}${isHakem?" (حاکم)":""}</span>`;
+          const meTag = g.mySeat === i ? " [شما]" : "";
+          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""}">${n}${meTag}${isHakem?" (حاکم)":""}</span>`;
         }).join("")}<span style="margin-right:auto;display:flex;gap:4px;">${capButtons}</span>`;
         const stage = document.getElementById("stage"), st = g.state;
 
@@ -1015,8 +1036,7 @@
         if (!code) return setHint("کد اتاق باید ۲ رقم باشد.");
         pruneExpiredRooms();
         const existing = rooms[code];
-        if (!existing) return setHint("این کد اتاق ثبت نشده یا منقضی شده؛ ابتدا یک بازی بسازید.");
-        startGame(existing.type, code, existing.cap);
+        startGame(existing ? existing.type : "dooz", code, existing ? existing.cap : undefined);
       });
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
