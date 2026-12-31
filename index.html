@@ -239,9 +239,10 @@
         return /^\d{2}$/.test(out) ? out : null;
       }
 
+      /* اگر نفر دوم انسانی متصل باشد، ربات غیرفعال می‌شود؛ در غیر این صورت ربات جای حریف بازی می‌کند */
       function hasHumanOpponent() {
         if (!current) return false;
-        if (RoomSync.connected) return true;
+        if (RoomSync.connected || RoomSync.guestConns.size > 0 || Boolean(RoomSync.hostConn && RoomSync.hostConn.open)) return true;
         return current.seats.some((s, i) => i > 0 && s && !String(s).startsWith("ربات"));
       }
 
@@ -258,7 +259,7 @@
         hostConn: null,
         guestConns: new Map(),
         connected: false,
-        statusLabel: "آفلاین (آماده اتصال)",
+        statusLabel: "آفلاین (حالت ربات فعال)",
 
         setStatus(text, online) {
           this.statusLabel = text;
@@ -271,7 +272,7 @@
           this.disconnect();
           const code = normCode(roomCode);
           if (!code || typeof window.Peer === "undefined") {
-            this.setStatus("آفلاین (آماده اتصال)", false);
+            this.setStatus("آفلاین (حالت ربات فعال)", false);
             return;
           }
           this.roomCode = code;
@@ -282,7 +283,7 @@
 
           peer.on("open", () => {
             this.isHost = true;
-            this.setStatus("آنلاین (میزبان اتاق)", true);
+            this.setStatus("آنلاین (میزبان — ربات آماده)", true);
             if (current && current.code === code) {
               current.mySeat = 0;
               current.seats = this.buildLiveSeats(current.cap);
@@ -295,7 +296,7 @@
             if (err && (err.type === "unavailable-id" || String(err.message || "").includes("taken"))) {
               this.joinAsGuest(code, meta);
             } else {
-              this.setStatus("آفلاین (آماده اتصال)", false);
+              this.setStatus("آفلاین (حالت ربات فعال)", false);
             }
           });
         },
@@ -419,9 +420,9 @@
               });
             });
             conn.on("data", (msg) => handleRemoteRoomEvent(msg));
-            conn.on("close", () => this.setStatus("آفلاین (آماده اتصال)", false));
+            conn.on("close", () => this.setStatus("آفلاین (حالت ربات فعال)", false));
           });
-          guestPeer.on("error", () => this.setStatus("آفلاین (آماده اتصال)", false));
+          guestPeer.on("error", () => this.setStatus("آفلاین (حالت ربات فعال)", false));
         },
 
         broadcast(payload, excludePeerId = null) {
@@ -455,7 +456,7 @@
           if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
           this.isHost = false;
           this.roomCode = null;
-          this.setStatus("آفلاین (آماده اتصال)", false);
+          this.setStatus("آفلاین (حالت ربات فعال)", false);
         }
       };
 
@@ -504,7 +505,6 @@
         if (msg.event === "room_state" && msg.state) {
           if (Array.isArray(msg.seats)) current.seats = msg.seats.slice(0, current.cap);
 
-          /* سنگ‌کاغذ‌قیچی: ادغام انتخاب دو بازیکن در میزبان و مهمان */
           if (current.type === "rps" && msg.action === "rps_pick" && msg.payload) {
             const st = current.state;
             if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -529,7 +529,6 @@
             return;
           }
 
-          /* تخته نرد: ادغام دوئل یک‌تاسی هر بازیکن */
           if (current.type === "backgammon" && msg.action === "bg_duel_roll" && msg.payload) {
             const st = current.state;
             if (!Array.isArray(st.duelDice)) st.duelDice = [0, 0];
@@ -846,7 +845,7 @@
       }
       function initRpsState(seats) {
         const p0 = (seats && seats[0]) || USER_NAME;
-        const p1 = (seats && seats[1]) || "حریف";
+        const p1 = (seats && seats[1]) || "ربات";
         return {
           picks: [null, null],
           pick: null, botPick: null, turnIdx: 0,
@@ -905,7 +904,7 @@
           result: "",
           state: makeGameState(resolvedType, cap)
         };
-        setHint(resolvedType === "backgammon" ? "برای تعیین شروع‌کننده، هر بازیکن یک تاس دوئل بریزد." : "");
+        setHint(resolvedType === "backgammon" ? "برای تعیین شروع‌کننده، یک تاس دوئل بریزید." : "");
         const inp = document.getElementById("joinCodeInput");
         if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden");
@@ -1286,8 +1285,11 @@
         else if (hasHumanOpponent()) { st.turnIdx = current.mySeat === 0 ? 1 : 0; }
         else {
           const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0);
-          if(e.length)st.board[e[Math.floor(Math.random()*e.length)]]="O";
-          if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}
+          if(e.length){
+            st.board[e[Math.floor(Math.random()*e.length)]]="O";
+            if(win("O")){current.ended=true;current.result="🤖 ربات برد!";}
+            else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";}
+          }
         }
         pushRoomAction("dooz_move", { i }); renderGame();
       };
@@ -1396,7 +1398,7 @@
             st.turnIdx = st.duelDice[0] > st.duelDice[1] ? 0 : 1;
             setHint(isMyTurn()
               ? `شما در دوئل برنده شدید (${st.duelDice[0]} - ${st.duelDice[1]})! با ۲ تاس بازی را شروع کنید.`
-              : `حریف در دوئل برنده شد (${st.duelDice[0]} - ${st.duelDice[1]})؛ منتظر تاس ریختن حریف باشید.`);
+              : `ربات در دوئل برنده شد (${st.duelDice[0]} - ${st.duelDice[1]})؛ نوبت ربات است.`);
           }
         } else {
           setHint("تاس دوئل شما ثبت شد؛ منتظر تاس دوئل حریف...");
@@ -1425,6 +1427,7 @@
         st.moves=[];st.sel=null;st.turnIdx=isWhiteSeat?1:0;
         setHint("نوبت به حریف منتقل شد.");
         pushRoomAction("bg_pass", {}); renderGame();
+        if (!hasHumanOpponent() && st.turnIdx === 1) setTimeout(bgBotTurn, 850);
       };
       window.bgBearOff = () => {
         const st=current.state; if(current.ended||!isMyTurn()||st.sel===null)return;
@@ -1463,10 +1466,26 @@
       }
       function bgBotTurn() {
         if(!current||current.ended||current.type!=="backgammon"||hasHumanOpponent())return;
-        const st=current.state; if(!st.moves.length){const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1;st.dice=[d1,d2];st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];}
-        while(st.moves.length&&bgHasAnyMove(st,false)){let moved=false;if(st.barB>0){const ts=bgLegalTargetsForFrom(st,"BAR",false);if(ts.size){const[to,mIdx]=ts.entries().next().value;bgApplyMove(st,"BAR",to,mIdx,false);moved=true;}}else{for(let i=0;i<24&&!moved;i++)if(st.pts[i]<0){const ts=bgLegalTargetsForFrom(st,i,false);if(ts.size){const e=ts.has("OFF")?["OFF",ts.get("OFF")]:ts.entries().next().value;bgApplyMove(st,i,e[0],e[1],false);moved=true;}}}if(!moved)break;}
+        const st=current.state;
+        const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1;
+        st.dice=[d1,d2];st.diceRot=[(Math.random()-0.5)*30,(Math.random()-0.5)*30];
+        st.moves=d1===d2?[d1,d1,d1,d1]:[d1,d2];
+        let guard=0;
+        while(st.moves.length&&bgHasAnyMove(st,false)&&guard++<12){
+          let moved=false;
+          if(st.barB>0){
+            const ts=bgLegalTargetsForFrom(st,"BAR",false);
+            if(ts.size){const[to,mIdx]=ts.entries().next().value;bgApplyMove(st,"BAR",to,mIdx,false);moved=true;}
+          }else{
+            for(let i=0;i<24&&!moved;i++)if(st.pts[i]<0){
+              const ts=bgLegalTargetsForFrom(st,i,false);
+              if(ts.size){const e=ts.has("OFF")?["OFF",ts.get("OFF")]:ts.entries().next().value;bgApplyMove(st,i,e[0],e[1],false);moved=true;}
+            }
+          }
+          if(!moved)break;
+        }
         if(st.botBorne>=15){current.ended=true;current.result="🤖 ربات برد!";return renderGame();}
-        st.moves=[];st.turnIdx=0;setHint("نوبت شماست.");renderGame();
+        st.moves=[];st.sel=null;st.turnIdx=0;setHint("نوبت شماست؛ تاس بریزید.");renderGame();
       }
 
       window.chessClick = (r,c) => {
@@ -1494,6 +1513,12 @@
                 const m=oppMoves[Math.floor(Math.random()*oppMoves.length)];
                 st.board[m[2]][m[3]]=st.board[m[0]][m[1]];st.board[m[0]][m[1]]="";
                 if(st.board[m[2]][m[3]]==="♟"&&m[2]===7)st.board[m[2]][m[3]]="♛";
+                const myMoves=getAllLegalMoves(st.board,true);
+                if(!myMoves.length){
+                  current.ended=true;
+                  current.result=isKingInCheck(st.board,true)?"🤖 ربات کیش و مات کرد!":"🤝 پات";
+                  return renderGame();
+                }
                 st.turnIdx=0;renderGame();
               },450);
             }
@@ -1545,7 +1570,7 @@
         const fresh = makeGameState(current.type, current.cap);
         if (current.type === "rps" && current.state.stats) fresh.stats = current.state.stats;
         current.ended = false; current.result = ""; current.state = fresh;
-        setHint(current.type === "backgammon" ? "برای تعیین شروع‌کننده، هر بازیکن یک تاس دوئل بریزد." : "");
+        setHint(current.type === "backgammon" ? "برای تعیین شروع‌کننده، یک تاس دوئل بریزید." : "");
         pushRoomAction("rematch", {});
         renderGame();
       });
