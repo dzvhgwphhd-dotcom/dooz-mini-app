@@ -14,6 +14,7 @@ from pydantic import BaseModel
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 DB_PATH = os.getenv("DB_PATH", "dooz_mini_db.json")
+INITIAL_CHIPS = 20000
 
 GAMES = [
     {"id": "dooz", "label": "🟥 دوز", "cap": 2},
@@ -28,12 +29,7 @@ GAMES = [
 ]
 GAME_MAP = {g["id"]: g for g in GAMES}
 
-DB = {
-    "users": {},
-    "rooms": {},
-    "games": {},
-}
-
+DB = {"users": {}, "rooms": {}, "games": {}}
 WS_ROOMS: dict[str, set[WebSocket]] = {}
 
 
@@ -64,13 +60,13 @@ load_db()
 
 def get_user(uid: int | str) -> dict:
     key = str(uid)
-    if int(key) == -1 if key.lstrip("-").isdigit() else False:
-        return {"id": -1, "name": "بات / دیلر", "chips": 0, "wins": 0, "losses": 0}
+    if key.lstrip("-").isdigit() and int(key) == -1:
+        return {"id": -1, "name": "بات / دیلر", "chips": INITIAL_CHIPS, "wins": 0, "losses": 0}
     if key not in DB["users"]:
         DB["users"][key] = {
             "id": int(uid) if str(uid).lstrip("-").isdigit() else 0,
             "name": f"بازیکن {key}",
-            "chips": 1000,
+            "chips": INITIAL_CHIPS,
             "wins": 0,
             "losses": 0,
         }
@@ -93,9 +89,7 @@ def verify_init_data(init_data: str) -> dict | None:
             user_obj = None
 
     if not BOT_TOKEN:
-        if user_obj and "id" in user_obj:
-            return user_obj
-        return {"id": 100001, "first_name": "کاربر تست"}
+        return user_obj if (user_obj and "id" in user_obj) else {"id": 100001, "first_name": "کاربر تست"}
 
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
     secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
@@ -122,6 +116,10 @@ def resolve_user(request: Request) -> dict:
     fallback_uid = request.headers.get("X-Test-User-Id", "").strip()
     if fallback_uid.isdigit():
         return get_user(int(fallback_uid))
+
+    if not BOT_TOKEN:
+        return get_user(100001)
+
     raise HTTPException(status_code=401, detail="UNAUTHORIZED_INIT_DATA")
 
 
@@ -136,12 +134,11 @@ def new_deck(include_jokers: bool = False) -> list[str]:
 
 
 def bj_total(hand: list[str]) -> int:
-    total = 0
-    aces = 0
+    total, aces = 0, 0
     for c in hand:
-        if c.startswith("🃏"):
+        if str(c).startswith("🃏") or c == "🂠":
             continue
-        r = c[:-1]
+        r = str(c)[:-1]
         if r == "A":
             total += 11
             aces += 1
@@ -163,29 +160,18 @@ def card_value_shelem(card: str) -> int:
         return 30
     if card == "🃏JB":
         return 25
-    r = card[:-1]
-    if r == "A":
-        return 14
-    if r == "K":
-        return 13
-    if r == "Q":
-        return 12
-    if r == "J":
-        return 11
-    try:
-        return int(r)
-    except ValueError:
-        return 0
+    r = str(card)[:-1]
+    return {"A": 14, "K": 13, "Q": 12, "J": 11}.get(r, int(r) if r.isdigit() else 0)
 
 
 def evaluate_poker_hand(cards: list[str]) -> tuple[int, list[int], str]:
     if not cards:
         return (0, [], "بدون دست")
     rank_map = {"2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "J": 11, "Q": 12, "K": 13, "A": 14}
-    vals = sorted([rank_map.get(c[:-1], 2) for c in cards if not c.startswith("🃏")], reverse=True)
+    vals = sorted([rank_map.get(str(c)[:-1], 2) for c in cards if not str(c).startswith("🃏")], reverse=True)
     if not vals:
         return (1, [2], "کارت بالا")
-    counts = {}
+    counts: dict[int, int] = {}
     for v in vals:
         counts[v] = counts.get(v, 0) + 1
     freq = sorted(counts.values(), reverse=True)
@@ -221,23 +207,17 @@ def create_game_state(
     prev = prev_state or {}
 
     if gt == "dooz":
-        st = {"board": [""] * 9, "turn": p1}
-        board = [""] * 9
+        st, board = {"board": [""] * 9, "turn": p1}, [""] * 9
     elif gt == "bj":
-        deck = prev.get("deck") if (prev and len(prev.get("deck", [])) >= len(pids) * 2) else new_deck(False)
-        hands = {}
-        for p in pids:
-            hands[str(p)] = [deck.pop() for _ in range(2) if deck]
-        hands["-1"] = [deck.pop() for _ in range(2) if deck]
-        st = {"deck": deck, "hands": hands, "table": [], "stood": [], "turn": p1}
-        board = []
+        d = new_deck(False)
+        hands = {str(p): [d.pop(), d.pop()] for p in pids}
+        hands["-1"] = [d.pop(), d.pop()]
+        st, board = {"deck": d, "hands": hands, "table": [], "stood": [], "turn": p1}, []
     elif gt == "shelem":
-        d = new_deck(include_jokers=True)
+        d = new_deck(True)
         per = max(1, min(12, (len(d) - 6) // max(1, len(pids))))
         hands = {str(p): [d.pop() for _ in range(per) if d] for p in pids}
-        kitty = [d.pop() for _ in range(min(6, len(d)))]
-        team_scores = dict(prev.get("team_scores") or {"team_a": 0, "team_b": 0})
-        st = {
+        st, board = {
             "phase": "bid",
             "bid": 120,
             "bid_draft": 120,
@@ -245,56 +225,56 @@ def create_game_state(
             "passed": [],
             "hakem": None,
             "trump": None,
-            "kitty": kitty,
             "deck": d,
             "hands": hands,
             "table": [],
-            "lead_suit": None,
             "tricks": {str(p): 0 for p in pids},
             "points": {str(p): 0 for p in pids},
-            "team_scores": team_scores,
+            "team_scores": dict(prev.get("team_scores") or {"team_a": 0, "team_b": 0}),
             "target_score": 1200,
             "turn": p1,
             "round": 1,
             "max_rounds": per,
-        }
-        board = []
+        }, []
     elif gt == "hokm":
         d = new_deck(False)
         per = max(1, min(13, len(d) // max(1, len(pids))))
-        sets_won = dict(prev.get("sets_won") or {str(p): 0 for p in pids})
-        st = {
+        st, board = {
             "deck": d,
             "hands": {str(p): [d.pop() for _ in range(per) if d] for p in pids},
             "tricks": {str(p): 0 for p in pids},
-            "sets_won": sets_won,
+            "sets_won": dict(prev.get("sets_won") or {str(p): 0 for p in pids}),
             "target_sets": 7,
             "table": [],
-            "lead_suit": None,
             "trump": None,
             "hakem": p1,
             "turn": p1,
             "round": 1,
             "max_rounds": per,
-        }
-        board = []
+        }, []
     elif gt == "poker":
         d = new_deck(False)
-        st = {
+        st, board = {
             "deck": d,
-            "hands": {str(p): [d.pop() for _ in range(2) if d] for p in pids},
-            "community": [d.pop() for _ in range(3) if d],
-            "pot": len(pids) * 20,
+            "hands": {str(p): [d.pop(), d.pop()] for p in pids},
+            "community": [d.pop() for _ in range(3)],
+            "pot": 500,
+            "stack": INITIAL_CHIPS,
             "folded": [],
             "turn": p1,
-        }
-        board = []
+        }, []
     elif gt == "backgammon":
         pts = [0] * 24
         pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5
         pts[0] = -2; pts[11] = -5; pts[16] = -3; pts[18] = -5
-        st = {"points": pts, "dice": [0, 0], "moves_left": [], "borne": 0, "turn": p1}
-        board = []
+        st, board = {
+            "points": pts,
+            "dice": [0, 0],
+            "moves_left": [],
+            "opening_done": False,
+            "opening": {"me": None, "bot": None, "turn": None},
+            "turn": p1,
+        }, []
     elif gt == "chess":
         b = [
             ["♜", "♞", "♝", "♛", "♚", "♝", "♞", "♜"],
@@ -306,17 +286,13 @@ def create_game_state(
             ["♙", "♙", "♙", "♙", "♙", "♙", "♙", "♙"],
             ["♖", "♘", "♗", "♕", "♔", "♗", "♘", "♖"],
         ]
-        st = {"board": b, "selected": None, "turn": p1}
-        board = b
+        st, board = {"board": b, "selected": None, "turn": p1}, b
     elif gt == "rps":
-        st = {"choices": {}, "turn": p1}
-        board = []
+        st, board = {"choices": {}, "turn": p1}, []
     elif gt == "guess":
-        st = {"secret": random.randint(1, 100), "tries": 0, "last_hint": "", "turn": p1}
-        board = []
+        st, board = {"secret": random.randint(1, 100), "tries": 0, "last_hint": "", "turn": p1}, []
     else:
-        st = {"turn": p1}
-        board = []
+        st, board = {"turn": p1}, []
 
     gid = fixed_gid or f"g_{int(time.time() * 1000)}_{random.randint(100, 999)}"
     game = {
@@ -346,7 +322,7 @@ def finish_stats(game: dict, winner_id: int | None) -> None:
         u = get_user(pid)
         if winner_id is not None and int(pid) == int(winner_id):
             u["wins"] = int(u.get("wins", 0)) + 1
-            u["chips"] = int(u.get("chips", 1000)) + 100
+            u["chips"] = int(u.get("chips", INITIAL_CHIPS)) + 500
         elif winner_id is not None:
             u["losses"] = int(u.get("losses", 0)) + 1
     save_db()
@@ -355,15 +331,11 @@ def finish_stats(game: dict, winner_id: int | None) -> None:
 def next_turn(pids: list[int], current: int) -> int:
     if not pids:
         return -1
-    if current in pids:
-        return pids[(pids.index(current) + 1) % len(pids)]
-    return pids[0]
+    return pids[(pids.index(current) + 1) % len(pids)] if current in pids else pids[0]
 
 
 def advance_bots_if_needed(game: dict) -> None:
-    gt = game["game_type"]
-    pids = game["player_ids"]
-    st = game["state"]
+    gt, pids, st = game["game_type"], game["player_ids"], game["state"]
     guard = 0
     while not game.get("ended") and int(game.get("turn", 0)) == -1 and guard < 12:
         guard += 1
@@ -380,8 +352,7 @@ def advance_bots_if_needed(game: dict) -> None:
                 hand = st["hands"].setdefault("-1", [])
                 if hand:
                     card = hand.pop(0)
-                    st["table"].append([-1, card])
-                    st["points"]["-1"] = int(st["points"].get("-1", 0)) + card_value_shelem(card)
+                    st["table"] = (st.get("table", []) + [[-1, card]])[-4:]
                 game["turn"] = next_turn(pids, -1)
                 st["turn"] = game["turn"]
         elif gt == "hokm":
@@ -390,10 +361,7 @@ def advance_bots_if_needed(game: dict) -> None:
             hand = st["hands"].setdefault("-1", [])
             if hand:
                 card = hand.pop(0)
-                st["table"].append([-1, card])
-            game["turn"] = next_turn(pids, -1)
-            st["turn"] = game["turn"]
-        elif gt == "poker":
+                st["table"] = (st.get("table", []) + [[-1, card]])[-4:]
             game["turn"] = next_turn(pids, -1)
             st["turn"] = game["turn"]
         elif gt == "dooz":
@@ -409,11 +377,8 @@ def advance_bots_if_needed(game: dict) -> None:
 
 
 def apply_move(game: dict, uid: int, action: str) -> None:
-    gt = game["game_type"]
-    pids = game["player_ids"]
-    st = game["state"]
-    uid_s = str(uid)
-    nxt = next_turn(pids, uid)
+    gt, pids, st = game["game_type"], game["player_ids"], game["state"]
+    uid_s, nxt = str(uid), next_turn(pids, uid)
 
     if action == "rematch":
         prev_st = {"team_scores": {"team_a": 0, "team_b": 0}, "sets_won": {str(p): 0 for p in pids}}
@@ -426,203 +391,144 @@ def apply_move(game: dict, uid: int, action: str) -> None:
         return
 
     if gt == "dooz":
-        if uid != game["turn"]:
-            raise HTTPException(status_code=400, detail="NOT_YOUR_TURN")
         try:
             idx = int(action)
         except ValueError:
             raise HTTPException(status_code=400, detail="INVALID_CELL")
         board = st["board"]
-        if idx < 0 or idx >= 9 or board[idx]:
-            raise HTTPException(status_code=400, detail="CELL_TAKEN")
-        board[idx] = "X" if pids.index(uid) % 2 == 0 else "O"
-        game["board"] = board
-        lines = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
-        for a, b, c in lines:
-            if board[a] and board[a] == board[b] == board[c]:
+        if 0 <= idx < 9 and not board[idx]:
+            board[idx] = "X" if pids.index(uid) % 2 == 0 else "O"
+            game["board"] = board
+            lines = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+            for a, b, c in lines:
+                if board[a] and board[a] == board[b] == board[c]:
+                    game["ended"] = True
+                    game["result_text"] = f"🏆 برنده: {get_user(uid).get('name')}"
+                    finish_stats(game, uid)
+                    break
+            if not game["ended"] and all(board):
                 game["ended"] = True
-                game["result_text"] = f"🏆 برنده: {get_user(uid).get('name')}"
-                finish_stats(game, uid)
-                save_db()
-                return
-        if all(board):
-            game["ended"] = True
-            game["result_text"] = "🤝 بازی مساوی شد."
-            finish_stats(game, None)
-            save_db()
-            return
-        game["turn"] = nxt
-        st["turn"] = nxt
+                game["result_text"] = "🤝 مساوی"
+                finish_stats(game, None)
+            game["turn"] = nxt
+            st["turn"] = nxt
 
     elif gt == "bj":
         hand = st["hands"].setdefault(uid_s, [])
         if action == "hit":
             if not st.get("deck"):
                 game["ended"] = True
-                game["result_text"] = "🃏 کارت‌های دست تمام شد! پایان بازی."
+                game["result_text"] = "🃏 کارت‌های دست تمام شد!"
+            else:
+                c = st["deck"].pop()
+                hand.append(c)
+                st.setdefault("table", []).append(c)
+                if bj_total(hand) > 21:
+                    game["ended"] = True
+                    game["result_text"] = "💥 دست شما بالای ۲۱ رفت!"
+                    finish_stats(game, -1)
+        elif action == "stand":
+            dealer = st["hands"].setdefault("-1", [])
+            while bj_total(dealer) < 17 and st.get("deck"):
+                dealer.append(st["deck"].pop())
+            ps, ds = bj_total(hand), bj_total(dealer)
+            game["ended"] = True
+            if ds > 21 or ps > ds:
+                game["result_text"] = f"🏆 برد ({ps} در برابر {ds})"
+                finish_stats(game, uid)
+            elif ps == ds:
+                game["result_text"] = f"🤝 مساوی ({ps})"
                 finish_stats(game, None)
             else:
-                card = st["deck"].pop()
-                hand.append(card)
-                st.setdefault("table", []).append(card)
-                if bj_total(hand) > 21:
-                    if len(pids) == 1:
-                        game["ended"] = True
-                        game["result_text"] = "💥 دست شما بالای ۲۱ رفت!"
-                        finish_stats(game, -1)
-                    else:
-                        st["stood"].append(uid)
-                        game["turn"] = nxt
-                        st["turn"] = nxt
-        elif action == "stand":
-            if uid not in st["stood"]:
-                st["stood"].append(uid)
-            if len(pids) == 1 or set(pids).issubset(set(st["stood"])):
-                dealer = st["hands"].setdefault("-1", [])
-                while bj_total(dealer) < 17 and st.get("deck"):
-                    dealer.append(st["deck"].pop())
-                ds = bj_total(dealer)
-                best_p = max(pids, key=lambda p: bj_total(st["hands"].get(str(p), [])) if bj_total(st["hands"].get(str(p), [])) <= 21 else -1)
-                ps = bj_total(st["hands"].get(str(best_p), []))
-                game["ended"] = True
-                if ps < 0 and ds > 21:
-                    game["result_text"] = "🤝 هر دو دست بالای ۲۱ رفتند."
-                    finish_stats(game, None)
-                elif ds > 21 or ps > ds:
-                    game["result_text"] = f"🏆 {get_user(best_p).get('name')} برد ({ps} در برابر {ds})"
-                    finish_stats(game, best_p)
-                elif ps == ds:
-                    game["result_text"] = f"🤝 مساوی ({ps})"
-                    finish_stats(game, None)
-                else:
-                    game["result_text"] = f"🤖 دیلر برد ({ds} در برابر {ps})"
-                    finish_stats(game, -1)
-            else:
-                game["turn"] = nxt
-                st["turn"] = nxt
+                game["result_text"] = f"🤖 دیلر برد ({ds} در برابر {ps})"
+                finish_stats(game, -1)
 
-    elif gt == "shelem":
-        phase = st.get("phase", "bid")
-        if phase == "bid":
-            if action == "bdec":
-                st["bid_draft"] = max(int(st.get("bid", 120)), int(st.get("bid_draft", 120)) - 5)
-            elif action == "binc":
-                st["bid_draft"] = min(200, int(st.get("bid_draft", 120)) + 5)
-            elif action.startswith("bid:"):
-                val = max(int(st.get("bid", 120)), min(200, int(action.split(":", 1)[1] or st.get("bid", 120))))
-                st["bid"] = val; st["bid_draft"] = min(200, val + 5)
-                st["highest_bidder"] = uid; st["hakem"] = uid; st["phase"] = "trump"
-                game["turn"] = uid; st["turn"] = uid
-            elif action == "bpass":
-                st["passed"].append(uid)
-                if not st.get("hakem"):
-                    st["hakem"] = uid
-                st["phase"] = "trump"
-                game["turn"] = st["hakem"]; st["turn"] = st["hakem"]
+    elif gt == "poker":
+        stack = int(st.get("stack", INITIAL_CHIPS))
+        if action == "allin":
+            st["pot"] = int(st.get("pot", 0)) + stack
+            st["stack"] = 0
+            game["ended"] = True
+            game["result_text"] = "🔥 All-In!"
+        elif action.startswith("raise:"):
+            try:
+                amt = int(action.split(":", 1)[1] or 0)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="INVALID_AMOUNT")
+            amt = max(0, min(stack, amt))
+            st["pot"] = int(st.get("pot", 0)) + amt
+            st["stack"] = stack - amt
+            game["turn"] = nxt
+            st["turn"] = nxt
+        elif action == "fold":
+            game["ended"] = True
+            game["result_text"] = "🏳️ فولد"
+        elif action == "call" and len(st.get("community", [])) < 5 and st.get("deck"):
+            st["community"].append(st["deck"].pop())
+            game["turn"] = nxt
+            st["turn"] = nxt
+
+    elif gt in ("shelem", "hokm"):
+        if action == "bdec":
+            st["bid_draft"] = max(int(st.get("bid", 120)), int(st.get("bid_draft", 120)) - 5)
+        elif action == "binc":
+            st["bid_draft"] = min(200, int(st.get("bid_draft", 120)) + 5)
+        elif action.startswith("bid:"):
+            try:
+                val = int(action.split(":", 1)[1] or 120)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="INVALID_BID")
+            st["bid"] = max(int(st.get("bid", 120)), min(200, val))
+            st["highest_bidder"] = uid
+            st["hakem"] = uid
+            st["phase"] = "trump"
+        elif action == "bpass":
+            if not st.get("hakem"):
+                st["hakem"] = uid
+            st["phase"] = "trump"
         elif action.startswith("trump:"):
             st["trump"] = action.split(":", 1)[1]
             st["phase"] = "play"
         elif action.startswith("play:"):
             hand = st["hands"].setdefault(uid_s, [])
-            idx = int(action.split(":", 1)[1])
-            if idx < 0 or idx >= len(hand):
+            try:
+                idx = int(action.split(":", 1)[1])
+            except ValueError:
                 raise HTTPException(status_code=400, detail="INVALID_CARD")
-            card = hand.pop(idx)
-            st["table"].append([uid, card])
-            st["points"][uid_s] = int(st["points"].get(uid_s, 0)) + card_value_shelem(card)
-
-            if len(st["table"]) >= len(pids):
-                win_uid = max([p for p, _ in st["table"]], key=lambda p: card_value_shelem(dict(st["table"])[p]))
-                st["tricks"][str(win_uid)] = int(st["tricks"].get(str(win_uid), 0)) + 1
-                st["table"] = []
-                st["round"] = int(st.get("round", 1)) + 1
-                nxt = win_uid
-
-            if st["round"] > st["max_rounds"] or all(len(st["hands"].get(str(p), [])) == 0 for p in pids):
-                hakem = st.get("hakem") or pids[0]
-                target = int(st.get("bid", 120))
-                h_pts = int(st["points"].get(str(hakem), 0))
-                team_scores = st.setdefault("team_scores", {"team_a": 0, "team_b": 0})
-                hakem_is_a = (pids.index(hakem) % 2 == 0) if hakem in pids else True
-                if h_pts >= target:
-                    team_scores["team_a" if hakem_is_a else "team_b"] += h_pts
-                else:
-                    team_scores["team_b" if hakem_is_a else "team_a"] += target
-
-                if team_scores["team_a"] >= 1200 or team_scores["team_b"] >= 1200:
-                    game["ended"] = True
-                    a_win = team_scores["team_a"] >= team_scores["team_b"]
-                    game["result_text"] = f"🏆 {'تیم A' if a_win else 'تیم B'} به ۱۲۰۰ رسید! (A: {team_scores['team_a']} | B: {team_scores['team_b']})"
-                    finish_stats(game, pids[0] if a_win else (pids[1] if len(pids) > 1 else pids[0]))
-                else:
-                    fresh = create_game_state("shelem", pids, game.get("mode", "pvp"), prev_state=st, fixed_gid=game["id"])
-                    game["state"] = fresh["state"]
-                    game["turn"] = nxt; game["state"]["turn"] = nxt
-            else:
-                game["turn"] = nxt; st["turn"] = nxt
-
-    elif gt == "hokm":
-        if action.startswith("trump:"):
-            st["trump"] = action.split(":", 1)[1]
-        elif action.startswith("play:"):
-            hand = st["hands"].setdefault(uid_s, [])
-            idx = int(action.split(":", 1)[1])
-            if idx < 0 or idx >= len(hand):
-                raise HTTPException(status_code=400, detail="INVALID_CARD")
-            card = hand.pop(idx)
-            st["table"].append([uid, card])
-            if len(st["table"]) >= len(pids):
-                win_uid = max([p for p, _ in st["table"]], key=lambda p: card_value_shelem(dict(st["table"])[p]))
-                st["tricks"][str(win_uid)] = int(st["tricks"].get(str(win_uid), 0)) + 1
-                st["table"] = []
-                st["round"] = int(st.get("round", 1)) + 1
-                if st["tricks"][str(win_uid)] >= 7 or st["round"] > st["max_rounds"]:
-                    sets_won = st.setdefault("sets_won", {str(p): 0 for p in pids})
-                    sets_won[str(win_uid)] = int(sets_won.get(str(win_uid), 0)) + 1
-                    if sets_won[str(win_uid)] >= int(st.get("target_sets", 7)):
-                        game["ended"] = True
-                        game["result_text"] = f"🏆 {get_user(win_uid).get('name')} مسابقه ۷ دستی حکم را برد!"
-                        finish_stats(game, win_uid)
-                    else:
-                        fresh = create_game_state("hokm", pids, game.get("mode", "pvp"), prev_state=st, fixed_gid=game["id"])
-                        game["state"] = fresh["state"]
-                        game["turn"] = win_uid; game["state"]["turn"] = win_uid
-                else:
-                    game["turn"] = win_uid; st["turn"] = win_uid
-            else:
-                game["turn"] = nxt; st["turn"] = nxt
-
-    elif gt == "poker":
-        if action == "fold":
-            st["folded"].append(uid)
-            active = [p for p in pids if p not in st["folded"]]
-            if len(active) == 1:
-                game["ended"] = True
-                game["result_text"] = f"🏆 {get_user(active[0]).get('name')} پات {st['pot']} را برد!"
-                finish_stats(game, active[0])
-            else:
-                game["turn"] = nxt; st["turn"] = nxt
-        elif action == "raise":
-            st["pot"] = int(st.get("pot", 0)) + 50
-            game["turn"] = nxt; st["turn"] = nxt
-        elif action == "call":
-            if len(st.get("community", [])) < 5 and st.get("deck"):
-                st["community"].append(st["deck"].pop())
-                game["turn"] = nxt; st["turn"] = nxt
-            else:
-                active = [p for p in pids if p not in st["folded"]] or pids
-                comm = st.get("community", [])
-                winner = max(active, key=lambda p: evaluate_poker_hand(st["hands"].get(str(p), []) + comm)[:2])
-                game["ended"] = True
-                game["result_text"] = f"🏆 {get_user(winner).get('name')} برنده پات {st['pot']} شد!"
-                finish_stats(game, winner)
+            if 0 <= idx < len(hand):
+                card = hand.pop(idx)
+                st["table"] = (st.get("table", []) + [[uid, card]])[-4:]
+            game["turn"] = nxt
+            st["turn"] = nxt
 
     elif gt == "backgammon":
         if action == "roll":
-            d1, d2 = random.randint(1, 6), random.randint(1, 6)
-            st["dice"] = [d1, d2]
-            st["moves_left"] = [d1, d2] if d1 != d2 else [d1] * 4
-        game["turn"] = nxt; st["turn"] = nxt
+            op = st.setdefault("opening", {"me": None, "bot": None, "turn": None})
+            if not st.get("opening_done"):
+                if op["me"] is None:
+                    op["me"] = random.randint(1, 6)
+                else:
+                    op["bot"] = random.randint(1, 6)
+                    st["opening_done"] = True
+                    op["turn"] = "me" if op["me"] >= op["bot"] else "bot"
+                    d1, d2 = random.randint(1, 6), random.randint(1, 6)
+                    st["dice"], st["moves_left"] = [d1, d2], [d1, d2]
+            else:
+                d1, d2 = random.randint(1, 6), random.randint(1, 6)
+                st["dice"], st["moves_left"] = [d1, d2], [d1, d2]
+        elif action.startswith("bmove:"):
+            try:
+                src, dst = [int(x) for x in action.split(":", 1)[1].split(",")]
+            except ValueError:
+                raise HTTPException(status_code=400, detail="INVALID_MOVE")
+            pts, moves = st["points"], st.get("moves_left", [])
+            dist = abs(dst - src)
+            if 0 <= src < 24 and 0 <= dst < 24 and pts[src] != 0 and dist in moves:
+                sign = 1 if pts[src] > 0 else -1
+                if pts[dst] * sign >= 0:
+                    pts[src] -= sign
+                    pts[dst] += sign
+                    moves.remove(dist)
 
     elif gt == "chess":
         b = st["board"]
@@ -633,34 +539,39 @@ def apply_move(game: dict, uid: int, action: str) -> None:
         elif action.startswith("cmove:") and st.get("selected"):
             sr, sc = [int(x) for x in st["selected"].split(",")]
             tr, tc = [int(x) for x in action.split(":", 1)[1].split(",")]
-            piece = b[sr][sc]
-            if piece:
-                b[sr][sc] = ""; b[tr][tc] = piece
+            if b[sr][sc]:
+                b[tr][tc], b[sr][sc] = b[sr][sc], ""
             st["selected"] = None
             game["board"] = b
-            game["turn"] = nxt; st["turn"] = nxt
+            game["turn"] = nxt
+            st["turn"] = nxt
         elif action == "resign":
             game["ended"] = True
             game["result_text"] = f"🏳️ {get_user(uid).get('name')} تسلیم شد."
             finish_stats(game, nxt)
 
     elif gt == "rps":
-        if action in ("rock", "paper", "scissors"):
-            st["choices"][uid_s] = action
-            if len(st["choices"]) >= len(pids):
-                p_a, p_b = pids[0], pids[-1]
-                ca, cb = st["choices"].get(str(p_a)), st["choices"].get(str(p_b))
-                beats = {"rock": "scissors", "scissors": "paper", "paper": "rock"}
-                game["ended"] = True
-                if ca == cb:
-                    game["result_text"] = "🤝 مساوی!"; finish_stats(game, None)
-                elif beats.get(ca) == cb:
-                    game["result_text"] = f"🏆 {get_user(p_a).get('name')} برد!"; finish_stats(game, p_a)
-                else:
-                    game["result_text"] = f"🏆 {get_user(p_b).get('name')} برد!"; finish_stats(game, p_b)
+        if action not in ("rock", "paper", "scissors"):
+            raise HTTPException(status_code=400, detail="INVALID_CHOICE")
+        st["choices"][uid_s] = action
+        bot_pick = random.choice(["rock", "paper", "scissors"])
+        beats = {"rock": "scissors", "scissors": "paper", "paper": "rock"}
+        game["ended"] = True
+        if action == bot_pick:
+            game["result_text"] = "🤝 مساوی"
+            finish_stats(game, None)
+        elif beats[action] == bot_pick:
+            game["result_text"] = f"🏆 برد ({action} در برابر {bot_pick})"
+            finish_stats(game, uid)
+        else:
+            game["result_text"] = f"🤖 بات برد ({bot_pick} در برابر {action})"
+            finish_stats(game, -1)
 
     elif gt == "guess":
-        num = int(action)
+        try:
+            num = int(action)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="INVALID_NUMBER")
         st["tries"] = int(st.get("tries", 0)) + 1
         secret = int(st["secret"])
         if num == secret:
@@ -706,15 +617,11 @@ def game_payload(game: dict) -> dict:
 
 
 async def broadcast_game(gid: str, payload: dict) -> None:
-    sockets = list(WS_ROOMS.get(gid, set()))
-    dead = []
-    for ws in sockets:
+    for ws in list(WS_ROOMS.get(gid, set())):
         try:
             await ws.send_json(payload)
         except Exception:
-            dead.append(ws)
-    for ws in dead:
-        WS_ROOMS.get(gid, set()).discard(ws)
+            WS_ROOMS.get(gid, set()).discard(ws)
 
 
 class CreateRoomReq(BaseModel):
@@ -773,9 +680,9 @@ def api_room_create(req: CreateRoomReq, request: Request):
 
     code = ""
     for _ in range(50):
-        candidate = f"{random.randint(100, 999)}"
-        if candidate not in DB["rooms"]:
-            code = candidate
+        cand = f"{random.randint(100, 999)}"
+        if cand not in DB["rooms"]:
+            code = cand
             break
     if not code:
         code = str(int(time.time()) % 900 + 100)
@@ -792,8 +699,7 @@ def api_room_create(req: CreateRoomReq, request: Request):
     }
     if cap == 1:
         game = create_game_state(gt, [user["id"]], mode="solo")
-        room["started"] = True
-        room["game_id"] = game["id"]
+        room["started"], room["game_id"] = True, game["id"]
 
     DB["rooms"][code] = room
     save_db()
@@ -810,32 +716,22 @@ def api_room_create(req: CreateRoomReq, request: Request):
 @app.post("/api/room/join")
 def api_room_join(req: JoinRoomReq, request: Request):
     user = resolve_user(request)
-    code = req.code.strip()
-    room = DB["rooms"].get(code)
+    room = DB["rooms"].get(req.code.strip())
     if not room:
         raise HTTPException(status_code=404, detail="ROOM_NOT_FOUND")
-
     uid = user["id"]
     if uid not in room["members"]:
         if len(room["members"]) >= room["capacity"]:
             raise HTTPException(status_code=400, detail="ROOM_FULL")
         room["members"].append(uid)
-
-    should_start = (not room["started"]) and (
-        len(room["members"]) >= room["capacity"]
-        or (req.force_start and len(room["members"]) >= 1)
-    )
-    if should_start:
+    if not room["started"] and (len(room["members"]) >= room["capacity"] or req.force_start):
         seats = build_seats_with_bots(room["members"], room["capacity"], fill_bots=True)
-        mode = "hybrid_ai" if -1 in seats else "pvp"
-        game = create_game_state(room["game_type"], seats, mode=mode)
+        game = create_game_state(room["game_type"], seats, mode="hybrid_ai" if -1 in seats else "pvp")
         advance_bots_if_needed(game)
-        room["started"] = True
-        room["game_id"] = game["id"]
-
+        room["started"], room["game_id"] = True, game["id"]
     save_db()
     return {
-        "code": code,
+        "code": room["code"],
         "game_type": room["game_type"],
         "members": len(room["members"]),
         "capacity": room["capacity"],
@@ -847,22 +743,17 @@ def api_room_join(req: JoinRoomReq, request: Request):
 @app.post("/api/room/start")
 def api_room_start(req: StartRoomReq, request: Request):
     resolve_user(request)
-    code = req.code.strip()
-    room = DB["rooms"].get(code)
+    room = DB["rooms"].get(req.code.strip())
     if not room:
         raise HTTPException(status_code=404, detail="ROOM_NOT_FOUND")
-
     if not room["started"]:
         seats = build_seats_with_bots(room["members"], room["capacity"], fill_bots=req.fill_bots)
-        mode = "hybrid_ai" if -1 in seats else "pvp"
-        game = create_game_state(room["game_type"], seats, mode=mode)
+        game = create_game_state(room["game_type"], seats, mode="hybrid_ai" if -1 in seats else "pvp")
         advance_bots_if_needed(game)
-        room["started"] = True
-        room["game_id"] = game["id"]
+        room["started"], room["game_id"] = True, game["id"]
         save_db()
-
     return {
-        "code": code,
+        "code": room["code"],
         "game_type": room["game_type"],
         "members": len(room["members"]),
         "capacity": room["capacity"],
@@ -902,7 +793,6 @@ async def api_game_move(gid: str, req: MoveReq, request: Request):
     game = DB["games"].get(gid)
     if not game:
         raise HTTPException(status_code=404, detail="GAME_NOT_FOUND")
-
     apply_move(game, user["id"], req.action.strip())
     payload = game_payload(game)
     await broadcast_game(gid, payload)
@@ -912,23 +802,17 @@ async def api_game_move(gid: str, req: MoveReq, request: Request):
 @app.websocket("/ws/{gid}")
 async def ws_game(websocket: WebSocket, gid: str):
     init_data = websocket.query_params.get("initData", "")
-    verified = verify_init_data(init_data)
-    if not verified and BOT_TOKEN:
+    if not verify_init_data(init_data) and BOT_TOKEN:
         await websocket.close(code=1008)
         return
-
-    game = DB["games"].get(gid)
-    if not game:
+    if gid not in DB["games"]:
         await websocket.close(code=1008)
         return
-
     await websocket.accept()
     WS_ROOMS.setdefault(gid, set()).add(websocket)
     try:
-        await websocket.send_json(game_payload(game))
+        await websocket.send_json(game_payload(DB["games"][gid]))
         while True:
-            _ = await websocket.receive_text()
-    except WebSocketDisconnect:
-        WS_ROOMS.get(gid, set()).discard(websocket)
+            await websocket.receive_text()
     except Exception:
         WS_ROOMS.get(gid, set()).discard(websocket)
