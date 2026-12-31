@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="2.3.0",
+    version="2.3.1",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -132,7 +132,6 @@ def max_players_for_game(game_id: str) -> int:
 
 SUITS = ["S", "H", "D", "C"]
 RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
-RANK_VAL = {r: i + 2 for i, r in enumerate(RANKS)}
 
 
 def make_deck(decks: int = 1, include_jokers: bool = False) -> List[str]:
@@ -145,27 +144,6 @@ def make_deck(decks: int = 1, include_jokers: bool = False) -> List[str]:
             cards.extend(["JOKER_BIG", "JOKER_SMALL"])
     random.shuffle(cards)
     return cards
-
-
-def card_suit(card: str) -> str:
-    return "JOKER" if card.startswith("JOKER") else card[-1]
-
-
-def card_rank(card: str) -> str:
-    return card if card.startswith("JOKER") else card[:-1]
-
-
-def finish_stats(game: dict, winner_uid: Optional[int], draw: bool = False) -> None:
-    pids = [p for p in game.get("player_ids", []) if p != -1]
-    if draw:
-        for pid in pids:
-            ensure_user(pid)["draws"] += 1
-        return
-    if winner_uid is not None and winner_uid != -1:
-        ensure_user(winner_uid)["wins"] += 1
-        for pid in pids:
-            if pid != winner_uid:
-                ensure_user(pid)["losses"] += 1
 
 
 def init_backgammon_state(p1: int, p2: int = -1, match_scores: Optional[dict] = None) -> dict:
@@ -422,12 +400,20 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "2.3.0"}
+    return {"ok": True, "version": "2.3.1"}
 
 
 @app.get("/api/games")
 async def api_games():
     return {"games": GAMES, "starting_chips": STARTING_CHIPS}
+
+
+@app.get("/api/user/{uid}")
+async def api_user(uid: int, name: Optional[str] = None):
+    async with DB_LOCK:
+        user = ensure_user(uid, name)
+        _save_db()
+    return {"ok": True, "user": user}
 
 
 @app.post("/api/rooms/create")
