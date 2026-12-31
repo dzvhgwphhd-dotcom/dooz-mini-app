@@ -32,7 +32,7 @@
       max-width: 440px;
       margin: 0 auto;
       min-height: 100vh;
-      padding: 10px 10px 26px;
+      padding: 10px 10px 28px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -82,7 +82,7 @@
     }
     .game-card {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 5px; padding: 13px 6px; border-radius: 14px;
+      gap: 4px; padding: 12px 6px; border-radius: 14px;
       border: 1px solid rgba(255,255,255,0.14);
       background: rgba(255,255,255,0.05);
       cursor: pointer;
@@ -93,8 +93,14 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
     .join-box input {
-      width: 88px; padding: 8px; border-radius: 10px; text-align: center;
+      width: 92px; padding: 8px; border-radius: 10px; text-align: center;
       border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800;
+    }
+    .suggest-banner {
+      padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      border-color: rgba(255,209,102,0.55);
+      background: rgba(255,209,102,0.1);
     }
     .status-bar {
       padding: 10px 12px;
@@ -106,6 +112,17 @@
       background: rgba(0,245,212,0.16); border: 1px solid var(--cyan);
       color: var(--cyan); font-weight: 900; letter-spacing: 1px;
     }
+    .seats-strip {
+      display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px;
+      font-size: 11px; font-weight: 700;
+    }
+    .seat-chip {
+      padding: 3px 8px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06);
+    }
+    .seat-chip.bot { border-color: rgba(255,42,133,0.45); color: #fda4af; }
+    .seat-chip.turn { border-color: var(--gold); color: var(--gold); }
     .oval-table {
       width: 100%; min-height: 410px;
       border-radius: 185px / 210px;
@@ -174,7 +191,7 @@
     .checker.cream { background: #fef3c7; }
     .checker.brown { background: #261910; }
     .err { color: #fca5a5; font-size: 12px; padding: 0 4px; min-height: 16px; }
-    .muted { color: var(--muted); font-size: 12px; }
+    .muted { color: var(--muted); font-size: 11px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -191,20 +208,28 @@
     <div id="lobbyView">
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
-          <strong style="font-size:13px;">انتخاب بازی و ساخت اتاق خصوصی</strong>
-          <span class="muted">مستقیم</span>
+          <strong style="font-size:13px;">انتخاب بازی</strong>
+          <span class="muted">ساخت اتاق با کد پیشنهادی</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
 
+      <div id="suggestBox" class="glass suggest-banner hidden">
+        <div>
+          <div style="font-size:12px;font-weight:800;color:var(--gold);">کد پیشنهادی اتاق: <span id="suggestedCodeVal" class="code-chip">--</span></div>
+          <div class="muted" id="suggestedGameLbl">برای ورود به اتاق، کد را تایید کنید</div>
+        </div>
+        <button id="enterSuggestedBtn" type="button" class="btn btn-ok">ورود به اتاق</button>
+      </div>
+
       <div class="glass join-box">
         <div>
-          <div style="font-size:12px;font-weight:800;">ورود به اتاق خصوصی با کد دو رقمی</div>
-          <div class="muted">فقط اگر کد اتاق را دارید وارد کنید</div>
+          <div style="font-size:12px;font-weight:800;">ورود به اتاق با کد دو رقمی</div>
+          <div class="muted">کد پیشنهادی یا کد دوستتان را وارد کنید</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input id="joinCodeInput" type="tel" maxlength="2" placeholder="10-99" />
-          <button id="joinCodeBtn" type="button" class="btn btn-ok">ورود</button>
+          <button id="joinCodeBtn" type="button" class="btn btn-cyan">ورود</button>
         </div>
       </div>
       <div id="lobbyErr" class="err"></div>
@@ -226,21 +251,22 @@
           <button id="leaveBtn" type="button" class="btn btn-err">خروج</button>
         </div>
       </div>
+      <div id="seatsStrip" class="glass seats-strip"></div>
       <div id="stage"></div>
     </div>
   </div>
 
   <script>
     const GAMES = [
-      { id: "pool8", title: "بیلیارد", icon: "🎱" },
-      { id: "ttt", title: "دوز", icon: "❌" },
-      { id: "rps", title: "سنگ کاغذ قیچی", icon: "✌️" },
-      { id: "hokm", title: "حکم", icon: "♠️" },
-      { id: "shelem", title: "شلم", icon: "🃏" },
-      { id: "blackjack", title: "۲۱بلک جک", icon: "🂡" },
-      { id: "poker", title: "پوکر", icon: "🪙" },
-      { id: "backgammon", title: "تخته نرد", icon: "🎲" },
-      { id: "chess", title: "شطرنج", icon: "♟️" },
+      { id: "pool8", title: "بیلیارد", capText: "۱-۲ نفره", icon: "🎱" },
+      { id: "ttt", title: "دوز", capText: "۱-۲ نفره", icon: "❌" },
+      { id: "rps", title: "سنگ کاغذ قیچی", capText: "۱-۲ نفره", icon: "✌️" },
+      { id: "hokm", title: "حکم", capText: "۱-۴ نفره", icon: "♠️" },
+      { id: "shelem", title: "شلم", capText: "۱-۴ نفره", icon: "🃏" },
+      { id: "blackjack", title: "۲۱بلک جک", capText: "۱-۵ نفره", icon: "🂡" },
+      { id: "poker", title: "پوکر", capText: "۱-۵ نفره", icon: "🪙" },
+      { id: "backgammon", title: "تخته نرد", capText: "۱-۲ نفره", icon: "🎲" },
+      { id: "chess", title: "شطرنج", capText: "۱-۲ نفره", icon: "♟️" },
     ];
     const SUIT_SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
     const GLYPHS = { K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟" };
@@ -267,6 +293,7 @@
 
     const STATE = {
       roomCode: null,
+      pendingRoom: null,
       game: null,
       ws: null,
       selChess: null,
@@ -290,9 +317,10 @@
     function renderLobby() {
       document.getElementById("userName").textContent = TG_NAME;
       document.getElementById("lobbyGrid").innerHTML = GAMES.map(g => `
-        <div class="game-card" onclick="createRoom('${g.id}')">
-          <div style="font-size:25px;">${g.icon}</div>
+        <div class="game-card" onclick="suggestRoom('${g.id}')">
+          <div style="font-size:24px;">${g.icon}</div>
           <div style="font-size:12px;font-weight:800;">${g.title}</div>
+          <div class="muted">${g.capText}</div>
         </div>
       `).join("");
     }
@@ -335,23 +363,23 @@
       }
     }
 
-    window.createRoom = async (gameId) => {
+    // کلیک روی بازی -> ساخت اتاق و نمایش کد پیشنهادی برای ورود به اتاق
+    window.suggestRoom = async (gameId) => {
       document.getElementById("lobbyErr").textContent = "";
       const r = await api("/api/rooms/create", { uid: UID, name: TG_NAME, game_id: gameId });
       if (!r.ok) { document.getElementById("lobbyErr").textContent = r.error || "خطا در ساخت اتاق"; return; }
       if (r.user) document.getElementById("chips").textContent = r.user.chips;
-      STATE.roomCode = r.room.code;
-      STATE.game = r.game;
-      STATE.shelemDiscard = [];
-      STATE.selChess = null;
-      STATE.selBg = null;
-      openGameView();
-      connectWS(STATE.roomCode);
+      const code = r.suggested_code || r.room.code;
+      STATE.pendingRoom = { code, game: r.game, room: r.room };
+      document.getElementById("suggestedCodeVal").textContent = code;
+      const gTitle = GAMES.find(g => g.id === gameId)?.title || gameId;
+      document.getElementById("suggestedGameLbl").textContent = `اتاق ${gTitle} ساخته شد — کد را تایید کنید یا وارد شوید`;
+      document.getElementById("joinCodeInput").value = code;
+      document.getElementById("suggestBox").classList.remove("hidden");
     };
 
-    document.getElementById("joinCodeBtn").onclick = async () => {
+    async function enterRoomByCode(code) {
       document.getElementById("lobbyErr").textContent = "";
-      const code = document.getElementById("joinCodeInput").value.trim();
       if (!/^\d{2}$/.test(code)) {
         document.getElementById("lobbyErr").textContent = "کد اتاق باید دو رقمی (10 تا 99) باشد.";
         return;
@@ -361,8 +389,21 @@
       if (r.user) document.getElementById("chips").textContent = r.user.chips;
       STATE.roomCode = r.room.code;
       STATE.game = r.game;
+      STATE.shelemDiscard = [];
+      STATE.selChess = null;
+      STATE.selBg = null;
       openGameView();
       connectWS(STATE.roomCode);
+    }
+
+    document.getElementById("enterSuggestedBtn").onclick = () => {
+      const code = STATE.pendingRoom?.code || document.getElementById("joinCodeInput").value.trim();
+      enterRoomByCode(code);
+    };
+
+    document.getElementById("joinCodeBtn").onclick = () => {
+      const code = document.getElementById("joinCodeInput").value.trim();
+      enterRoomByCode(code);
     };
 
     document.getElementById("copyCodeBtn").onclick = () => {
@@ -391,6 +432,18 @@
       document.getElementById("roomCodeBadge").textContent = STATE.roomCode || "--";
       document.getElementById("gameTitle").textContent = GAMES.find(g => g.id === STATE.game?.game_id)?.title || "";
       renderGame();
+    }
+
+    function renderSeatsStrip(g) {
+      const pids = g.player_ids || [];
+      const info = g.players_info || {};
+      document.getElementById("seatsStrip").innerHTML = pids.map((p, idx) => {
+        const meta = info[String(p)] || {};
+        const isBot = Number(p) < 0 || meta.is_bot;
+        const name = meta.name || (isBot ? `ربات ${Math.abs(Number(p))}` : `کاربر ${p}`);
+        const isTurn = g.turn === p ? "turn" : "";
+        return `<span class="seat-chip ${isBot ? "bot" : ""} ${isTurn}">صندلی ${idx + 1}: ${name}</span>`;
+      }).join("");
     }
 
     function cardHTML(code, cls = "", attrs = "", delayMs = 0) {
@@ -428,6 +481,7 @@
       document.getElementById("roomCodeBadge").textContent = g.room_code || STATE.roomCode || "--";
       document.getElementById("gameTitle").textContent = GAMES.find(x => x.id === g.game_id)?.title || "";
       document.getElementById("resultText").textContent = g.result_text || "";
+      renderSeatsStrip(g);
       renderStageOnly();
     }
 
@@ -451,7 +505,7 @@
         <div class="glass" style="padding:10px;text-align:center;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
             <span class="muted">${st.foul || (st.ball_in_hand ? "توپ در دست - ضربه بزنید" : "میز آبی بیلیارد")}</span>
-            <button class="btn btn-cyan" onclick="sendMove('shot:' + STATE.poolAngle + ',' + STATE.poolPower)">ضربه (Shoot)</button>
+            <button class="btn btn-cyan" onclick="sendMove('shot:' + STATE.poolAngle + ',' + STATE.poolPower)">ضربه</button>
           </div>
           <canvas id="poolCanvas" width="380" height="520"></canvas>
         </div>
@@ -628,7 +682,7 @@
       const seq = st.deal_seq || [];
       triggerSequentialDeal(`bj_${st.deal_id}`, Math.max(4, seq.length));
       const dealerCards = st.dealer || [];
-      const playerCards = st.player || [];
+      const myCards = (st.hands && st.hands[String(UID)]) || [];
       stage.innerHTML = `
         <div class="oval-table">
           <div style="width:100%;text-align:center;">
@@ -637,7 +691,7 @@
           </div>
           <div class="muted">کفش: ${(st.shoe || []).length} کارت | شرط: ${st.bet || 200}</div>
           <div style="width:100%;text-align:center;">
-            <div class="cards-row">${playerCards.map((c, i) => cardHTML(c, "", "", i * 95)).join("")}</div>
+            <div class="cards-row">${myCards.map((c, i) => cardHTML(c, "", "", i * 95)).join("")}</div>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
               <button class="btn btn-ok" onclick="sendMove('hit')">Hit</button>
               <button class="btn btn-pink" onclick="sendMove('stand')">Stand</button>
