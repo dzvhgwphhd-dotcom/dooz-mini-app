@@ -76,6 +76,10 @@
     .trump-btn.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,102,0.45); }
     .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 310px; background: rgba(0,0,0,0.48); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
+    .poker-seats { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
+    .poker-seat { padding: 4px 7px; border-radius: 9px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.16); }
+    .poker-seat.active { border-color: var(--gold); color: var(--gold); }
+    .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
 
     .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 276px; margin: 0 auto; }
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
@@ -232,6 +236,7 @@
       let current = null;
       let poolRaf = null;
       let poolDrag = null;
+      let pokerBotTimer = null;
 
       function normCode(raw) {
         const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -704,17 +709,21 @@
         while (t > 21 && aces > 0) { t -= 10; aces--; }
         return t;
       }
-      function evalPokerHand(cards) {
+
+      /* ارزیابی ۵ کارتی پوکر + بهترین ترکیب از حداکثر ۷ کارت */
+      function evalFivePoker(cards) {
         const vals = cards.map(c => RANK_VAL[c.slice(0, -1)] || 0).sort((a,b)=>b-a);
         const suits = cards.map(c => c.slice(-1));
         const flush = suits.every(s => s === suits[0]);
         const uniq = [...new Set(vals)].sort((a,b)=>b-a);
         let straight = uniq.length === 5 && uniq[0] - uniq[4] === 4;
-        if (JSON.stringify(uniq) === JSON.stringify([14,5,4,3,2])) straight = true;
+        let straightHigh = uniq[0] || 0;
+        if (JSON.stringify(uniq) === JSON.stringify([14,5,4,3,2])) { straight = true; straightHigh = 5; }
         const counts = {}; for (const v of vals) counts[v] = (counts[v] || 0) + 1;
         const groups = Object.entries(counts).map(([v,n])=>({v:Number(v),n})).sort((a,b)=>b.n-a.n || b.v-a.v);
+        const orderedVals = groups.flatMap(g => Array(g.n).fill(g.v));
         let cat = 1, name = "تک‌خال بالا";
-        if (straight && flush) { cat = 9; name = "فلاش رویال/استریت"; }
+        if (straight && flush) { cat = 9; name = straightHigh === 14 ? "رویال فلاش" : "استریت فلاش"; }
         else if (groups[0].n === 4) { cat = 8; name = "پوکر"; }
         else if (groups[0].n === 3 && groups[1].n === 2) { cat = 7; name = "فول هاوس"; }
         else if (flush) { cat = 6; name = "فلاش"; }
@@ -722,8 +731,24 @@
         else if (groups[0].n === 3) { cat = 4; name = "ست"; }
         else if (groups[0].n === 2 && groups[1].n === 2) { cat = 3; name = "دو جفت"; }
         else if (groups[0].n === 2) { cat = 2; name = "یک جفت"; }
-        return { score: cat * 100000 + vals.reduce((a,b)=>a*15+b, 0), name };
+        const tieVals = (cat === 5 || cat === 9) ? [straightHigh] : orderedVals;
+        return { score: cat * 100000000 + tieVals.reduce((a,b)=>a*16+b, 0), name };
       }
+      function evalPokerHand(cards) {
+        if (!cards || cards.length <= 5) return evalFivePoker(cards || []);
+        let best = null;
+        const n = cards.length;
+        for (let a = 0; a < n - 4; a++)
+          for (let b = a + 1; b < n - 3; b++)
+            for (let c = b + 1; c < n - 2; c++)
+              for (let d = c + 1; d < n - 1; d++)
+                for (let e = d + 1; e < n; e++) {
+                  const r = evalFivePoker([cards[a], cards[b], cards[c], cards[d], cards[e]]);
+                  if (!best || r.score > best.score) best = r;
+                }
+        return best || { score: 0, name: "—" };
+      }
+
       function buildSeats(cap) {
         if (cap === 4) return [USER_NAME, "ربات چپ", "یار شما", "ربات راست"];
         if (cap === 3) return [USER_NAME, "ربات ۱", "ربات ۲"];
@@ -737,7 +762,7 @@
         return balls;
       }
 
-      /* شطرنج */
+      /* شطرنج (قفل‌شده) */
       function isPseudoLegal(board, sr, sc, r, c) {
         if (sr === r && sc === c) return false;
         const p = board[sr][sc], t = board[r][c];
@@ -790,7 +815,7 @@
         return s;
       }
 
-      /* تخته نرد */
+      /* تخته نرد (قفل‌شده) */
       function canBearOff(pts, bar, isPlayer) {
         if (bar > 0) return false;
         if (isPlayer) { for (let i = 6; i < 24; i++) if (pts[i] > 0) return false; return true; }
@@ -856,6 +881,35 @@
           ]
         };
       }
+      function initPokerState(cap, dealerIdx = 0) {
+        const d = newDeck(false);
+        const hands = Array.from({ length: cap }, () => [d.pop(), d.pop()]);
+        const fullBoard = [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()];
+        const sb = 50, bb = 100;
+        const sbIdx = (dealerIdx + 1) % cap;
+        const bbIdx = (dealerIdx + 2) % cap;
+        const stacks = Array(cap).fill(2000);
+        const bets = Array(cap).fill(0);
+        const folded = Array(cap).fill(false);
+        const allIn = Array(cap).fill(false);
+        const acted = Array(cap).fill(false);
+        const pay = (idx, amt) => {
+          const actual = Math.min(stacks[idx], amt);
+          stacks[idx] -= actual;
+          bets[idx] += actual;
+          if (stacks[idx] === 0) allIn[idx] = true;
+          return actual;
+        };
+        const pot = pay(sbIdx, sb) + pay(bbIdx, bb);
+        const firstTurn = cap === 2 ? sbIdx : (bbIdx + 1) % cap;
+        return {
+          deck: d, hands, fullBoard, comm: [],
+          pot, stacks, bets, currentBet: bb, minRaise: bb,
+          folded, allIn, acted, raiseAmt: 300,
+          stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn,
+          showdownScores: null, lastAction: `بلایندها (${sb}/${bb}) گذاشته شدند.`
+        };
+      }
 
       function makeGameState(type, cap) {
         const seats = buildSeats(cap);
@@ -865,7 +919,7 @@
         if (type === "billiard") { const W = 410, H = 255; return { W, H, r: 9.5, cue: { x: W * 0.22, y: H * 0.5, vx: 0, vy: 0, potted: false }, balls: makeRackBalls(W, H), aimAngle: 0, pull: 22, moving: false, scratch: false, score: 0, botScore: 0, turnIdx: 0 }; }
         if (type === "hokm") return initHokmHand(cap, Math.floor(Math.random() * cap), [0, 0]);
         if (type === "shelem") return initShelemJokerHand(4, [0, 0], 120, null);
-        if (type === "poker") { const d = newDeck(false); return { deck: d, hands: seats.map(() => [d.pop(), d.pop()]), comm: [d.pop(), d.pop(), d.pop()], pot: 250 * seats.length, raiseAmt: 300, stage: "Flop", dealerIdx: 0, turnIdx: 0 }; }
+        if (type === "poker") return initPokerState(cap, 0);
         if (type === "backgammon") {
           const pts = Array(24).fill(0);
           pts[23]=2; pts[12]=5; pts[7]=3; pts[5]=5; pts[0]=-2; pts[11]=-5; pts[16]=-3; pts[18]=-5;
@@ -883,6 +937,7 @@
 
       function startGame(type, existingCode = null, capOverride = null, opts = {}) {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         pruneExpiredRooms();
         const code = existingCode || newTwoDigitCode();
         const existingRoom = rooms[code];
@@ -1011,7 +1066,38 @@
           const bidLabel = st.shelemCalled ? "شلم" : String(st.currentBid);
           stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">ادعا: ${bidLabel} • حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"—"} • هدف: ${st.goal}</div><div class="muted">کل: ${st.teamScores[0]} - ${st.teamScores[1]} • دست: ${st.teamTrickPts[0]} - ${st.teamTrickPts[1]}</div></div><div class="cards-row">${st.table.map(x=>cardSvg(x.card)).join("")||`<span class="muted">${st.kittyVisible?"زمین ۶ برگی (نمایشی)":"زمین خالی است"}</span>`}</div><div class="table-zone">${controls}<div class="hand-scroll">${myHand.map((c,i)=>`<div onclick="shelemCardClick(${i})">${cardSvg(c,false,st.discardSel.includes(i)?"selected-drop":"")}</div>`).join("")}</div></div></div>`;
         } else if (g.type === "poker") {
-          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">پات: ${st.pot} • ${st.stage}</div></div><div class="cards-row">${st.comm.map(c=>cardSvg(c)).join("")}</div><div class="table-zone"><div class="cards-row">${(st.hands[g.mySeat]||st.hands[0]||[]).map(c=>cardSvg(c)).join("")}</div><div class="raise-bar" style="margin:6px 0;"><span class="muted">ریز:</span><input type="range" min="100" max="2000" step="100" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div><div class="row-center"><button class="btn btn-ok" onclick="pokerAct('call')">کال</button><button class="btn btn-cyan" onclick="pokerAct('raise')">ریز</button><button class="btn btn-pink" onclick="pokerAct('allin')">آل-این</button><button class="btn btn-err" onclick="pokerAct('fold')">فولد</button></div></div></div>`;
+          const seat = g.mySeat;
+          const toCall = Math.max(0, (st.currentBet || 0) - (st.bets[seat] || 0));
+          const myTurn = isMyTurn();
+          const showAllHands = g.ended || st.stage === "Showdown";
+          const seatsHtml = g.seats.map((name, i) => {
+            const cls = `poker-seat ${!g.ended && st.turnIdx===i?"active":""} ${st.folded[i]?"folded":""}`;
+            const tag = i === st.dealerIdx ? " (D)" : "";
+            const handInfo = showAllHands && !st.folded[i] && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
+            return `<span class="${cls}">${name}${tag}: ${st.stacks[i]} (شرط ${st.bets[i]})${handInfo}</span>`;
+          }).join("");
+          stage.innerHTML = `<div class="casino-table">
+            <div class="table-zone">
+              <div class="pill">پات: ${st.pot} • ${st.stage} • شرط میز: ${st.currentBet}</div>
+              <div class="muted">${st.lastAction || ""}</div>
+              <div class="poker-seats">${seatsHtml}</div>
+            </div>
+            <div class="cards-row">${st.comm.length ? st.comm.map(c=>cardSvg(c)).join("") : `<span class="muted">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div>
+            <div class="table-zone">
+              <div class="cards-row">${(st.hands[seat]||st.hands[0]||[]).map(c=>cardSvg(c, st.folded[seat])).join("")}</div>
+              <div class="raise-bar" style="margin:6px 0;">
+                <span class="muted">افزایش:</span>
+                <input type="range" min="100" max="1000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" />
+                <span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span>
+              </div>
+              <div class="row-center">
+                <button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button>
+                <button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button>
+                <button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button>
+                <button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button>
+              </div>
+            </div>
+          </div>`;
         } else if (g.type === "backgammon") {
           const isWhiteSeat = g.mySeat === 0;
           const dd = Array.isArray(st.duelDice) ? st.duelDice : [0, 0];
@@ -1180,7 +1266,7 @@
         if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* تخته و بیلیارد */
+      /* تخته و بیلیارد (تخته قفل‌شده) */
       function drawBackgammonSvg() {
         const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
         const st = current.state, isWhiteSeat = current.mySeat === 0;
@@ -1274,6 +1360,7 @@
         poolRaf=requestAnimationFrame(step);
       };
 
+      /* دوز (قفل‌شده) */
       window.doozMove = (i) => {
         const st=current.state;
         if(current.ended||st.board[i]||!isMyTurn())return;
@@ -1314,6 +1401,7 @@
         if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame();
       };
 
+      /* سنگ‌کاغذ‌قیچی (قفل‌شده) */
       window.rpsAct = (p) => {
         if (!current || current.type !== "rps" || current.ended) return;
         const st = current.state;
@@ -1364,16 +1452,173 @@
         renderGame();
       };
 
+      /* پوکر هولدم کامل (Pre-Flop -> Flop -> Turn -> River -> Showdown) */
+      function pokerNextActiveSeat(st, from) {
+        const n = current.cap;
+        for (let step = 1; step <= n; step++) {
+          const idx = (from + step) % n;
+          if (!st.folded[idx] && !st.allIn[idx]) return idx;
+        }
+        return -1;
+      }
+      function pokerResolveShowdown(st, reasonPrefix = "") {
+        st.comm = [...st.fullBoard];
+        st.stage = "Showdown";
+        const active = [];
+        const scores = Array(current.cap).fill(null);
+        for (let i = 0; i < current.cap; i++) {
+          if (!st.folded[i]) {
+            const ev = evalPokerHand([...st.hands[i], ...st.comm]);
+            scores[i] = ev;
+            active.push({ idx: i, ev });
+          }
+        }
+        st.showdownScores = scores;
+        let winners = [];
+        if (active.length === 1) {
+          winners = [active[0].idx];
+        } else if (active.length > 1) {
+          const maxScore = Math.max(...active.map(x => x.ev.score));
+          winners = active.filter(x => x.ev.score === maxScore).map(x => x.idx);
+        }
+        const share = winners.length ? Math.floor(st.pot / winners.length) : 0;
+        for (const w of winners) st.stacks[w] += share;
+        const winNames = winners.map(w => current.seats[w]).join(" و ");
+        const winHand = winners.length && scores[winners[0]] ? ` (${scores[winners[0]].name})` : "";
+        current.ended = true;
+        current.result = `${reasonPrefix}🏆 برنده: ${winNames}${winHand} • پات ${st.pot}`;
+        if (winners.includes(current.mySeat)) syncChips(share);
+        pushRoomAction("poker_showdown", {});
+        renderGame();
+      }
+      function pokerAdvanceStageOrShowdown(st) {
+        const alive = [];
+        for (let i = 0; i < current.cap; i++) if (!st.folded[i]) alive.push(i);
+        if (alive.length === 1) {
+          const w = alive[0];
+          st.stacks[w] += st.pot;
+          current.ended = true;
+          current.result = `🏆 ${current.seats[w]} برنده شد (بقیه فولد کردند) • پات ${st.pot}`;
+          if (w === current.mySeat) syncChips(st.pot);
+          pushRoomAction("poker_fold_win", {});
+          return renderGame();
+        }
+        if (st.stage === "Pre-Flop") {
+          st.stage = "Flop";
+          st.comm = st.fullBoard.slice(0, 3);
+        } else if (st.stage === "Flop") {
+          st.stage = "Turn";
+          st.comm = st.fullBoard.slice(0, 4);
+        } else if (st.stage === "Turn") {
+          st.stage = "River";
+          st.comm = st.fullBoard.slice(0, 5);
+        } else {
+          return pokerResolveShowdown(st);
+        }
+        st.bets = Array(current.cap).fill(0);
+        st.currentBet = 0;
+        st.acted = Array(current.cap).fill(false);
+        const nextIdx = pokerNextActiveSeat(st, st.dealerIdx);
+        const canBetCount = alive.filter(i => !st.allIn[i]).length;
+        if (nextIdx === -1 || canBetCount <= 1) {
+          return pokerAdvanceStageOrShowdown(st);
+        }
+        st.turnIdx = nextIdx;
+        st.lastAction = `مرحله ${st.stage} آغاز شد.`;
+        pushRoomAction("poker_stage", {});
+        renderGame();
+        schedulePokerBotIfNeeded();
+      }
+      function pokerApplySeatAction(seat, act, customRaise) {
+        const st = current.state;
+        if (current.ended || st.folded[seat] || st.allIn[seat]) return;
+        const name = current.seats[seat];
+        if (act === "fold") {
+          st.folded[seat] = true;
+          st.acted[seat] = true;
+          st.lastAction = `${name} فولد کرد.`;
+        } else if (act === "call") {
+          const need = Math.max(0, st.currentBet - st.bets[seat]);
+          const paid = Math.min(st.stacks[seat], need);
+          st.stacks[seat] -= paid;
+          st.bets[seat] += paid;
+          st.pot += paid;
+          if (st.stacks[seat] === 0) st.allIn[seat] = true;
+          st.acted[seat] = true;
+          st.lastAction = need === 0 ? `${name} چک کرد.` : `${name} کال کرد (${paid}).`;
+        } else if (act === "raise") {
+          const inc = Math.max(100, Number(customRaise || st.raiseAmt || 200));
+          const targetBet = st.currentBet + inc;
+          const need = Math.max(0, targetBet - st.bets[seat]);
+          const paid = Math.min(st.stacks[seat], need);
+          st.stacks[seat] -= paid;
+          st.bets[seat] += paid;
+          st.pot += paid;
+          if (st.bets[seat] > st.currentBet) {
+            st.currentBet = st.bets[seat];
+            st.acted = Array(current.cap).fill(false);
+          }
+          if (st.stacks[seat] === 0) st.allIn[seat] = true;
+          st.acted[seat] = true;
+          st.lastAction = `${name} ریز کرد (شرط میز: ${st.currentBet}).`;
+        } else if (act === "allin") {
+          const paid = st.stacks[seat];
+          st.stacks[seat] = 0;
+          st.bets[seat] += paid;
+          st.pot += paid;
+          if (st.bets[seat] > st.currentBet) {
+            st.currentBet = st.bets[seat];
+            st.acted = Array(current.cap).fill(false);
+          }
+          st.allIn[seat] = true;
+          st.acted[seat] = true;
+          st.lastAction = `${name} آل-این شد (${paid}).`;
+        }
+
+        const alive = [];
+        for (let i = 0; i < current.cap; i++) if (!st.folded[i]) alive.push(i);
+        if (alive.length === 1) return pokerAdvanceStageOrShowdown(st);
+
+        const roundDone = alive.every(i => st.allIn[i] || (st.acted[i] && st.bets[i] === st.currentBet));
+        if (roundDone) return pokerAdvanceStageOrShowdown(st);
+
+        const nextIdx = pokerNextActiveSeat(st, seat);
+        if (nextIdx === -1) return pokerAdvanceStageOrShowdown(st);
+        st.turnIdx = nextIdx;
+        pushRoomAction("poker_act", { seat, act });
+        renderGame();
+        schedulePokerBotIfNeeded();
+      }
+      function schedulePokerBotIfNeeded() {
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        if (!current || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
+        const st = current.state;
+        if (st.turnIdx === 0) return;
+        pokerBotTimer = setTimeout(() => {
+          if (!current || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
+          const seat = st.turnIdx;
+          if (seat === 0 || st.folded[seat] || st.allIn[seat]) return;
+          const need = Math.max(0, st.currentBet - st.bets[seat]);
+          const ev = evalPokerHand([...st.hands[seat], ...st.comm]);
+          const strong = ev.score >= 200000000;
+          if (need === 0) {
+            pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 150);
+          } else if (need > st.stacks[seat] * 0.6 && !strong && Math.random() < 0.65) {
+            pokerApplySeatAction(seat, "fold");
+          } else if (strong && Math.random() < 0.25) {
+            pokerApplySeatAction(seat, "raise", 150);
+          } else {
+            pokerApplySeatAction(seat, "call");
+          }
+        }, 550);
+      }
       window.updatePokerRaise = (v) => { current.state.raiseAmt=Number(v); const el=document.getElementById("pokerRaiseVal"); if(el)el.textContent=String(v); };
       window.pokerAct = (act) => {
-        const st=current.state; if(current.ended||!isMyTurn())return;
-        if(act==="fold"){current.ended=true;current.result=`🏳️ ${current.seats[current.mySeat]} فولد کرد.`;pushRoomAction("poker_fold", {}); renderGame();return;}
-        st.pot+=act==="raise"?(st.raiseAmt||200)*current.cap:150*current.cap;
-        if(st.comm.length<5){st.comm.push(st.deck.pop()||"K♥");st.stage=st.comm.length===4?"Turn":"River";if(hasHumanOpponent())st.turnIdx=current.mySeat===0?1:0;pushRoomAction("poker_step", {}); renderGame();return;}
-        const my=evalPokerHand([...(st.hands[current.mySeat]||st.hands[0]),...st.comm]);
-        current.ended=true; current.result=`🏆 پایان (${my.name}) • پات ${st.pot}`; syncChips(st.pot); pushRoomAction("poker_end", {}); renderGame();
+        if (!current || current.type !== "poker" || current.ended || !isMyTurn()) return;
+        pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt);
       };
 
+      /* تخته نرد (قفل‌شده) */
       window.bgDuel = () => {
         const st = current.state;
         if (st.duelDone) return;
@@ -1491,6 +1736,7 @@
         st.moves=[];st.sel=null;st.turnIdx=0;setHint("نوبت شماست؛ تاس بریزید.");renderGame();
       }
 
+      /* شطرنج (قفل‌شده) */
       window.chessClick = (r,c) => {
         const st=current.state; if(current.ended||!isMyTurn())return;
         const isWhiteSeat = current.mySeat === 0;
@@ -1551,8 +1797,18 @@
       });
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         if (current.type === "rps") {
           return window.rpsNextRound();
+        }
+        if (current.type === "poker") {
+          const nextDealer = ((current.state.dealerIdx ?? 0) + 1) % current.cap;
+          current.ended = false; current.result = "";
+          current.state = initPokerState(current.cap, nextDealer);
+          pushRoomAction("rematch", {});
+          renderGame();
+          schedulePokerBotIfNeeded();
+          return;
         }
         if (current.type === "hokm") {
           current.ended = false; current.result = "";
@@ -1579,6 +1835,7 @@
       });
       document.getElementById("leaveBtn").addEventListener("click", () => {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
         RoomSync.disconnect();
         current = null; setHint("");
