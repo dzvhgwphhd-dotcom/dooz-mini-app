@@ -52,20 +52,12 @@
     <div class="glass topbar">
       <div class="brand">مینی‌اپ بازی‌ها</div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span id="userNameBadge" class="muted">ثبت‌نشده</span>
+        <span id="userNameBadge" style="font-size:12px;font-weight:700;color:var(--neon-cyan);">کاربر تلگرام</span>
         <span class="chips-pill">🪙 <span id="chipsVal">20000</span></span>
       </div>
     </div>
 
-    <form id="registerScreen" class="glass" style="padding:18px;" novalidate>
-      <h3 style="margin:0 0 8px;">ثبت نام کاربری (اجباری)</h3>
-      <p class="muted" style="margin:0 0 12px;">نام باید ۳ تا ۳۰ حرف فارسی یا انگلیسی باشد. ایموجی فقط در انتهای نام مجاز است.</p>
-      <input id="nameInput" type="text" autocomplete="off" placeholder="مثلاً: آریا یا سارا ✨" />
-      <div id="regError" class="err-text"></div>
-      <button id="regBtn" type="submit" class="btn btn-neon" style="width:100%;margin-top:12px;">تأیید و ورود به لابی</button>
-    </form>
-
-    <div id="lobbyScreen" class="hidden">
+    <div id="lobbyScreen">
       <div class="glass room-bar">
         <input id="roomCodeInput" type="tel" maxlength="2" placeholder="کد ۲ رقمی (10-99)" />
         <button id="joinRoomBtn" type="button" class="btn btn-ok">ورود</button>
@@ -104,32 +96,27 @@
     const API_BASE = "";
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
-    const tgUserId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
-    const UID = Number(tgUserId) > 0 ? Number(tgUserId) : Number(localStorage.getItem("mini_uid") || (() => { const id = Math.floor(100000 + Math.random() * 899999); localStorage.setItem("mini_uid", String(id)); return id; })());
-    const SUGGESTED_NAME = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || "";
-    const STATE = { user: null, games: [], roomCode: null, game: null, ws: null, selChess: null, selBg: null, selShelemDiscard: [] };
+
+    const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+    const UID = (tgUser && Number(tgUser.id) > 0)
+      ? Number(tgUser.id)
+      : Number(localStorage.getItem("mini_uid") || (() => {
+          const id = Math.floor(100000 + Math.random() * 899999);
+          localStorage.setItem("mini_uid", String(id));
+          return id;
+        })());
+
+    const TG_DISPLAY_NAME = (() => {
+      if (!tgUser) return `کاربر ${UID}`;
+      const full = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ").trim();
+      if (full) return full;
+      if (tgUser.username) return `@${tgUser.username}`;
+      return `کاربر ${UID}`;
+    })();
+
+    const STATE = { games: [], roomCode: null, game: null, ws: null, selChess: null, selBg: null };
     const SUIT_SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
     const CHESS_GLYPHS = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
-
-    function isLetterCp(cp) { return (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || (cp >= 0x0600 && cp <= 0x06FF); }
-    function isEmojiCp(cp) { return (cp >= 0x1F300 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0x1F1E6 && cp <= 0x1F1FF); }
-
-    function validateNameClient(name) {
-      const raw = String(name || "").trim();
-      if (!raw) return "ثبت نام کاربر اجباری است.";
-      const chars = Array.from(raw);
-      let endIdx = chars.length;
-      while (endIdx > 0 && (isEmojiCp(chars[endIdx - 1].codePointAt(0)) || chars[endIdx - 1] === " " || chars[endIdx - 1] === "\u200c")) endIdx--;
-      if (chars.slice(endIdx).some(ch => isLetterCp(ch.codePointAt(0)))) return "ایموجی فقط در انتهای نام مجاز است.";
-      let letterCount = 0;
-      for (const ch of chars.slice(0, endIdx)) {
-        const cp = ch.codePointAt(0);
-        if (isEmojiCp(cp)) return "ایموجی فقط در انتهای نام مجاز است.";
-        if (isLetterCp(cp)) letterCount++;
-        else if (ch !== " " && ch !== "\u200c") return "فقط حروف فارسی یا انگلیسی مجاز است.";
-      }
-      return (letterCount < 3 || letterCount > 30) ? "طول نام باید بین ۳ تا ۳۰ حرف باشد." : "";
-    }
 
     async function api(path, body = null) {
       const res = await fetch(`${API_BASE}${path}`, {
@@ -164,48 +151,27 @@
       else { const res = await api("/api/move", { uid: UID, gid: STATE.game.gid, action }); if (res.ok && res.game) { STATE.game = res.game; renderGame(); } }
     }
 
-    function enterLobby(user) {
-      STATE.user = user;
-      document.getElementById("userNameBadge").textContent = user.name;
-      document.getElementById("chipsVal").textContent = user.chips;
-      document.getElementById("registerScreen").classList.add("hidden");
-      document.getElementById("lobbyScreen").classList.remove("hidden");
-    }
-
     async function initApp() {
+      document.getElementById("userNameBadge").textContent = TG_DISPLAY_NAME;
       const gRes = await api("/api/games").catch(() => ({ games: [] }));
       STATE.games = gRes.games || [];
       document.getElementById("lobbyGrid").innerHTML = STATE.games.map(g => `<div class="game-card" onclick="createRoom('${g.id}')"><div style="font-size:24px;">${g.icon}</div><div style="font-size:12px;font-weight:700;">${g.title}</div></div>`).join("");
-      const nameInput = document.getElementById("nameInput");
-      if (SUGGESTED_NAME && !validateNameClient(SUGGESTED_NAME)) nameInput.value = SUGGESTED_NAME;
     }
 
-    document.getElementById("registerScreen").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById("regBtn"), errEl = document.getElementById("regError");
-      const val = (document.getElementById("nameInput").value || "").trim();
-      const err = validateNameClient(val);
-      if (err) { errEl.textContent = err; return; }
-      errEl.textContent = ""; btn.disabled = true; btn.textContent = "در حال ثبت...";
-      try {
-        const res = await api("/api/register", { uid: UID, name: val });
-        if (!res.ok || !res.user) { errEl.textContent = res.error || "خطا در ثبت نام"; return; }
-        enterLobby(res.user);
-      } catch (ex) {
-        errEl.textContent = "خطای شبکه: " + (ex?.message || "ارتباط با سرور برقرار نشد.");
-      } finally { btn.disabled = false; btn.textContent = "تأیید و ورود به لابی"; }
-    });
-
     window.createRoom = async (gameId) => {
-      const res = await api("/api/rooms/create", { uid: UID, game_id: gameId });
+      document.getElementById("lobbyError").textContent = "";
+      const res = await api("/api/rooms/create", { uid: UID, name: TG_DISPLAY_NAME, game_id: gameId });
       if (!res.ok) { document.getElementById("lobbyError").textContent = res.error || "خطا در ساخت اتاق"; return; }
+      if (res.user) document.getElementById("chipsVal").textContent = res.user.chips;
       STATE.roomCode = res.room.code; STATE.game = res.game; openGameScreen(); connectWS(STATE.roomCode);
     };
 
     document.getElementById("joinRoomBtn").onclick = async () => {
+      document.getElementById("lobbyError").textContent = "";
       const code = document.getElementById("roomCodeInput").value.trim();
-      const res = await api("/api/rooms/join", { uid: UID, code });
+      const res = await api("/api/rooms/join", { uid: UID, name: TG_DISPLAY_NAME, code });
       if (!res.ok) { document.getElementById("lobbyError").textContent = res.error || "اتاق پیدا نشد"; return; }
+      if (res.user) document.getElementById("chipsVal").textContent = res.user.chips;
       STATE.roomCode = res.room.code; STATE.game = res.game; openGameScreen(); connectWS(STATE.roomCode);
     };
 
