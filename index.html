@@ -324,9 +324,12 @@
       }
       function isHumanSeatInHokm(seatIdx) {
         if (!current) return false;
-        const name = current.seats[seatIdx];
-        if (!name || name === "صندلی خالی" || name.startsWith("ربات") || name === "یار شما") return false;
-        if (seatIdx === current.mySeat) return true;
+        if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) {
+          if (seatIdx === current.mySeat) return true;
+          const name = current.seats[seatIdx];
+          return Boolean(name && name !== "صندلی خالی" && !name.startsWith("ربات") && name !== "یار شما");
+        }
+        if (seatIdx === 0) return true;
         return Array.from(RoomSync.guestConns.values()).some(g => g && g.conn && g.conn.open && g.seatIndex === seatIdx);
       }
       function shouldHokmBotPlaySeat(seatIdx) {
@@ -386,6 +389,7 @@
             if (seats.includes(gName)) continue;
             const preferredOrder = cap === 4 ? [2, 1, 3] : [1];
             let target = preferredOrder.find(idx => seats[idx] === "صندلی خالی");
+            if (target === undefined) target = preferredOrder.find(idx => seats[idx] && (seats[idx].startsWith("ربات") || seats[idx] === "یار شما"));
             if (target === undefined) target = g.seatIndex;
             g.seatIndex = target;
             seats[target] = gName;
@@ -403,6 +407,7 @@
             const usedSeats = new Set([0, ...Array.from(this.guestConns.values()).map(x => x.seatIndex)]);
             const preferredOrder = current.cap === 4 ? [2, 1, 3] : [1];
             let seatIndex = preferredOrder.find(i => !usedSeats.has(i) && current.seats[i] === "صندلی خالی");
+            if (seatIndex === undefined) seatIndex = preferredOrder.find(i => !usedSeats.has(i) && current.seats[i] && (current.seats[i].startsWith("ربات") || current.seats[i] === "یار شما"));
             if (seatIndex === undefined) seatIndex = preferredOrder.find(i => !usedSeats.has(i));
             if (seatIndex === undefined) { conn.send({ event: "room_full", code }); setTimeout(() => conn.close(), 250); return; }
             const entry = { conn, uid: conn.peer, name: "بازیکن", seatIndex };
@@ -550,8 +555,8 @@
           }
           current.state = msg.state; current.ended = Boolean(msg.ended); current.result = msg.result || (current.type === "rps" ? computeRpsOutcome(current.state, current.seats) : "");
           setHint(""); renderGame();
-          if (current.type === "hokm" && current.started && !current.ended) {
-            if (current.state.phase === "play" && current.state.table.length === current.cap && !current.state.collecting && canHostRunHokmCollect()) {
+          if (current.type === "hokm" && current.started && !current.ended && canHostRunHokmCollect()) {
+            if (current.state.phase === "play" && current.state.table.length === current.cap && !current.state.collecting) {
               resolveHokmTrick();
             } else if (shouldHokmBotPlaySeat(current.state.turnIdx)) {
               setTimeout(hokmBotStep, 500);
@@ -1077,7 +1082,7 @@
             const handInfo = showAllHands && !st.folded[i] && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
             return `<span class="${cls}">${name}${tag}: ${st.stacks[i]} (شرط ${st.bets[i]})${handInfo}</span>`;
           }).join("");
-          stage.innerHTML = `<div class="poker-table"><div class="poker-felt-mark">TEXAS HOLD'EM</div><div class="table-zone"><div class="poker-dealer-row">${pokerDealerHtml()}<div><div style="font-size:11px;font-weight:900;color:#fef3c7;">دیلر در حال پخش • ${st.stage}</div><div class="muted" style="color:#a7f3d0;">${st.lastAction || ""}</div></div></div><div class="pill">پات: ${st.pot} • شرط میز: ${st.currentBet}</div><div class="poker-action-log">${logs}</div><div class="poker-seats">${seatsHtml}</div></div><div class="poker-comm-spot"><div class="pk-deck-row">${st.comm.length ? st.comm.map(c=>pokerCardHtml(c,false)).join("") : `<span class="muted" style="color:#ecfdf5;">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div></div><div class="poker-player-spot"><div class="poker-hand-hud"><span class="pill">امتیاز دست شما: ${myEval.name}</span></div><div class="pk-deck-row">${myCards.map(c=>pokerCardHtml(c, st.folded[seat])).join("")}</div><div class="poker-controls-dock"><div class="raise-bar" style="margin:0 auto;"><span class="muted">ریز:</span><input type="range" min="50" max="10000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div><div class="row-center"><button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button><button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button><button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button><button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button></div></div></div></div>`;
+          stage.innerHTML = `<div class="poker-table"><div class="poker-felt-mark">TEXAS HOLD'EM</div><div class="table-zone"><div class="poker-dealer-row">${pokerDealerHtml()}<div><div style="font-size:11px;font-weight:900;color:#fef3c7;">دیلر در حال پخش • ${st.stage}</div><div class="muted" style="color:#a7f3d0;">${st.lastAction || ""}</div></div></div><div class="pill">پات: ${st.pot} • شرط میز: ${st.currentBet}</div><div class="poker-action-log">${logs}</div><div class="poker-seats">${seatsHtml}</div></div><div class="poker-comm-spot"><div class="pk-deck-row">${st.comm.length ? st.comm.map(c=>pokerCardHtml(c,false)).join("") : `<span class="muted" style="color:#ecfdf5;">Pre-Flop — کارت مشترک هنوز رو نشده</span>`}</div></div><div class="poker-player-spot"><div class="poker-hand-hud"><span class="pill">امتیاز دست شما: ${myEval.name}</span></div><div class="pk-deck-row">${myCards.map(c=>pokerCardHtml(c, st.folded[seat])).join("")}</div><div class="poker-controls-dock"><div class="raise-bar" style="margin:0 auto;"><span class="muted">ریز:</span><input id="pokerRaiseRange" type="range" min="50" max="10000" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div><div class="row-center"><button class="btn btn-ok" ${!myTurn?"disabled":""} onclick="pokerAct('call')">${toCall===0?"چک":`کال (${toCall})`}</button><button class="btn btn-cyan" ${!myTurn?"disabled":""} onclick="pokerAct('raise')">ریز</button><button class="btn btn-pink" ${!myTurn?"disabled":""} onclick="pokerAct('allin')">آل-این</button><button class="btn btn-err" ${!myTurn?"disabled":""} onclick="pokerAct('fold')">فولد</button></div></div></div></div>`;
         } else if (g.type === "backgammon") {
           const isWhiteSeat = g.mySeat === 0, dd = Array.isArray(st.duelDice) ? st.duelDice : [0, 0], myDuelDone = dd[g.mySeat] > 0;
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat), canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
