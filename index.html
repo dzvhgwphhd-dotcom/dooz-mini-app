@@ -66,31 +66,31 @@
       overflow: hidden;
     }
 
-    /* میز سبز مخملی با حاشیه قهوه‌ای/طلایی مخصوص حکم */
+    /* میز سبز مخملی مخصوص حکم (فقط تغییرات بصری تاییدشده) */
     .hokm-table {
       position: relative;
-      width: 100%; min-height: 540px; border-radius: 150px / 96px;
+      width: 100%; min-height: 548px; border-radius: 150px / 96px;
       background: radial-gradient(ellipse at 50% 44%, rgba(56, 156, 98, 0.96) 0%, rgba(21, 92, 54, 0.99) 64%, rgba(9, 44, 26, 1) 100%);
       border: 10px solid #5c3318;
       box-shadow: inset 0 0 0 3px rgba(255, 215, 128, 0.55), inset 0 0 64px rgba(0, 0, 0, 0.72), 0 16px 34px rgba(0, 0, 0, 0.65);
-      padding: 14px 8px 14px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 16px 10px 28px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 6px;
       overflow: hidden;
     }
 
     .hokm-hud-strip {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      padding: 0 28px;
+      max-width: 100%;
     }
     .hokm-hud-chip {
       font-size: 10px;
       font-weight: 900;
       color: #fef3c7;
-      background: rgba(0, 0, 0, 0.56);
-      border: 1px solid rgba(255, 209, 102, 0.42);
+      background: rgba(0, 0, 0, 0.58);
+      border: 1px solid rgba(255, 209, 102, 0.45);
       padding: 2px 7px;
       border-radius: 999px;
       white-space: nowrap;
@@ -99,7 +99,7 @@
     .hokm-cross-arena {
       position: relative;
       width: 100%;
-      min-height: 300px;
+      min-height: 296px;
       display: grid;
       grid-template-columns: 54px 1fr 54px;
       grid-template-rows: auto 1fr auto;
@@ -111,37 +111,19 @@
     .hokm-pos-top { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .hokm-pos-top.mode-2p { transform: translateY(-10px); }
     .hokm-pos-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: start; padding-left: 2px; }
-    .hokm-pos-center { grid-column: 2; grid-row: 2; position: relative; width: 100%; min-height: 174px; display: flex; align-items: center; justify-content: center; }
+    .hokm-pos-center { grid-column: 2; grid-row: 2; position: relative; width: 100%; min-height: 170px; display: flex; align-items: center; justify-content: center; }
     .hokm-pos-right { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; justify-self: end; padding-right: 2px; }
     .hokm-pos-bottom { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 
-    .hokm-corner-pile {
-      position: absolute;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      z-index: 3;
-      pointer-events: none;
-    }
-    .hokm-corner-pile.team0 { bottom: 6px; left: 8px; }
-    .hokm-corner-pile.team1 { top: 6px; right: 8px; }
-    .hokm-pile-label {
-      font-size: 9px; font-weight: 900; color: #fde68a;
-      background: rgba(0,0,0,0.68); border: 1px solid rgba(255,209,102,0.5);
-      padding: 1px 6px; border-radius: 999px; white-space: nowrap;
-    }
-
-    /* ۴ جایگاه ثابت و متقارن در مرکز میز حکم تا هر ۴ کارت کاملاً واضح باشند */
-    .hokm-center-cross { position: relative; width: 214px; height: 172px; }
-    .hokm-center-cross.mode-2p { width: 156px; height: 154px; }
-    .hokm-play-slot { position: absolute; transition: transform 0.2s ease, opacity 0.2s ease; }
-    .hokm-play-slot.slot-bottom { bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 4; }
-    .hokm-play-slot.slot-top { top: 2px; left: 50%; transform: translateX(-50%); z-index: 3; }
-    .hokm-play-slot.slot-left { left: 2px; top: 50%; transform: translateY(-50%); z-index: 2; }
-    .hokm-play-slot.slot-right { right: 2px; top: 50%; transform: translateY(-50%); z-index: 2; }
-    .hokm-play-slot.collect-team0 { transform: translate(-80px, 55px) scale(0.65); opacity: 0.25; }
-    .hokm-play-slot.collect-team1 { transform: translate(80px, -55px) scale(0.65); opacity: 0.25; }
+    /* ۴ جایگاه متقارن در مرکز میز: بدون هیچ متن اضافی، و جمع شدن طبیعی در همان مرکز */
+    .hokm-center-cross { position: relative; width: 210px; height: 166px; }
+    .hokm-center-cross.mode-2p { width: 150px; height: 150px; }
+    .hokm-play-slot { position: absolute; transition: transform 0.35s ease, opacity 0.35s ease; }
+    .hokm-play-slot.slot-bottom { bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 4; }
+    .hokm-play-slot.slot-top { top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; }
+    .hokm-play-slot.slot-left { left: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
+    .hokm-play-slot.slot-right { right: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
+    .hokm-play-slot.collect-center { top: 50%; left: 50%; bottom: auto; right: auto; transform: translate(-50%, -50%) scale(0.72); opacity: 0; }
 
     .hokm-seat-tag {
       font-size: 9px; font-weight: 800; color: #fef3c7;
@@ -150,13 +132,13 @@
     }
     .hokm-seat-tag.turn { border-color: var(--gold); color: var(--gold); }
 
-    /* چینش ۱۳ کارت حکم: بدون اسکرول افقی، هم‌سطح و با هم‌پوشانی یکنواخت برای انتخاب آسان */
+    /* ۱۳ کارت دست بازیکن: بالاتر آمده از لبه گرد، بدون اسکرول افقی، هم‌سطح */
     .hokm-hand-row {
       display: flex;
       justify-content: center;
       align-items: flex-end;
       width: 100%;
-      padding: 6px 2px 2px;
+      padding: 2px 4px 10px;
       overflow: visible;
     }
     .hokm-hand-card {
@@ -180,16 +162,19 @@
     .hokm-hand-card .pk-suit-sm { font-size: 8px; }
     .hokm-hand-card .pk-center { font-size: 16px; }
 
+    /* بنر نتیجه بدون افتادن روی کارت‌های پایین */
     .hokm-banner-box {
-      width: 100%;
+      width: 92%;
+      max-width: 340px;
       text-align: center;
-      background: rgba(0, 0, 0, 0.58);
-      border: 1px solid rgba(255, 209, 102, 0.45);
+      background: rgba(0, 0, 0, 0.68);
+      border: 1px solid rgba(255, 209, 102, 0.5);
       border-radius: 12px;
-      padding: 6px 10px;
+      padding: 5px 10px;
       font-size: 11px;
       font-weight: 800;
       color: #fde68a;
+      margin-bottom: 4px;
     }
 
     .poker-table {
@@ -911,7 +896,7 @@
             cap, phase: "draw_hakem", deck: d, drawCards, drawnWinner: bestSeat,
             hands: Array.from({ length: cap }, () => []),
             hakemIdx: bestSeat, trump: null, leadSuit: null, table: [],
-            collectingTeam: null, collectedPiles: [[], []],
+            collecting: false, collectedPiles: [[], []],
             tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: bestSeat, trickNum: 0, roundBanner: ""
           };
         }
@@ -920,7 +905,7 @@
         return {
           cap, phase: "trump", deck: d, drawCards: null, drawnWinner: hIdx,
           hands, hakemIdx: hIdx, trump: null, leadSuit: null, table: [],
-          collectingTeam: null, collectedPiles: [[], []],
+          collecting: false, collectedPiles: [[], []],
           tricksWon: [0, 0], teamPoints: teamPoints || [0, 0], turnIdx: hIdx, trickNum: 0, roundBanner: ""
         };
       }
@@ -999,7 +984,7 @@
         const meta = GAMES.find(x => x.id === g.type) || { title: g.type, caps: [2] };
         document.getElementById("gameTitle").textContent = meta.title;
         document.getElementById("roomCodeBadge").textContent = g.code;
-        document.getElementById("resultText").textContent = g.result;
+        document.getElementById("resultText").textContent = g.type === "hokm" ? "" : g.result;
         const capButtons = meta.caps.length > 1 ? meta.caps.map(c => `<button class="btn ${g.cap===c?"btn-cyan":""}" style="padding:2px 7px;font-size:10px;" onclick="switchCap(${c})">${c} نفره</button>`).join("") : "";
         document.getElementById("seatsStrip").innerHTML = `${g.seats.map((n, i) => {
           const isTurn = !g.ended && g.state.turnIdx === i, isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i, meTag = g.mySeat === i ? " [شما]" : "";
@@ -1041,13 +1026,10 @@
             const picker = needTrump ? `<div class="trump-picker">${["♠","♥","♦","♣"].map(s=>`<button class="trump-btn ${s==="♥"||s==="♦"?"red":""}" onclick="hokmChooseTrump('${s}')">حکم ${s} ${SUIT_LABEL[s]}</button>`).join("")}</div>` : "";
             const is2p = g.cap === 2;
 
-            const pile0 = `<div class="hokm-corner-pile team0"><span class="hokm-pile-label">دست ما: ${st.tricksWon[myTeam]}</span></div>`;
-            const pile1 = `<div class="hokm-corner-pile team1"><span class="hokm-pile-label">دست حریف: ${st.tricksWon[oppTeam]}</span></div>`;
-
             const slotClassMap = is2p
               ? { 0: "slot-bottom", 1: "slot-top" }
               : { 0: "slot-bottom", 1: "slot-right", 2: "slot-top", 3: "slot-left" };
-            const collectCls = st.collectingTeam === myTeam ? " collect-team0" : st.collectingTeam === oppTeam ? " collect-team1" : "";
+            const collectCls = st.collecting ? " collect-center" : "";
             const centerCards = (st.table || []).map(x => {
               const rel = (x.idx - mySeat + g.cap) % g.cap;
               const cls = slotClassMap[rel] || "slot-bottom";
@@ -1065,13 +1047,13 @@
             const crossArena = is2p
               ? `<div class="hokm-cross-arena">
                    <div class="hokm-pos-top mode-2p">${seatBack(1)}</div>
-                   <div class="hokm-pos-center"><div class="hokm-center-cross mode-2p">${centerCards || `<span class="muted">زمین خالی</span>`}</div></div>
+                   <div class="hokm-pos-center"><div class="hokm-center-cross mode-2p">${centerCards}</div></div>
                    <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div>
                  </div>`
               : `<div class="hokm-cross-arena">
                    <div class="hokm-pos-top">${seatBack(2)}</div>
                    <div class="hokm-pos-left">${seatBack(3)}</div>
-                   <div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards || `<span class="muted">زمین خالی</span>`}</div></div>
+                   <div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards}</div></div>
                    <div class="hokm-pos-right">${seatBack(1)}</div>
                    <div class="hokm-pos-bottom"><span class="hokm-seat-tag ${!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div>
                  </div>`;
@@ -1080,7 +1062,7 @@
             const bannerText = st.roundBanner || g.result || "";
             const bannerHtml = bannerText ? `<div class="hokm-banner-box">${bannerText}</div>` : "";
 
-            stage.innerHTML = `<div class="hokm-table">${pile0}${pile1}<div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${Math.min(13,st.trickNum+1)}/13</div><div class="hokm-hud-strip"><span class="hokm-hud-chip">ما: ${st.tricksWon[myTeam]}</span><span class="hokm-hud-chip">حریف: ${st.tricksWon[oppTeam]}</span><span class="hokm-hud-chip">امتیاز کل (تا ۷): ${st.teamPoints[myTeam]} - ${st.teamPoints[oppTeam]}</span></div></div>${crossArena}<div class="table-zone">${bannerHtml}${picker}<div class="hokm-hand-row">${handHtml}</div></div></div>`;
+            stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${Math.min(13,st.trickNum+1)}/13</div><div class="hokm-hud-strip"><span class="hokm-hud-chip">ما: ${st.tricksWon[myTeam]}</span><span class="hokm-hud-chip">حریف: ${st.tricksWon[oppTeam]}</span><span class="hokm-hud-chip">امتیاز کل (تا ۷): ${st.teamPoints[myTeam]} - ${st.teamPoints[oppTeam]}</span></div></div>${crossArena}<div class="table-zone">${bannerHtml}${picker}<div class="hokm-hand-row">${handHtml}</div></div></div>`;
           }
         } else if (g.type === "shelem") {
           const myHand = st.hands[g.mySeat] || st.hands[0] || [];
@@ -1159,7 +1141,7 @@
       function hokmBotStep() {
         if (!current || current.ended || current.type !== "hokm" || hasHumanOpponent()) return;
         const st = current.state;
-        if (st.phase === "draw_hakem" || st.collectingTeam !== null) return;
+        if (st.phase === "draw_hakem" || st.collecting) return;
         if (st.phase === "trump") {
           if (st.turnIdx === 0) return;
           st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)];
@@ -1183,7 +1165,7 @@
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
         const winTeam = teamOf(best.idx, current.cap);
         const winnerName = current.seats[best.idx] || (winTeam === 0 ? "تیم ما" : "تیم حریف");
-        st.collectingTeam = winTeam;
+        st.collecting = true;
         st.roundBanner = `برنده این دست: ${winnerName}`;
         renderGame();
         if (hokmCollectTimer) clearTimeout(hokmCollectTimer);
@@ -1191,7 +1173,7 @@
           if (!current || current.type !== "hokm") return;
           const pileCards = st.table.map(x => x.card);
           st.collectedPiles[winTeam].push(...pileCards);
-          st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null; st.collectingTeam = null; st.roundBanner = "";
+          st.tricksWon[winTeam]++; st.trickNum++; st.table = []; st.leadSuit = null; st.collecting = false; st.roundBanner = "";
 
           const allCardsPlayed = st.hands.every(h => h.length === 0);
           if (allCardsPlayed || st.trickNum >= 13) {
@@ -1233,7 +1215,7 @@
 
           st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame();
           if (!hasHumanOpponent() && st.turnIdx !== 0) setTimeout(hokmBotStep, 650);
-        }, 1250);
+        }, 900);
       }
       window.hokmChooseTrump = (s) => {
         const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
@@ -1245,7 +1227,7 @@
         st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("hokm_trump", { s }); renderGame();
       };
       window.hokmPlay = (i) => {
-        const st = current.state; if (current.ended || st.phase !== "play" || st.collectingTeam !== null || !isMyTurn()) return;
+        const st = current.state; if (current.ended || st.phase !== "play" || st.collecting || !isMyTurn()) return;
         const seat = current.mySeat, hand = st.hands[seat], card = hand[i], suit = card.slice(-1);
         if (st.leadSuit && suit !== st.leadSuit && hand.some(c => c.endsWith(st.leadSuit))) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit]||st.leadSuit} بازی کنید.`);
         setHint(""); hand.splice(i, 1); if (!st.table.length) st.leadSuit = suit; st.table.push({ idx: seat, card });
