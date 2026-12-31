@@ -354,7 +354,7 @@
                 this.broadcast({ event: "room_seats", code, seats: current.seats });
                 renderGame();
               } else if (msg.event === "game_action") {
-                handleRemoteRoomEvent({ ...msg, seats: current.seats });
+                handleRemoteRoomEvent({ ...msg, event: "room_state", seats: current.seats });
                 this.broadcast({
                   event: "room_state",
                   code,
@@ -503,6 +503,8 @@
         }
         if (msg.event === "room_state" && msg.state) {
           if (Array.isArray(msg.seats)) current.seats = msg.seats.slice(0, current.cap);
+
+          /* سنگ‌کاغذ‌قیچی: ادغام انتخاب دو بازیکن در میزبان و مهمان */
           if (current.type === "rps" && msg.action === "rps_pick" && msg.payload) {
             const st = current.state;
             if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -526,11 +528,47 @@
             renderGame();
             return;
           }
+
+          /* تخته نرد: ادغام دوئل یک‌تاسی هر بازیکن */
+          if (current.type === "backgammon" && msg.action === "bg_duel_roll" && msg.payload) {
+            const st = current.state;
+            if (!Array.isArray(st.duelDice)) st.duelDice = [0, 0];
+            const { seat, val } = msg.payload;
+            if (typeof seat === "number" && val >= 1 && val <= 6) {
+              st.duelDice[seat] = val;
+              st.dice = [st.duelDice[0], st.duelDice[1]];
+              if (st.duelDice[0] > 0 && st.duelDice[1] > 0) {
+                if (st.duelDice[0] === st.duelDice[1]) {
+                  setHint(`دوئل مساوی شد (${st.duelDice[0]} - ${st.duelDice[1]})! دوباره یک تاس دوئل بریزید.`);
+                  st.duelDice = [0, 0];
+                  st.duelDone = false;
+                } else {
+                  st.duelDone = true;
+                  st.moves = [];
+                  st.sel = null;
+                  st.turnIdx = st.duelDice[0] > st.duelDice[1] ? 0 : 1;
+                  setHint(isMyTurn()
+                    ? `شما در دوئل برنده شدید (${st.duelDice[0]} - ${st.duelDice[1]})! با ۲ تاس بازی را شروع کنید.`
+                    : `حریف در دوئل برنده شد (${st.duelDice[0]} - ${st.duelDice[1]})؛ منتظر تاس ریختن حریف باشید.`);
+                }
+              } else {
+                setHint(st.duelDice[current.mySeat] > 0 ? "تاس دوئل شما ثبت شد؛ منتظر تاس دوئل حریف..." : "حریف تاس دوئل خود را ریخت؛ نوبت شماست.");
+              }
+            }
+            renderGame();
+            return;
+          }
+
           current.state = msg.state;
           current.ended = Boolean(msg.ended);
           current.result = msg.result || (current.type === "rps" ? computeRpsOutcome(current.state, current.seats) : "");
           if (current.type === "backgammon") {
-            setHint(current.state.duelDone ? (isMyTurn() ? "نوبت شماست؛ تاس بریزید یا حرکت کنید." : "در انتظار حرکت حریف...") : "برای شروع، دکمه «دوئل شروع» را بزنید.");
+            const dd = current.state.duelDice || [0, 0];
+            if (!current.state.duelDone) {
+              setHint(dd[current.mySeat] > 0 ? "تاس دوئل شما ثبت شد؛ منتظر تاس دوئل حریف..." : "برای تعیین شروع‌کننده، یک تاس دوئل بریزید.");
+            } else {
+              setHint(isMyTurn() ? "نوبت شماست؛ تاس بریزید یا حرکت کنید." : "در انتظار حرکت حریف...");
+            }
           } else if (current.type === "rps") {
             const both = current.state.picks && current.state.picks[0] && current.state.picks[1];
             setHint(both ? "" : (current.state.picks && current.state.picks[current.mySeat] ? "منتظر انتخاب حریف..." : ""));
@@ -831,7 +869,7 @@
         if (type === "backgammon") {
           const pts = Array(24).fill(0);
           pts[23]=2; pts[12]=5; pts[7]=3; pts[5]=5; pts[0]=-2; pts[11]=-5; pts[16]=-3; pts[18]=-5;
-          return { pts, barW: 0, barB: 0, borne: 0, botBorne: 0, dice: [0,0], diceRot: [-12,14], moves: [], sel: null, duelDone: false, turnIdx: 0 };
+          return { pts, barW: 0, barB: 0, borne: 0, botBorne: 0, dice: [0,0], duelDice: [0,0], diceRot: [-12,14], moves: [], sel: null, duelDone: false, turnIdx: 0 };
         }
         if (type === "chess") {
           return { sel: null, turnIdx: 0, board: [
@@ -867,7 +905,7 @@
           result: "",
           state: makeGameState(resolvedType, cap)
         };
-        setHint(resolvedType === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
+        setHint(resolvedType === "backgammon" ? "برای تعیین شروع‌کننده، هر بازیکن یک تاس دوئل بریزد." : "");
         const inp = document.getElementById("joinCodeInput");
         if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden");
@@ -976,12 +1014,16 @@
           stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">پات: ${st.pot} • ${st.stage}</div></div><div class="cards-row">${st.comm.map(c=>cardSvg(c)).join("")}</div><div class="table-zone"><div class="cards-row">${(st.hands[g.mySeat]||st.hands[0]||[]).map(c=>cardSvg(c)).join("")}</div><div class="raise-bar" style="margin:6px 0;"><span class="muted">ریز:</span><input type="range" min="100" max="2000" step="100" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" /><span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span></div><div class="row-center"><button class="btn btn-ok" onclick="pokerAct('call')">کال</button><button class="btn btn-cyan" onclick="pokerAct('raise')">ریز</button><button class="btn btn-pink" onclick="pokerAct('allin')">آل-این</button><button class="btn btn-err" onclick="pokerAct('fold')">فولد</button></div></div></div>`;
         } else if (g.type === "backgammon") {
           const isWhiteSeat = g.mySeat === 0;
+          const dd = Array.isArray(st.duelDice) ? st.duelDice : [0, 0];
+          const myDuelDone = dd[g.mySeat] > 0;
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat);
           const canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
-          const diceTray = st.dice[0] > 0 ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0]}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1]}</div></div>` : "";
+          const diceTray = (st.dice[0] > 0 || st.dice[1] > 0)
+            ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0] || "؟"}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1] || "؟"}</div></div>`
+            : "";
           const roleText = isWhiteSeat ? "مهره سفید" : "مهره قهوه‌ای";
           const myTurn = isMyTurn();
-          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>بیرون سفید:</span><strong>${st.borne}/15</strong></div><div class="bg-stat"><span>بیرون قهوه‌ای:</span><strong>${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()">⚔️ دوئل شروع</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!myTurn||st.moves.length?"disabled":""}>🎲 ریختن تاس</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&myTurn&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">تاس باقی: ${st.moves.join(" , ")||"—"}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 385"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${roleText} • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
+          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>بیرون سفید:</span><strong>${st.borne}/15</strong></div><div class="bg-stat"><span>بیرون قهوه‌ای:</span><strong>${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!myTurn||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&myTurn&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 385"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${roleText} • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
           drawBackgammonSvg();
         } else if (g.type === "chess") {
           const legalTargets = st.sel ? getLegalTargets(st.board, st.sel[0], st.sel[1]) : new Set();
@@ -1328,12 +1370,42 @@
       };
 
       window.bgDuel = () => {
-        const st=current.state; let dW=0,dB=0; do{dW=Math.floor(Math.random()*6)+1;dB=Math.floor(Math.random()*6)+1;}while(dW===dB);
-        st.dice=[dW,dB];st.diceRot=[-10,12];st.duelDone=true;st.moves=[];st.sel=null;
-        if(dW>dB){st.turnIdx=0;setHint(`دوئل: سفید (${dW}) برنده شد؛ تاس بریزید.`);}
-        else{st.turnIdx=1;setHint(`دوئل: قهوه‌ای (${dB}) برنده شد؛ نوبت حریف است.`);pushRoomAction("bg_duel", {}); renderGame();if(!hasHumanOpponent())setTimeout(bgBotTurn,850);return;}
-        pushRoomAction("bg_duel", {}); renderGame();
+        const st = current.state;
+        if (st.duelDone) return;
+        if (!Array.isArray(st.duelDice)) st.duelDice = [0, 0];
+        const seat = current.mySeat;
+        if (st.duelDice[seat] > 0) return;
+        const val = Math.floor(Math.random() * 6) + 1;
+        st.duelDice[seat] = val;
+        st.diceRot = [-10, 12];
+
+        if (!hasHumanOpponent()) {
+          st.duelDice[1] = Math.floor(Math.random() * 6) + 1;
+        }
+        st.dice = [st.duelDice[0], st.duelDice[1]];
+
+        if (st.duelDice[0] > 0 && st.duelDice[1] > 0) {
+          if (st.duelDice[0] === st.duelDice[1]) {
+            setHint(`دوئل مساوی شد (${st.duelDice[0]} - ${st.duelDice[1]})! دوباره تاس دوئل بریزید.`);
+            st.duelDice = [0, 0];
+            st.duelDone = false;
+          } else {
+            st.duelDone = true;
+            st.moves = [];
+            st.sel = null;
+            st.turnIdx = st.duelDice[0] > st.duelDice[1] ? 0 : 1;
+            setHint(isMyTurn()
+              ? `شما در دوئل برنده شدید (${st.duelDice[0]} - ${st.duelDice[1]})! با ۲ تاس بازی را شروع کنید.`
+              : `حریف در دوئل برنده شد (${st.duelDice[0]} - ${st.duelDice[1]})؛ منتظر تاس ریختن حریف باشید.`);
+          }
+        } else {
+          setHint("تاس دوئل شما ثبت شد؛ منتظر تاس دوئل حریف...");
+        }
+        pushRoomAction("bg_duel_roll", { seat, val });
+        renderGame();
+        if (!hasHumanOpponent() && st.duelDone && st.turnIdx === 1) setTimeout(bgBotTurn, 850);
       };
+
       window.bgRoll = () => {
         const st=current.state; if(current.ended||!isMyTurn()||st.moves.length)return;
         const isWhiteSeat = current.mySeat === 0;
@@ -1473,7 +1545,7 @@
         const fresh = makeGameState(current.type, current.cap);
         if (current.type === "rps" && current.state.stats) fresh.stats = current.state.stats;
         current.ended = false; current.result = ""; current.state = fresh;
-        setHint(current.type === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
+        setHint(current.type === "backgammon" ? "برای تعیین شروع‌کننده، هر بازیکن یک تاس دوئل بریزد." : "");
         pushRoomAction("rematch", {});
         renderGame();
       });
