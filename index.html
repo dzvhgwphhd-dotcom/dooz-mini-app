@@ -48,40 +48,39 @@
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); }
     .seat-chip.role { border-color: var(--cyan); color: var(--cyan); }
 
-    /* میز کازینویی حرفه‌ای با خط‌کشی و ریل چوبی */
+    /* میز کازینویی بیضی با ریل مخملی و قاب تیره */
     .casino-table {
-      width: 100%; min-height: 440px; border-radius: 150px / 98px;
+      width: 100%; min-height: 445px; border-radius: 148px / 96px;
       background:
-        radial-gradient(ellipse at 50% 42%, rgba(36,154,106,0.96) 0%, rgba(15,88,58,0.98) 60%, rgba(6,39,26,1) 100%);
-      border: 11px solid #4a2410;
+        radial-gradient(ellipse at 50% 42%, rgba(168,26,42,0.96) 0%, rgba(105,12,24,0.98) 62%, rgba(46,5,12,1) 100%);
+      border: 10px solid #1e2338;
       box-shadow:
-        inset 0 0 0 3px rgba(212,175,55,0.48),
-        inset 0 0 56px rgba(0,0,0,0.72),
-        0 16px 34px rgba(0,0,0,0.62);
+        inset 0 0 0 3px rgba(255,209,102,0.42),
+        inset 0 0 58px rgba(0,0,0,0.74),
+        0 16px 34px rgba(0,0,0,0.65);
       padding: 16px 10px 20px;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px;
-      position: relative;
     }
     .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 86px; }
+    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 88px; }
     .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px 2px; }
 
-    /* کارت SVG با فیگور شاه/بی‌بی/سرباز و نقش‌ونگار ۱۰ و آس */
+    /* کارت‌های صاف و خوانا */
     .svg-card {
-      width: 58px; height: 84px; border-radius: 9px; overflow: hidden;
+      width: 58px; height: 86px; border-radius: 9px; overflow: hidden;
       cursor: pointer; user-select: none; flex-shrink: 0;
-      box-shadow: 0 7px 14px rgba(0,0,0,0.46); transition: transform 0.14s ease;
+      box-shadow: 0 7px 14px rgba(0,0,0,0.5); transition: transform 0.14s ease;
     }
     .svg-card:hover { transform: translateY(-6px); }
-    .svg-card.mini { width: 38px; height: 55px; border-radius: 6px; }
+    .svg-card.mini { width: 38px; height: 56px; border-radius: 6px; }
     .svg-card svg { width: 100%; height: 100%; display: block; }
 
-    .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.82); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
+    .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.84); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
     .trump-btn { padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22); background: #162038; color: #f8fafc; font-weight: 900; font-size: 12px; cursor: pointer; }
     .trump-btn.red { color: #ff6b6b; }
     .trump-btn.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,102,0.45); }
 
-    .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 310px; background: rgba(0,0,0,0.45); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
+    .raise-bar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 310px; background: rgba(0,0,0,0.48); padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.35); }
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
 
     /* دوز */
@@ -98,25 +97,25 @@
     .rps-hand.lose { border-color: #ef4444; opacity: 0.85; }
     .rps-btn { min-width: 96px; padding: 11px 14px; font-size: 14px; }
 
-    /* بیلیارد */
+    /* بیلیارد آبی‌فیروزه‌ای شبیه نمونه */
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
-    #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 22px; border: 9px solid #592e14; box-shadow: inset 0 0 28px rgba(0,0,0,0.65), 0 10px 24px rgba(0,0,0,0.45); cursor: crosshair; }
+    #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; box-shadow: inset 0 0 28px rgba(0,0,0,0.65), 0 10px 24px rgba(0,0,0,0.48); cursor: crosshair; }
 
-    /* شطرنج */
-    .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #5a341b, #341c0d); border: 3px solid #b57c46; }
-    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 368px; aspect-ratio: 1/1; margin: 0 auto; border: 3px solid #d4a373; border-radius: 8px; overflow: hidden; }
+    /* شطرنج چوبی روشن/قهوه‌ای */
+    .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #6b3d1e, #3d200e); border: 3px solid #c38c52; }
+    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 368px; aspect-ratio: 1/1; margin: 0 auto; border: 3px solid #deb887; border-radius: 8px; overflow: hidden; }
     .chess-sq { display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
-    .chess-sq.l { background: #f2dfb9; }
-    .chess-sq.d { background: #a87449; }
+    .chess-sq.l { background: #ebd3a8; }
+    .chess-sq.d { background: #9c663b; }
     .chess-sq.sel { outline: 3px solid #00f5d4; inset: 0; z-index: 2; }
-    .chess-sq svg { width: 84%; height: 84%; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.45)); }
+    .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5)); }
 
-    /* تخته نرد */
-    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5a3217, #2b1407); border: 4px solid #b57c46; }
+    /* تخته نرد چوبی + تاس درشت */
+    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #63381b, #2f1708); border: 4px solid #b57c46; }
     .bg-svg-box { position: relative; width: 100%; border-radius: 10px; overflow: hidden; }
     #bgSvg { width: 100%; height: auto; display: block; }
-    .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15, 8, 4, 0.76); border: 1px solid rgba(255,209,102,0.45); pointer-events: none; z-index: 6; }
-    .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #e2e8f0); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; box-shadow: 0 5px 10px rgba(0,0,0,0.55); transform: rotate(var(--rot, 0deg)); }
+    .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 12px; padding: 6px 10px; border-radius: 12px; background: rgba(15, 8, 4, 0.72); border: 1px solid rgba(255,209,102,0.45); pointer-events: none; z-index: 6; }
+    .die-cube { width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #e2e8f0); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; box-shadow: 0 5px 10px rgba(0,0,0,0.55); transform: rotate(var(--rot, 0deg)); }
 
     .muted { color: var(--muted); font-size: 11px; }
     .hidden { display: none !important; }
@@ -138,7 +137,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی</strong>
-          <span class="muted" style="color:#6ee7b7;">کد ۲ رقمی • ربات فعال</span>
+          <span class="muted" style="color:#6ee7b7;">کد ۲ رقمی • گرافیک به‌روز</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -256,6 +255,7 @@
       return d;
     }
 
+    /* کارت‌های صاف و خوانا شبیه نمونه */
     function cardSvg(c, back = false, mini = false) {
       const cls = `svg-card${mini ? " mini" : ""}`;
       if (back) {
@@ -265,39 +265,39 @@
       const suit = isJoker ? "★" : c.slice(-1);
       const rank = isJoker ? "JOK" : c.slice(0, -1);
       const red = suit === "♥" || suit === "♦" || c === "🃏JR";
-      const col = red ? "#c81e1e" : "#111827";
+      const col = red ? "#d61f26" : "#111827";
 
-      let art = `<text x="50" y="86" text-anchor="middle" fill="${col}" font-size="46">${suit}</text>`;
-      if (rank === "A") {
-        art = `<circle cx="50" cy="72" r="25" fill="none" stroke="${col}" stroke-width="2.4" opacity="0.35"/><text x="50" y="87" text-anchor="middle" fill="${col}" font-size="48">${suit}</text>`;
-      } else if (rank === "K") {
-        art = `<rect x="20" y="34" width="60" height="72" rx="6" fill="#fef3c7" stroke="${col}" stroke-width="2"/><path d="M27 56 L36 41 L50 52 L64 41 L73 56 Z" fill="#eab308" stroke="${col}" stroke-width="1.5"/><circle cx="50" cy="68" r="10" fill="#fde68a" stroke="${col}" stroke-width="1.6"/><path d="M33 98 Q50 78 67 98 Z" fill="${col}" opacity="0.85"/>`;
+      let centerArt = `<text x="54" y="104" text-anchor="middle" fill="${col}" font-size="62">${suit}</text>`;
+      if (rank === "K") {
+        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#fffbeb" stroke="${col}" stroke-width="2.4"/><path d="M31 67 L40 52 L54 63 L68 52 L77 67 Z" fill="#f59e0b" stroke="${col}" stroke-width="1.6"/><circle cx="54" cy="80" r="10.5" fill="#fde68a" stroke="${col}" stroke-width="1.8"/><path d="M36 112 Q54 90 72 112 Z" fill="${col}"/>`;
       } else if (rank === "Q") {
-        art = `<rect x="20" y="34" width="60" height="72" rx="6" fill="#fdf2f8" stroke="${col}" stroke-width="2"/><path d="M30 53 Q50 38 70 53 L66 61 L34 61 Z" fill="#f59e0b" stroke="${col}" stroke-width="1.4"/><circle cx="50" cy="70" r="9.5" fill="#fed7aa" stroke="${col}" stroke-width="1.6"/><path d="M32 99 Q50 77 68 99 Z" fill="${col}" opacity="0.72"/>`;
+        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#fdf2f8" stroke="${col}" stroke-width="2.4"/><path d="M33 65 Q54 48 75 65 L71 73 L37 73 Z" fill="#fbbf24" stroke="${col}" stroke-width="1.6"/><circle cx="54" cy="82" r="10" fill="#fed7aa" stroke="${col}" stroke-width="1.8"/><path d="M35 113 Q54 89 73 113 Z" fill="${col}" opacity="0.82"/>`;
       } else if (rank === "J") {
-        art = `<rect x="20" y="34" width="60" height="72" rx="6" fill="#eff6ff" stroke="${col}" stroke-width="2"/><path d="M31 54 L50 43 L69 54 L50 61 Z" fill="${col}" opacity="0.85"/><circle cx="50" cy="70" r="9" fill="#fde68a" stroke="${col}" stroke-width="1.6"/><path d="M34 99 L41 79 L59 79 L66 99 Z" fill="#334155"/>`;
+        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#eff6ff" stroke="${col}" stroke-width="2.4"/><path d="M34 66 L54 54 L74 66 L54 73 Z" fill="${col}"/><circle cx="54" cy="82" r="9.5" fill="#fde68a" stroke="${col}" stroke-width="1.8"/><path d="M37 113 L45 92 L63 92 L71 113 Z" fill="#1e293b"/>`;
       } else if (rank === "10") {
-        art = `<rect x="22" y="36" width="56" height="68" rx="6" fill="none" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.55"/><text x="36" y="56" fill="${col}" font-size="16">${suit}</text><text x="64" y="56" fill="${col}" font-size="16">${suit}</text><text x="50" y="76" text-anchor="middle" fill="${col}" font-size="18">${suit}</text><text x="36" y="96" fill="${col}" font-size="16">${suit}</text><text x="64" y="96" fill="${col}" font-size="16">${suit}</text>`;
+        centerArt = `<rect x="26" y="48" width="56" height="70" rx="6" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.5"/><text x="41" y="70" fill="${col}" font-size="18">${suit}</text><text x="67" y="70" fill="${col}" font-size="18">${suit}</text><text x="54" y="90" text-anchor="middle" fill="${col}" font-size="20">${suit}</text><text x="41" y="110" fill="${col}" font-size="18">${suit}</text><text x="67" y="110" fill="${col}" font-size="18">${suit}</text>`;
       }
 
-      return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="11" fill="#faf7f0" stroke="#d4c9b4" stroke-width="3.5"/><text x="11" y="25" fill="${col}" font-size="20" font-weight="900">${rank}</text><text x="13" y="42" fill="${col}" font-size="15">${suit}</text>${art}<text x="89" y="128" text-anchor="end" fill="${col}" font-size="18" font-weight="900" transform="rotate(180 89 122)">${rank}</text></svg></div>`;
+      return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="24" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="19">${suit}</text>${centerArt}</svg></div>`;
     }
 
+    /* مهره‌های شطرنج برجسته نقره‌ای/تیره شبیه نمونه */
     function chessPieceSvg(p) {
       if (!p) return "";
       const isW = WHITE_PIECES.has(p);
-      const fill = isW ? "#fff8e7" : "#2b160c";
-      const stroke = isW ? "#3b2314" : "#f5d090";
+      const fill = isW ? "#e5e7eb" : "#1f2937";
+      const hi = isW ? "#ffffff" : "#4b5563";
+      const stroke = isW ? "#374151" : "#030712";
       const type = { "♔":"K","♚":"K","♕":"Q","♛":"Q","♖":"R","♜":"R","♗":"B","♝":"B","♘":"N","♞":"N","♙":"P","♟":"P" }[p] || "P";
       const shapes = {
-        K: `<path d="M25 8v8M21 12h8M14 40h22l-2-14 6-6-7-4-3 5-3-5-7 4 6 6z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`,
-        Q: `<path d="M12 39h26l4-20-9 8-8-14-8 14-9-8z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`,
+        K: `<path d="M25 7v8M21 11h8M14 40h22l-2-13 6-6-7-4-3 5-3-5-7 4 6 6z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><circle cx="22" cy="24" r="2" fill="${hi}"/>`,
+        Q: `<path d="M12 39h26l4-19-9 8-8-14-8 14-9-8z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><circle cx="25" cy="18" r="2.2" fill="${hi}"/>`,
         R: `<path d="M15 39h20V21h4V12h-6v5h-5v-5h-6v5h-5v-5h-6v9h4z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`,
-        B: `<path d="M25 10c6 6 9 13 6 20l5 9H14l5-9c-3-7 0-14 6-20z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`,
-        N: `<path d="M16 39h20l-2-14c2-6 5-9 3-14-4-2-9-1-13 3l-6 11 5 3-3 7z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`,
-        P: `<circle cx="25" cy="18" r="6.5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><path d="M16 39h18l-3-12H19z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`
+        B: `<path d="M25 10c6 6 9 13 6 20l5 9H14l5-9c-3-7 0-14 6-20z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><circle cx="23" cy="20" r="2" fill="${hi}"/>`,
+        N: `<path d="M16 39h20l-2-14c2-6 5-9 3-14-4-2-9-1-13 3l-6 11 5 3-3 7z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><circle cx="27" cy="14" r="2" fill="${hi}"/>`,
+        P: `<circle cx="25" cy="18" r="7" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/><circle cx="22.5" cy="15.5" r="2" fill="${hi}"/><path d="M16 39h18l-3-12H19z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`
       };
-      return `<svg viewBox="0 0 50 48">${shapes[type]}<rect x="11" y="39" width="28" height="4" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
+      return `<svg viewBox="0 0 50 48">${shapes[type]}<ellipse cx="25" cy="41.5" rx="14" ry="3.2" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
     }
 
     function bjTotal(hand) {
@@ -382,7 +382,7 @@
         const pts = Array(24).fill(0);
         pts[23]=2; pts[12]=5; pts[7]=3; pts[5]=5;
         pts[0]=-2; pts[11]=-5; pts[16]=-3; pts[18]=-5;
-        return { pts, dice: [0,0], diceRot: [-14, 18], moves: [], sel: null, borne: 0, duelStarted: false, turnIdx: 0 };
+        return { pts, dice: [0,0], diceRot: [-14, 18], moves: [], sel: null, borne: 0, botBorne: 0, turnIdx: 0 };
       }
       if (type === "chess") {
         return { sel: null, turnIdx: 0, board: [
@@ -589,7 +589,7 @@
           <div class="row-center" style="margin-bottom:8px;">
             <button class="btn btn-cyan" onclick="bgRoll()">🎲 تاس</button>
             <button class="btn btn-ok" onclick="bgDuel()">⚔️ دوئل شروع</button>
-            <span class="muted">تاس باقی: ${st.moves.join(",") || "—"} | بیرون: ${st.borne}</span>
+            <span class="muted">تاس باقی: ${st.moves.join(",") || "—"} | بیرون شما: ${st.borne}/15</span>
           </div>
           <div class="bg-svg-box">
             ${diceTray}
@@ -611,16 +611,22 @@
       const svg = document.getElementById("bgSvg");
       if (!svg || !current || current.type !== "backgammon") return;
       const st = current.state;
-      let out = `<rect x="0" y="0" width="600" height="370" rx="12" fill="#6d3a18" stroke="#361908" stroke-width="7"/><rect x="282" y="0" width="36" height="370" fill="#3f1e0a"/>`;
+      let out = `<rect x="0" y="0" width="600" height="370" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="370" fill="#4a2610"/>`;
       for (let i = 0; i < 12; i++) {
         const ptTop = 23 - i, ptBot = i, x = 14 + i * 44 + (i >= 6 ? 32 : 0);
-        const colA = i % 2 === 0 ? "#e6b87d" : "#3a1b0a", colB = i % 2 === 0 ? "#3a1b0a" : "#e6b87d";
-        out += `<polygon points="${x},8 ${x+40},8 ${x+20},152" fill="${colA}" stroke="#241005" stroke-width="1.2"/><polygon points="${x},362 ${x+40},362 ${x+20},218" fill="${colB}" stroke="#241005" stroke-width="1.2"/>`;
+        const colA = i % 2 === 0 ? "#e6be8a" : "#7c3f1d", colB = i % 2 === 0 ? "#7c3f1d" : "#e6be8a";
+        out += `<polygon points="${x},8 ${x+40},8 ${x+20},152" fill="${colA}" stroke="#2d1508" stroke-width="1.2"/><polygon points="${x},362 ${x+40},362 ${x+20},218" fill="${colB}" stroke="#2d1508" stroke-width="1.2"/>`;
         if (st.sel === ptTop) out += `<rect x="${x}" y="6" width="40" height="148" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
         if (st.sel === ptBot) out += `<rect x="${x}" y="216" width="40" height="148" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
         const vTop = st.pts[ptTop], vBot = st.pts[ptBot];
-        for (let k = 0; k < Math.min(5, Math.abs(vTop)); k++) out += `<circle cx="${x+20}" cy="${26+k*25}" r="12.5" fill="${vTop>0?"#fffbeb":"#8b4513"}" stroke="${vTop>0?"#5c3a21":"#ffd166"}" stroke-width="2.2"/>`;
-        for (let k = 0; k < Math.min(5, Math.abs(vBot)); k++) out += `<circle cx="${x+20}" cy="${344-k*25}" r="12.5" fill="${vBot>0?"#fffbeb":"#8b4513"}" stroke="${vBot>0?"#5c3a21":"#ffd166"}" stroke-width="2.2"/>`;
+        for (let k = 0; k < Math.min(5, Math.abs(vTop)); k++) {
+          const isWhite = vTop > 0;
+          out += `<circle cx="${x+20}" cy="${26+k*25}" r="12.5" fill="${isWhite?"#f8fafc":"#1d4ed8"}" stroke="${isWhite?"#334155":"#93c5fd"}" stroke-width="2.2"/>`;
+        }
+        for (let k = 0; k < Math.min(5, Math.abs(vBot)); k++) {
+          const isWhite = vBot > 0;
+          out += `<circle cx="${x+20}" cy="${344-k*25}" r="12.5" fill="${isWhite?"#f8fafc":"#1d4ed8"}" stroke="${isWhite?"#334155":"#93c5fd"}" stroke-width="2.2"/>`;
+        }
       }
       svg.innerHTML = out;
       svg.onclick = (e) => {
@@ -637,18 +643,18 @@
       if (!c || !current || current.type !== "billiard") return;
       const st = current.state, ctx = c.getContext("2d");
       ctx.clearRect(0, 0, st.W, st.H);
-      const grad = ctx.createRadialGradient(st.W/2, st.H/2, 20, st.W/2, st.H/2, st.W*0.62);
-      grad.addColorStop(0, "#27b373"); grad.addColorStop(1, "#0b462b");
+      const grad = ctx.createRadialGradient(st.W/2, st.H/2, 20, st.W/2, st.H/2, st.W*0.64);
+      grad.addColorStop(0, "#2aa1d4"); grad.addColorStop(1, "#125c82");
       ctx.fillStyle = grad; ctx.fillRect(0, 0, st.W, st.H);
       const pockets = [[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]];
-      for (const [px,py] of pockets) { ctx.beginPath(); ctx.arc(px, py, 13.5, 0, Math.PI*2); ctx.fillStyle = "#05070c"; ctx.fill(); }
+      for (const [px,py] of pockets) { ctx.beginPath(); ctx.arc(px, py, 13.5, 0, Math.PI*2); ctx.fillStyle = "#06080d"; ctx.fill(); }
       for (const b of st.balls) {
         if (b.potted) continue;
         const base = BALL_COLORS[b.n] || "#334155";
         ctx.beginPath(); ctx.arc(b.x, b.y, st.r, 0, Math.PI*2);
         ctx.fillStyle = b.n > 8 ? "#f8fafc" : base; ctx.fill();
         if (b.n > 8) { ctx.beginPath(); ctx.arc(b.x, b.y, st.r*0.68, 0, Math.PI*2); ctx.fillStyle = base; ctx.fill(); }
-        ctx.beginPath(); ctx.arc(b.x - 3, b.y - 3, 2.8, 0, Math.PI*2); ctx.fillStyle = "rgba(255,255,255,0.65)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x - 3, b.y - 3, 2.8, 0, Math.PI*2); ctx.fillStyle = "rgba(255,255,255,0.72)"; ctx.fill();
         ctx.fillStyle = b.n > 8 ? "#0f172a" : "#fff"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(String(b.n), b.x, b.y);
       }
@@ -656,11 +662,13 @@
         ctx.beginPath(); ctx.arc(st.cue.x, st.cue.y, st.r, 0, Math.PI*2);
         ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.stroke();
         if (!st.moving && !current.ended) {
-          ctx.save(); ctx.setLineDash([5,5]); ctx.strokeStyle = "rgba(255,255,255,0.75)";
-          ctx.beginPath(); ctx.moveTo(st.cue.x, st.cue.y); ctx.lineTo(st.cue.x + Math.cos(st.aimAngle)*115, st.cue.y + Math.sin(st.aimAngle)*115); ctx.stroke(); ctx.restore();
+          const tx = st.cue.x + Math.cos(st.aimAngle)*120, ty = st.cue.y + Math.sin(st.aimAngle)*120;
+          ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.88)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(st.cue.x, st.cue.y); ctx.lineTo(tx, ty); ctx.stroke();
+          ctx.beginPath(); ctx.arc(tx, ty, st.r, 0, Math.PI*2); ctx.stroke(); ctx.restore();
           const back = 18 + st.pull, sx = st.cue.x - Math.cos(st.aimAngle)*back, sy = st.cue.y - Math.sin(st.aimAngle)*back;
-          ctx.strokeStyle = "#c68642"; ctx.lineWidth = 6.5; ctx.lineCap = "round";
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(st.aimAngle)*110, sy - Math.sin(st.aimAngle)*110); ctx.stroke();
+          ctx.strokeStyle = "#d99b52"; ctx.lineWidth = 6.5; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(st.aimAngle)*115, sy - Math.sin(st.aimAngle)*115); ctx.stroke();
         }
       }
     }
@@ -832,9 +840,9 @@
     };
     window.bgDuel = () => {
       const st = current.state, d1 = Math.floor(Math.random()*6)+1, d2 = Math.floor(Math.random()*6)+1;
-      st.duelStarted = true; st.dice = [d1, d2]; st.diceRot = [-16, 16];
+      st.dice = [d1, d2]; st.diceRot = [-14, 14];
       st.moves = d1 === d2 ? [d1,d1,d1,d1] : [d1,d2];
-      setHint(d1 >= d2 ? `تاس دوئل: ${d1} در برابر ${d2} — شروع با شما.` : `تاس دوئل: ${d1} در برابر ${d2} — ربات هم در نوبت بعد حرکت می‌کند.`);
+      setHint(d1 >= d2 ? `دوئل: ${d1} در برابر ${d2} — شروع با شما.` : `دوئل: ${d1} در برابر ${d2} — ربات هم در پایان نوبت حرکت می‌کند.`);
       renderGame();
     };
     window.bgClick = (i) => {
@@ -843,18 +851,35 @@
       if (!st.moves.length) return setHint("ابتدا تاس بریزید.");
       if (st.sel === null) { if (st.pts[i] > 0) { st.sel = i; setHint(""); } }
       else {
-        const dist = Math.abs(i - st.sel);
-        if (st.moves.includes(dist) && st.pts[i] >= 0) {
-          st.pts[st.sel]--; st.pts[i]++;
-          st.moves.splice(st.moves.indexOf(dist), 1);
-          if (i === 0) st.borne++;
+        const moveIdx = st.moves.findIndex(m => {
+          const target = i - m;
+          if (target < 0) return i <= 5;
+          return target === st.sel;
+        });
+        if (moveIdx >= 0) {
+          const dist = st.moves[moveIdx];
+          const target = st.sel - dist;
+          st.pts[st.sel]--;
+          st.moves.splice(moveIdx, 1);
+          if (target < 0) {
+            st.borne++;
+          } else {
+            if (st.pts[target] === -1) st.pts[target] = 1;
+            else st.pts[target]++;
+          }
           if (st.borne >= 15) { current.ended = true; current.result = "🏆 تخته را بردید!"; syncChips(300); }
           if (!st.moves.length && !current.ended) {
             const bPts = st.pts.map((v, idx) => v < 0 ? idx : -1).filter(idx => idx >= 0);
-            if (bPts.length) { const from = bPts[Math.floor(Math.random()*bPts.length)]; const to = Math.min(23, from + 3); st.pts[from]++; st.pts[to]--; }
-            setHint("هر دو تاس مصرف شد و ربات حرکت کرد.");
+            if (bPts.length) {
+              const from = bPts[Math.floor(Math.random()*bPts.length)];
+              const to = from + 3;
+              st.pts[from]++;
+              if (to >= 24) st.botBorne++;
+              else st.pts[to]--;
+            }
+            setHint("تاس‌ها مصرف شد و ربات حرکت کرد.");
           }
-        } else setHint("حرکت با تاس‌های فعلی ممکن نیست.");
+        } else setHint("این خانه با تاس‌های فعلی در دسترس نیست.");
         st.sel = null;
       }
       renderGame();
