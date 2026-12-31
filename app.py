@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 app = FastAPI(
     title="Iranian & Classic Games Mini App",
-    version="3.2.1",
+    version="3.2.2",
     redirect_slashes=False,
 )
 app.add_middleware(
@@ -51,6 +51,8 @@ DB_LOCK = asyncio.Lock()
 
 @app.middleware("http")
 async def prevent_api_405(request: Request, call_next):
+    if request.method in ("OPTIONS", "HEAD") and request.url.path.startswith("/api/"):
+        return Response(status_code=204)
     response = await call_next(request)
     if response.status_code == 405 and request.url.path.startswith("/api/"):
         return JSONResponse(
@@ -61,7 +63,7 @@ async def prevent_api_405(request: Request, call_next):
                 "method": request.method,
                 "fallback_supported": True,
             },
-            status_code=405,
+            status_code=200,
         )
     return response
 
@@ -76,13 +78,8 @@ async def method_not_allowed_handler(request: Request, exc):
             "method": request.method,
             "fallback_supported": True,
         },
-        status_code=405,
+        status_code=200,
     )
-
-
-@app.api_route("/api/{full_path:path}", methods=["OPTIONS", "HEAD"])
-async def api_preflight(full_path: str):
-    return Response(status_code=204)
 
 
 def _save_db() -> None:
@@ -1125,7 +1122,7 @@ async def broadcast_room(room_code: str) -> None:
 
 @app.get("/api/health")
 async def api_health():
-    return {"ok": True, "version": "3.2.1"}
+    return {"ok": True, "version": "3.2.2"}
 
 
 @app.get("/api/games")
@@ -1271,7 +1268,11 @@ async def ws_room(websocket: WebSocket, room_code: str, uid: int):
     try:
         await broadcast_room(room_code)
         while True:
-            msg = json.loads(await websocket.receive_text())
+            raw = await websocket.receive_text()
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                continue
             if msg.get("type") == "move":
                 async with DB_LOCK:
                     game = DB["games"].get(msg.get("gid", ""))
