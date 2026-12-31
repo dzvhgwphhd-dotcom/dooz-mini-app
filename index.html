@@ -239,7 +239,6 @@
         return /^\d{2}$/.test(out) ? out : null;
       }
 
-      /* وقتی حریف واقعی متصل است، ربات‌ها غیرفعال می‌شوند */
       function hasHumanOpponent() {
         if (!current) return false;
         if (RoomSync.connected) return true;
@@ -364,7 +363,7 @@
                   state: current.state,
                   ended: current.ended,
                   result: current.result
-                }, conn.peer);
+                });
               }
             });
 
@@ -469,6 +468,17 @@
         }
       }
 
+      function computeRpsOutcome(st, seats) {
+        const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+        const a = st.picks[0], b = st.picks[1];
+        if (!a || !b) return "";
+        const p0 = (st.stats && st.stats[0] && st.stats[0].name) || seats[0] || "بازیکن ۱";
+        const p1 = (st.stats && st.stats[1] && st.stats[1].name) || seats[1] || "بازیکن ۲";
+        if (a === b) return `🤝 مساوی (${RPS_FA[a]})`;
+        if (beats[a] === b) return `🏆 ${p0} برد! (${RPS_FA[a]} بر ${RPS_FA[b]})`;
+        return `🏆 ${p1} برد! (${RPS_FA[b]} بر ${RPS_FA[a]})`;
+      }
+
       function handleRemoteRoomEvent(msg) {
         if (!current || !msg || normCode(msg.code) !== current.code) return;
         if (msg.event === "room_full") { setHint("ظرفیت این اتاق تکمیل است."); return; }
@@ -493,10 +503,40 @@
         }
         if (msg.event === "room_state" && msg.state) {
           if (Array.isArray(msg.seats)) current.seats = msg.seats.slice(0, current.cap);
+          if (current.type === "rps" && msg.action === "rps_pick" && msg.payload) {
+            const st = current.state;
+            if (!Array.isArray(st.picks)) st.picks = [null, null];
+            if (!st.stats) st.stats = initRpsState(current.seats).stats;
+            const { seat, p } = msg.payload;
+            if (typeof seat === "number" && p && !st.picks[seat]) {
+              st.picks[seat] = p;
+              if (st.picks[0] && st.picks[1]) {
+                const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+                const a = st.picks[0], b = st.picks[1];
+                st.pick = a; st.botPick = b;
+                if (a === b) { st.stats[0].draws++; st.stats[1].draws++; }
+                else if (beats[a] === b) { st.stats[0].wins++; st.stats[1].losses++; }
+                else { st.stats[1].wins++; st.stats[0].losses++; }
+                current.result = computeRpsOutcome(st, current.seats);
+                setHint("");
+              } else {
+                setHint("حریف انتخاب کرد؛ نوبت شماست.");
+              }
+            }
+            renderGame();
+            return;
+          }
           current.state = msg.state;
           current.ended = Boolean(msg.ended);
-          current.result = msg.result || "";
-          setHint("");
+          current.result = msg.result || (current.type === "rps" ? computeRpsOutcome(current.state, current.seats) : "");
+          if (current.type === "backgammon") {
+            setHint(current.state.duelDone ? (isMyTurn() ? "نوبت شماست؛ تاس بریزید یا حرکت کنید." : "در انتظار حرکت حریف...") : "برای شروع، دکمه «دوئل شروع» را بزنید.");
+          } else if (current.type === "rps") {
+            const both = current.state.picks && current.state.picks[0] && current.state.picks[1];
+            setHint(both ? "" : (current.state.picks && current.state.picks[current.mySeat] ? "منتظر انتخاب حریف..." : ""));
+          } else {
+            setHint("");
+          }
           renderGame();
         }
       }
@@ -891,12 +931,14 @@
           const mc = bothPicked ? (st.picks[0] === st.picks[1] ? "" : beats[st.picks[0]] === st.picks[1] ? "win" : "lose") : "";
           const bc = bothPicked ? (st.picks[0] === st.picks[1] ? "" : beats[st.picks[1]] === st.picks[0] ? "win" : "lose") : "";
           const myPicked = Boolean(st.picks[g.mySeat]);
+          const statusBanner = bothPicked ? (g.result || computeRpsOutcome(st, g.seats)) : (myPicked ? "در انتظار انتخاب حریف..." : "انتخاب خود را بزنید");
           stage.innerHTML = `<div class="glass" style="padding:14px;text-align:center;">
             <div class="rps-scores">
               <div class="rps-score-box" title="${p0}: برد ${st.stats[0].wins} / باخت ${st.stats[0].losses}"><span>${p0}</span><strong>${st.stats[0].wins}</strong><span class="rps-score-sub">ب:${st.stats[0].losses}</span></div>
               <div class="rps-score-box" title="مساوی تا خروج از اتاق"><span>مساوی</span><strong>${st.stats[0].draws}</strong></div>
               <div class="rps-score-box" title="${p1}: برد ${st.stats[1].wins} / باخت ${st.stats[1].losses}"><span>${p1}</span><strong>${st.stats[1].wins}</strong><span class="rps-score-sub">ب:${st.stats[1].losses}</span></div>
             </div>
+            <div class="pill" style="margin-bottom:6px;">${statusBanner}</div>
             <div class="rps-arena">
               <div class="rps-hand ${mc}"><div class="emoji">${leftEmoji}</div><div class="muted">${p0}</div></div>
               <div class="pill">VS</div>
@@ -907,6 +949,7 @@
               <button class="btn btn-cyan rps-btn" ${myPicked?"disabled":""} onclick="rpsAct('paper')">✋ کاغذ</button>
               <button class="btn btn-cyan rps-btn" ${myPicked?"disabled":""} onclick="rpsAct('scissors')">✌️ قیچی</button>
             </div>
+            ${bothPicked ? `<div class="row-center" style="margin-top:10px;"><button class="btn btn-ok" onclick="rpsNextRound()">🔄 دور بعدی</button></div>` : ""}
           </div>`;
         } else if (g.type === "billiard") {
           stage.innerHTML = `<div class="glass pool-wrap" style="padding:10px;"><div class="row-center" style="margin-bottom:8px;"><span class="pill">امتیاز: ${st.score}</span><span class="seat-chip">حریف: ${st.botScore}</span><span class="muted">باقی‌مانده: ${st.balls.filter(b=>!b.potted).length}</span></div><canvas id="poolCanvas" width="${st.W}" height="${st.H}"></canvas><div class="raise-bar" style="margin:8px auto 6px;"><span class="muted">قدرت:</span><input id="poolPowerRange" type="range" min="10" max="62" value="${st.pull}" oninput="setPoolPower(this.value)" /><span class="pill" id="poolPowerVal">${Math.round((st.pull/62)*100)}%</span></div><div class="row-center"><button class="btn" onclick="nudgeAim(-0.06)">↺ چرخش دقیق</button><button class="btn" onclick="nudgeAim(0.06)">↻ چرخش دقیق</button><button class="btn btn-cyan" onclick="shootCue()">🎱 ضربه</button></div></div>`;
@@ -937,7 +980,8 @@
           const canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
           const diceTray = st.dice[0] > 0 ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0]}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1]}</div></div>` : "";
           const roleText = isWhiteSeat ? "مهره سفید" : "مهره قهوه‌ای";
-          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>بیرون سفید:</span><strong>${st.borne}/15</strong></div><div class="bg-stat"><span>بیرون قهوه‌ای:</span><strong>${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()">⚔️ دوئل شروع</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${st.turnIdx!==g.mySeat||st.moves.length?"disabled":""}>🎲 ریختن تاس</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}<span class="muted">تاس باقی: ${st.moves.join(" , ")||"—"}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 385"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${roleText} • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
+          const myTurn = isMyTurn();
+          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>بیرون سفید:</span><strong>${st.borne}/15</strong></div><div class="bg-stat"><span>بیرون قهوه‌ای:</span><strong>${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()">⚔️ دوئل شروع</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!myTurn||st.moves.length?"disabled":""}>🎲 ریختن تاس</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&myTurn&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">تاس باقی: ${st.moves.join(" , ")||"—"}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 385"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${roleText} • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
           drawBackgammonSvg();
         } else if (g.type === "chess") {
           const legalTargets = st.sel ? getLegalTargets(st.board, st.sel[0], st.sel[1]) : new Set();
@@ -1245,21 +1289,31 @@
           st.pick = a; st.botPick = b;
           if (a === b) {
             st.stats[0].draws++; st.stats[1].draws++;
-            current.result = "🤝 مساوی";
           } else if (beats[a] === b) {
             st.stats[0].wins++; st.stats[1].losses++;
-            current.result = `🏆 ${st.stats[0].name} برد!`;
             if (seat === 0) syncChips(150);
           } else {
             st.stats[1].wins++; st.stats[0].losses++;
-            current.result = `🏆 ${st.stats[1].name} برد!`;
             if (seat === 1) syncChips(150);
           }
+          current.result = computeRpsOutcome(st, current.seats);
           setHint("");
         } else {
           setHint("انتخاب شما ثبت شد؛ منتظر انتخاب نفر دوم بمانید...");
         }
         pushRoomAction("rps_pick", { seat, p });
+        renderGame();
+      };
+
+      window.rpsNextRound = () => {
+        if (!current || current.type !== "rps") return;
+        const st = current.state;
+        const prevStats = st.stats || initRpsState(current.seats).stats;
+        current.ended = false;
+        current.result = "";
+        current.state = { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: prevStats };
+        setHint("");
+        pushRoomAction("rps_next", {});
         renderGame();
       };
 
@@ -1275,9 +1329,9 @@
 
       window.bgDuel = () => {
         const st=current.state; let dW=0,dB=0; do{dW=Math.floor(Math.random()*6)+1;dB=Math.floor(Math.random()*6)+1;}while(dW===dB);
-        st.dice=[dW,dB];st.diceRot=[-10,12];st.duelDone=true;st.moves=[dW,dB];
-        if(dW>dB){st.turnIdx=0;setHint(`دوئل: سفید (${dW}) برنده شد.`);}
-        else{st.turnIdx=1;setHint(`دوئل: قهوه‌ای (${dB}) برنده شد.`);pushRoomAction("bg_duel", {}); renderGame();if(!hasHumanOpponent())setTimeout(bgBotTurn,850);return;}
+        st.dice=[dW,dB];st.diceRot=[-10,12];st.duelDone=true;st.moves=[];st.sel=null;
+        if(dW>dB){st.turnIdx=0;setHint(`دوئل: سفید (${dW}) برنده شد؛ تاس بریزید.`);}
+        else{st.turnIdx=1;setHint(`دوئل: قهوه‌ای (${dB}) برنده شد؛ نوبت حریف است.`);pushRoomAction("bg_duel", {}); renderGame();if(!hasHumanOpponent())setTimeout(bgBotTurn,850);return;}
         pushRoomAction("bg_duel", {}); renderGame();
       };
       window.bgRoll = () => {
@@ -1288,10 +1342,17 @@
         const myBar = isWhiteSeat ? st.barW : st.barB;
         if(myBar>0)st.sel="BAR";
         if(!bgHasAnyMove(st,isWhiteSeat)){
-          setHint("حرکت مجازی ندارید؛ نوبت حریف.");st.moves=[];st.sel=null;st.turnIdx=isWhiteSeat?1:0;
+          setHint("حرکت مجاز ندارید؛ نوبت حریف.");st.moves=[];st.sel=null;st.turnIdx=isWhiteSeat?1:0;
           pushRoomAction("bg_roll", {}); renderGame();if(!hasHumanOpponent())setTimeout(bgBotTurn,850);return;
         }
-        setHint("");pushRoomAction("bg_roll", {}); renderGame();
+        setHint("مهره را انتخاب و حرکت دهید.");pushRoomAction("bg_roll", {}); renderGame();
+      };
+      window.bgPassTurn = () => {
+        const st=current.state; if(current.ended||!isMyTurn())return;
+        const isWhiteSeat = current.mySeat === 0;
+        st.moves=[];st.sel=null;st.turnIdx=isWhiteSeat?1:0;
+        setHint("نوبت به حریف منتقل شد.");
+        pushRoomAction("bg_pass", {}); renderGame();
       };
       window.bgBearOff = () => {
         const st=current.state; if(current.ended||!isMyTurn()||st.sel===null)return;
@@ -1323,6 +1384,7 @@
         if(st.botBorne>=15){current.ended=true;current.result="🏆 قهوه‌ای برد!";if(!isWhiteSeat)syncChips(400);pushRoomAction("bg_end",{});return renderGame();}
         if(!st.moves.length||!bgHasAnyMove(st,isWhiteSeat)){
           st.moves=[];st.sel=null;st.turnIdx=isWhiteSeat?1:0;
+          setHint("نوبت حریف است؛ منتظر تاس ریختن بمانید.");
           pushRoomAction("bg_pass",{});renderGame();if(!hasHumanOpponent())setTimeout(bgBotTurn,850);return;
         }
         pushRoomAction("bg_step",{});renderGame();
@@ -1390,11 +1452,7 @@
       document.getElementById("rematchBtn").addEventListener("click", () => {
         if (!current) return;
         if (current.type === "rps") {
-          const prevStats = current.state.stats || initRpsState(current.seats).stats;
-          current.ended = false; current.result = "";
-          current.state = { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: prevStats };
-          pushRoomAction("rematch", {});
-          return renderGame();
+          return window.rpsNextRound();
         }
         if (current.type === "hokm") {
           current.ended = false; current.result = "";
@@ -1415,6 +1473,7 @@
         const fresh = makeGameState(current.type, current.cap);
         if (current.type === "rps" && current.state.stats) fresh.stats = current.state.stats;
         current.ended = false; current.result = ""; current.state = fresh;
+        setHint(current.type === "backgammon" ? "برای شروع، دکمه «دوئل شروع» را بزنید." : "");
         pushRoomAction("rematch", {});
         renderGame();
       });
