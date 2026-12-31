@@ -320,12 +320,18 @@
       const cleanPath = path.startsWith("/") ? path.slice(1) : path;
       const url = `${API_BASE}/${cleanPath}`;
       try {
-        const res = await fetch(url, {
+        let res = await fetch(url, {
           method: body ? "POST" : "GET",
           headers: { "Content-Type": "application/json" },
           body: body ? JSON.stringify(body) : undefined,
           cache: "no-store",
         });
+        if (res.status === 405 && body) {
+          const qs = new URLSearchParams(
+            Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(v ?? "")]))
+          ).toString();
+          res = await fetch(`${url}?${qs}`, { method: "GET", cache: "no-store" });
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           return {
@@ -357,7 +363,7 @@
       const h = await api("/api/health");
       const statusEl = document.getElementById("connStatus");
       if (h.ok) {
-        statusEl.textContent = `متصل (v${h.version || "3.2.0"})`;
+        statusEl.textContent = `متصل (v${h.version || "3.2.1"})`;
         statusEl.style.color = "#6ee7b7";
       } else {
         statusEl.textContent = `خطای اتصال (${h.status || "OFFLINE"})`;
