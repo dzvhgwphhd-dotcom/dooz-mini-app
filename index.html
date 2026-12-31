@@ -293,7 +293,7 @@
       ? ([tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ").trim() || (tgUser.username ? `@${tgUser.username}` : `کاربر ${UID}`))
       : `کاربر ${UID}`;
 
-    const API_BASE = new URL(".", window.location.href).toString().replace(/\/$/, "");
+    const API_BASE = window.location.origin;
 
     const STATE = {
       roomCode: null,
