@@ -48,31 +48,27 @@
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); }
     .seat-chip.role { border-color: var(--cyan); color: var(--cyan); }
 
-    /* میز کازینویی بیضی با ریل مخملی و قاب تیره */
+    /* میز کازینویی بیضی با ریل مخملی تیره */
     .casino-table {
-      width: 100%; min-height: 445px; border-radius: 148px / 96px;
-      background:
-        radial-gradient(ellipse at 50% 42%, rgba(168,26,42,0.96) 0%, rgba(105,12,24,0.98) 62%, rgba(46,5,12,1) 100%);
+      width: 100%; min-height: 455px; border-radius: 150px / 96px;
+      background: radial-gradient(ellipse at 50% 42%, rgba(168,26,42,0.96) 0%, rgba(105,12,24,0.98) 62%, rgba(46,5,12,1) 100%);
       border: 10px solid #1e2338;
-      box-shadow:
-        inset 0 0 0 3px rgba(255,209,102,0.42),
-        inset 0 0 58px rgba(0,0,0,0.74),
-        0 16px 34px rgba(0,0,0,0.65);
+      box-shadow: inset 0 0 0 3px rgba(255,209,102,0.42), inset 0 0 58px rgba(0,0,0,0.74), 0 16px 34px rgba(0,0,0,0.65);
       padding: 16px 10px 20px;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px;
     }
     .table-zone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 88px; }
-    .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px 2px; }
+    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 86px; }
+    .hand-scroll { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 4px 2px; }
 
-    /* کارت‌های صاف و خوانا */
+    /* کارت‌های کاملاً صاف و خوانا */
     .svg-card {
-      width: 58px; height: 86px; border-radius: 9px; overflow: hidden;
+      width: 58px; height: 84px; border-radius: 8px; overflow: hidden;
       cursor: pointer; user-select: none; flex-shrink: 0;
-      box-shadow: 0 7px 14px rgba(0,0,0,0.5); transition: transform 0.14s ease;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.48); transition: transform 0.14s ease;
     }
-    .svg-card:hover { transform: translateY(-6px); }
-    .svg-card.mini { width: 38px; height: 56px; border-radius: 6px; }
+    .svg-card:hover { transform: translateY(-5px); }
+    .svg-card.mini { width: 38px; height: 55px; border-radius: 6px; }
     .svg-card svg { width: 100%; height: 100%; display: block; }
 
     .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.84); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
@@ -97,20 +93,20 @@
     .rps-hand.lose { border-color: #ef4444; opacity: 0.85; }
     .rps-btn { min-width: 96px; padding: 11px 14px; font-size: 14px; }
 
-    /* بیلیارد آبی‌فیروزه‌ای شبیه نمونه */
+    /* بیلیارد */
     .pool-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
     #poolCanvas { width: 100%; height: 255px; display: block; border-radius: 20px; border: 9px solid #6b2d1c; box-shadow: inset 0 0 28px rgba(0,0,0,0.65), 0 10px 24px rgba(0,0,0,0.48); cursor: crosshair; }
 
-    /* شطرنج چوبی روشن/قهوه‌ای */
+    /* شطرنج هم‌اندازه با مهره‌های برجسته */
     .chess-frame { padding: 10px; border-radius: 16px; background: linear-gradient(145deg, #6b3d1e, #3d200e); border: 3px solid #c38c52; }
-    .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 368px; aspect-ratio: 1/1; margin: 0 auto; border: 3px solid #deb887; border-radius: 8px; overflow: hidden; }
-    .chess-sq { display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+    .chess-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: 100%; aspect-ratio: 1 / 1; margin: 0 auto; border: 3px solid #deb887; border-radius: 8px; overflow: hidden; }
+    .chess-sq { width: 100%; height: 100%; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; padding: 0; }
     .chess-sq.l { background: #ebd3a8; }
     .chess-sq.d { background: #9c663b; }
-    .chess-sq.sel { outline: 3px solid #00f5d4; inset: 0; z-index: 2; }
-    .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5)); }
+    .chess-sq.sel { outline: 3px solid #00f5d4; outline-offset: -3px; z-index: 2; }
+    .chess-sq svg { width: 86%; height: 86%; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.45)); }
 
-    /* تخته نرد چوبی + تاس درشت */
+    /* تخته نرد */
     .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #63381b, #2f1708); border: 4px solid #b57c46; }
     .bg-svg-box { position: relative; width: 100%; border-radius: 10px; overflow: hidden; }
     #bgSvg { width: 100%; height: auto; display: block; }
@@ -137,7 +133,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی</strong>
-          <span class="muted" style="color:#6ee7b7;">کد ۲ رقمی • گرافیک به‌روز</span>
+          <span class="muted" style="color:#6ee7b7;">کد ۲ رقمی • قوانین به‌روز</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -255,11 +251,10 @@
       return d;
     }
 
-    /* کارت‌های صاف و خوانا شبیه نمونه */
     function cardSvg(c, back = false, mini = false) {
       const cls = `svg-card${mini ? " mini" : ""}`;
       if (back) {
-        return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="11" fill="#7f1d1d" stroke="#f8fafc" stroke-width="4"/><rect x="10" y="10" width="80" height="120" rx="7" fill="none" stroke="#ffd166" stroke-width="2.5"/><circle cx="50" cy="70" r="22" fill="#991b1b" stroke="#ffd166" stroke-width="2"/><path d="M50 53 L62 70 L50 87 L38 70 Z" fill="#ffd166"/></svg></div>`;
+        return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#7f1d1d" stroke="#f8fafc" stroke-width="4"/><rect x="10" y="10" width="80" height="120" rx="6" fill="none" stroke="#ffd166" stroke-width="2.5"/><path d="M50 48 L66 70 L50 92 L34 70 Z" fill="#ffd166"/></svg></div>`;
       }
       const isJoker = c.startsWith("🃏");
       const suit = isJoker ? "★" : c.slice(-1);
@@ -267,26 +262,25 @@
       const red = suit === "♥" || suit === "♦" || c === "🃏JR";
       const col = red ? "#d61f26" : "#111827";
 
-      let centerArt = `<text x="54" y="104" text-anchor="middle" fill="${col}" font-size="62">${suit}</text>`;
+      let centerArt = `<text x="56" y="106" text-anchor="middle" fill="${col}" font-size="58">${suit}</text>`;
       if (rank === "K") {
-        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#fffbeb" stroke="${col}" stroke-width="2.4"/><path d="M31 67 L40 52 L54 63 L68 52 L77 67 Z" fill="#f59e0b" stroke="${col}" stroke-width="1.6"/><circle cx="54" cy="80" r="10.5" fill="#fde68a" stroke="${col}" stroke-width="1.8"/><path d="M36 112 Q54 90 72 112 Z" fill="${col}"/>`;
+        centerArt = `<rect x="28" y="48" width="56" height="72" rx="6" fill="#fffbeb" stroke="${col}" stroke-width="2.2"/><path d="M34 68 L43 54 L56 64 L69 54 L78 68 Z" fill="#f59e0b" stroke="${col}" stroke-width="1.4"/><circle cx="56" cy="80" r="10" fill="#fde68a" stroke="${col}" stroke-width="1.6"/><path d="M39 112 Q56 92 73 112 Z" fill="${col}"/>`;
       } else if (rank === "Q") {
-        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#fdf2f8" stroke="${col}" stroke-width="2.4"/><path d="M33 65 Q54 48 75 65 L71 73 L37 73 Z" fill="#fbbf24" stroke="${col}" stroke-width="1.6"/><circle cx="54" cy="82" r="10" fill="#fed7aa" stroke="${col}" stroke-width="1.8"/><path d="M35 113 Q54 89 73 113 Z" fill="${col}" opacity="0.82"/>`;
+        centerArt = `<rect x="28" y="48" width="56" height="72" rx="6" fill="#fdf2f8" stroke="${col}" stroke-width="2.2"/><path d="M36 66 Q56 50 76 66 L72 73 L40 73 Z" fill="#fbbf24" stroke="${col}" stroke-width="1.4"/><circle cx="56" cy="82" r="9.5" fill="#fed7aa" stroke="${col}" stroke-width="1.6"/><path d="M38 113 Q56 91 74 113 Z" fill="${col}" opacity="0.82"/>`;
       } else if (rank === "J") {
-        centerArt = `<rect x="24" y="46" width="60" height="74" rx="6" fill="#eff6ff" stroke="${col}" stroke-width="2.4"/><path d="M34 66 L54 54 L74 66 L54 73 Z" fill="${col}"/><circle cx="54" cy="82" r="9.5" fill="#fde68a" stroke="${col}" stroke-width="1.8"/><path d="M37 113 L45 92 L63 92 L71 113 Z" fill="#1e293b"/>`;
+        centerArt = `<rect x="28" y="48" width="56" height="72" rx="6" fill="#eff6ff" stroke="${col}" stroke-width="2.2"/><path d="M37 67 L56 56 L75 67 L56 74 Z" fill="${col}"/><circle cx="56" cy="82" r="9" fill="#fde68a" stroke="${col}" stroke-width="1.6"/><path d="M40 113 L48 93 L64 93 L72 113 Z" fill="#1e293b"/>`;
       } else if (rank === "10") {
-        centerArt = `<rect x="26" y="48" width="56" height="70" rx="6" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.5"/><text x="41" y="70" fill="${col}" font-size="18">${suit}</text><text x="67" y="70" fill="${col}" font-size="18">${suit}</text><text x="54" y="90" text-anchor="middle" fill="${col}" font-size="20">${suit}</text><text x="41" y="110" fill="${col}" font-size="18">${suit}</text><text x="67" y="110" fill="${col}" font-size="18">${suit}</text>`;
+        centerArt = `<text x="42" y="72" fill="${col}" font-size="18">${suit}</text><text x="68" y="72" fill="${col}" font-size="18">${suit}</text><text x="56" y="92" text-anchor="middle" fill="${col}" font-size="20">${suit}</text><text x="42" y="112" fill="${col}" font-size="18">${suit}</text><text x="68" y="112" fill="${col}" font-size="18">${suit}</text>`;
       }
 
-      return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="24" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="19">${suit}</text>${centerArt}</svg></div>`;
+      return `<div class="${cls}"><svg viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><text x="10" y="28" fill="${col}" font-size="24" font-weight="900">${rank}</text><text x="12" y="48" fill="${col}" font-size="19">${suit}</text>${centerArt}</svg></div>`;
     }
 
-    /* مهره‌های شطرنج برجسته نقره‌ای/تیره شبیه نمونه */
     function chessPieceSvg(p) {
       if (!p) return "";
       const isW = WHITE_PIECES.has(p);
-      const fill = isW ? "#e5e7eb" : "#1f2937";
-      const hi = isW ? "#ffffff" : "#4b5563";
+      const fill = isW ? "#f3f4f6" : "#1f2937";
+      const hi = isW ? "#ffffff" : "#6b7280";
       const stroke = isW ? "#374151" : "#030712";
       const type = { "♔":"K","♚":"K","♕":"Q","♛":"Q","♖":"R","♜":"R","♗":"B","♝":"B","♘":"N","♞":"N","♙":"P","♟":"P" }[p] || "P";
       const shapes = {
@@ -503,7 +497,7 @@
       } else if (g.type === "rps") {
         const beats = { rock:"scissors", paper:"rock", scissors:"paper" };
         const myCls = st.pick && st.botPick ? (st.pick===st.botPick?"":beats[st.pick]===st.botPick?"win":"lose") : "";
-        const botCls = st.pick && st.botPick ? (st.pick===st.botPick?"":beats[st.botPick]===st.pick?"win":"lose") : "";
+        const botCls = st.pick && st.botPick ? (st.pick===st.botPick?"":beats[st.pick]===st.botPick?"win":"lose") : "";
         stage.innerHTML = `<div class="glass" style="padding:18px;text-align:center;">
           <div class="rps-arena">
             <div class="rps-hand ${myCls}"><div class="emoji">${st.pick ? RPS_FA[st.pick].split(" ")[0] : "🤜"}</div><div class="muted">شما</div></div>
@@ -792,19 +786,27 @@
       const card = st.hands[0][i], suit = card.slice(-1);
       if (st.leadSuit && suit !== st.leadSuit && st.hands[0].some(c => c.endsWith(st.leadSuit))) return setHint(`باید از خال ${SUIT_LABEL[st.leadSuit] || st.leadSuit} بازی کنید.`);
       setHint(""); st.hands[0].splice(i, 1);
+      if (!st.table.length) st.leadSuit = suit;
       st.table = [{ idx: 0, card }];
-      st.scores[0] = (st.scores[0] || 0) + ((st.trump && suit === st.trump) ? 30 : 15);
       for (let p = 1; p < current.cap; p++) {
         const bh = st.hands[p];
         if (!bh || !bh.length) continue;
-        const pickIdx = bh.findIndex(c => c.endsWith(suit));
+        const pickIdx = bh.findIndex(c => c.endsWith(st.leadSuit));
         const bCard = bh.splice(pickIdx >= 0 ? pickIdx : 0, 1)[0];
         st.table.push({ idx: p, card: bCard });
-        st.scores[p] = (st.scores[p] || 0) + ((st.trump && bCard.endsWith(st.trump)) ? 30 : 15);
       }
+      const cardPower = (c) => {
+        if (c.startsWith("🃏")) return 1000;
+        const s = c.slice(-1), r = RANK_VAL[c.slice(0, -1)] || 0;
+        return (st.trump && s === st.trump ? 200 : (s === st.leadSuit ? 100 : 0)) + r;
+      };
+      const winner = [...st.table].sort((a,b) => cardPower(b.card) - cardPower(a.card))[0];
+      const trickPts = current.type === "shelem" ? 15 : 10;
+      st.scores[winner.idx] = (st.scores[winner.idx] || 0) + trickPts;
+      st.leadSuit = null;
       if (!st.hands[0].length) {
         current.ended = true;
-        const ok = current.type === "hokm" ? st.scores[0] >= 120 : st.scores[0] >= st.bid;
+        const ok = current.type === "hokm" ? st.scores[0] >= 70 : st.scores[0] >= st.bid;
         current.result = ok ? `🏆 بردید! امتیاز: ${st.scores[0]}` : `💥 باختید! امتیاز: ${st.scores[0]}`;
         if (ok) syncChips(300);
       }
