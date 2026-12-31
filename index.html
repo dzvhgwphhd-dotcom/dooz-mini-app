@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>مینی‌اپ بازی‌ها — نسخه یکپارچه</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg-0: #050814;
@@ -147,7 +148,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی (۹ بازی)</strong>
-          <span id="lobbyNetBadge" class="net-chip">آفلاین (آماده اتصال)</span>
+          <span id="lobbyNetBadge" class="net-chip">در حال اتصال...</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -171,7 +172,7 @@
             <span id="gameTitle" style="color:var(--cyan);font-size:14px;"></span>
             <span>کد اتاق:</span>
             <span id="roomCodeBadge" class="code-chip">--</span>
-            <span id="roomNetBadge" class="net-chip">محلی</span>
+            <span id="roomNetBadge" class="net-chip">در حال اتصال...</span>
           </div>
           <div id="resultText" style="color:var(--gold);margin-top:4px;"></div>
         </div>
@@ -200,13 +201,10 @@
         { id: "billiard", title: "بیلیارد", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🎱" },
       ];
 
-      /* === شروع بخش اتصال اتاق و همگام‌سازی آنلاین === */
       const MULTIPLAYER_CFG = {
-        wsUrl: "wss://YOUR-SERVER-DOMAIN/ws",
-        apiUrl: "",
+        peerPrefix: "doozminiapp-room-",
         roomTtlMs: 30 * 60 * 1000
       };
-      /* === پایان تنظیمات اتصال === */
 
       const RPS_FA = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
       const WHITE_PIECES = new Set(["♖","♘","♗","♕","♔","♙"]);
@@ -244,69 +242,217 @@
         return /^\d{2}$/.test(out) ? out : null;
       }
 
+      /* اتصال مستقیم اینترنتی با PeerJS (بدون نیاز به سرور اختصاصی) */
       const RoomSync = {
-        ws: null,
-        connected: false,
+        peer: null,
+        isHost: false,
         roomCode: null,
-        connect(roomCode, meta) {
+        hostConn: null,
+        guestConns: new Map(), // peerId -> { conn, uid, name, seatIndex }
+        connected: false,
+        statusLabel: "آفلاین (آماده اتصال)",
+
+        setStatus(text, online) {
+          this.statusLabel = text;
+          this.connected = Boolean(online);
+          updateNetBadges();
+        },
+
+        roomPeerId(code) {
+          return `${MULTIPLAYER_CFG.peerPrefix}${code}`;
+        },
+
+        connect(roomCode, meta, opts = {}) {
           this.disconnect();
           const code = normCode(roomCode);
-          if (!code || !MULTIPLAYER_CFG.wsUrl || MULTIPLAYER_CFG.wsUrl.includes("YOUR-SERVER-DOMAIN")) {
-            this.connected = false;
-            updateNetBadges();
+          if (!code || typeof window.Peer === "undefined") {
+            this.setStatus("آفلاین (آماده اتصال)", false);
             return;
           }
-          const base = MULTIPLAYER_CFG.wsUrl.replace(/\/+$/, "");
-          const sep = base.includes("?") ? "&" : "?";
-          const url =
-            `${base}${sep}room=${encodeURIComponent(code)}` +
-            `&uid=${encodeURIComponent(USER_ID)}` +
-            `&name=${encodeURIComponent(USER_NAME)}` +
-            `&type=${encodeURIComponent(meta.type)}` +
-            `&cap=${encodeURIComponent(meta.cap)}`;
-          try {
-            const ws = new WebSocket(url);
-            this.ws = ws;
-            this.roomCode = code;
-            ws.onopen = () => {
-              this.connected = true;
-              updateNetBadges();
-              this.send({ event: "join_room", code, type: meta.type, cap: meta.cap, uid: USER_ID, name: USER_NAME });
-            };
-            ws.onmessage = (ev) => {
-              try {
-                const msg = JSON.parse(ev.data);
-                handleRemoteRoomEvent(msg);
-              } catch (_) {}
-            };
-            ws.onclose = () => {
-              this.connected = false;
-              updateNetBadges();
-            };
-            ws.onerror = () => {
-              this.connected = false;
-              updateNetBadges();
-            };
-          } catch (_) {
-            this.connected = false;
-            updateNetBadges();
+          this.roomCode = code;
+          this.setStatus("در حال اتصال...", false);
+
+          const hostId = this.roomPeerId(code);
+          const peer = new window.Peer(hostId, { debug: 0 });
+          this.peer = peer;
+
+          peer.on("open", () => {
+            // این گوشی میزبان (Host) اتاق شد
+            this.isHost = true;
+            this.setStatus("آنلاین (میزبان اتاق)", true);
+            if (current && current.code === code) {
+              current.mySeat = 0;
+              current.seats = this.buildLiveSeats(current.cap);
+              renderGame();
+            }
+            peer.on("connection", (conn) => {
+              this.attachHostConnection(conn, code, meta);
+            });
+          });
+
+          peer.on("error", (err) => {
+            // اگر شناسه اتاق قبلاً گرفته شده، این گوشی مهمان (Guest) است و به میزبان وصل می‌شود
+            if (err && (err.type === "unavailable-id" || String(err.message || "").includes("taken"))) {
+              this.joinAsGuest(code, meta);
+            } else {
+              this.setStatus("آفلاین (آماده اتصال)", false);
+            }
+          });
+        },
+
+        buildLiveSeats(cap) {
+          const base = buildSeats(cap);
+          base[0] = USER_NAME;
+          for (const g of this.guestConns.values()) {
+            if (g.seatIndex >= 1 && g.seatIndex < cap) base[g.seatIndex] = g.name || "بازیکن ۲";
+          }
+          return base;
+        },
+
+        attachHostConnection(conn, code, meta) {
+          conn.on("open", () => {
+            if (!current || current.code !== code) {
+              conn.close();
+              return;
+            }
+            const usedSeats = new Set([0, ...Array.from(this.guestConns.values()).map(x => x.seatIndex)]);
+            let seatIndex = -1;
+            for (let i = 1; i < current.cap; i++) {
+              if (!usedSeats.has(i)) { seatIndex = i; break; }
+            }
+            if (seatIndex === -1) {
+              conn.send({ event: "room_full", code });
+              setTimeout(() => conn.close(), 250);
+              return;
+            }
+            const entry = { conn, uid: conn.peer, name: "بازیکن ۲", seatIndex };
+            this.guestConns.set(conn.peer, entry);
+
+            conn.on("data", (msg) => {
+              if (!msg || normCode(msg.code) !== code) return;
+              if (msg.event === "join_room" && msg.name) {
+                entry.name = String(msg.name).slice(0, 32);
+                current.seats = this.buildLiveSeats(current.cap);
+                conn.send({
+                  event: "room_meta",
+                  code,
+                  type: current.type,
+                  cap: current.cap,
+                  seatIndex: entry.seatIndex,
+                  seats: current.seats
+                });
+                this.broadcast({
+                  event: "room_seats",
+                  code,
+                  seats: current.seats
+                });
+                renderGame();
+              } else if (msg.event === "game_action") {
+                handleRemoteRoomEvent({ ...msg, seats: current.seats });
+                this.broadcast({ ...msg, event: "room_state", seats: current.seats }, conn.peer);
+              }
+            });
+
+            conn.on("close", () => {
+              this.guestConns.delete(conn.peer);
+              if (current && current.code === code) {
+                current.seats = this.buildLiveSeats(current.cap);
+                this.broadcast({ event: "room_seats", code, seats: current.seats });
+                renderGame();
+              }
+            });
+
+            current.seats = this.buildLiveSeats(current.cap);
+            conn.send({
+              event: "room_meta",
+              code,
+              type: current.type,
+              cap: current.cap,
+              seatIndex,
+              seats: current.seats
+            });
+            if (current.state) {
+              conn.send({
+                event: "room_state",
+                code,
+                type: current.type,
+                seats: current.seats,
+                state: current.state,
+                ended: current.ended,
+                result: current.result
+              });
+            }
+            this.broadcast({ event: "room_seats", code, seats: current.seats });
+            renderGame();
+          });
+        },
+
+        joinAsGuest(code, meta) {
+          this.isHost = false;
+          if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
+          const guestPeer = new window.Peer(undefined, { debug: 0 });
+          this.peer = guestPeer;
+          guestPeer.on("open", () => {
+            const conn = guestPeer.connect(this.roomPeerId(code), { reliable: true });
+            this.hostConn = conn;
+            conn.on("open", () => {
+              this.setStatus("آنلاین (متصل)", true);
+              conn.send({
+                event: "join_room",
+                code,
+                uid: USER_ID,
+                name: USER_NAME,
+                type: meta.type,
+                cap: meta.cap
+              });
+            });
+            conn.on("data", (msg) => {
+              handleRemoteRoomEvent(msg);
+            });
+            conn.on("close", () => {
+              this.setStatus("آفلاین (آماده اتصال)", false);
+            });
+          });
+          guestPeer.on("error", () => {
+            this.setStatus("آفلاین (آماده اتصال)", false);
+          });
+        },
+
+        broadcast(payload, excludePeerId = null) {
+          for (const [pid, g] of this.guestConns.entries()) {
+            if (pid === excludePeerId) continue;
+            if (g.conn && g.conn.open) {
+              try { g.conn.send(payload); } catch (_) {}
+            }
           }
         },
+
         send(payload) {
-          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-          this.ws.send(JSON.stringify(payload));
-          return true;
+          if (this.isHost) {
+            this.broadcast({ ...payload, event: "room_state", seats: current ? current.seats : undefined });
+            return true;
+          }
+          if (this.hostConn && this.hostConn.open) {
+            try { this.hostConn.send(payload); return true; } catch (_) {}
+          }
+          return false;
         },
+
         disconnect() {
-          if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
-          this.connected = false;
+          for (const g of this.guestConns.values()) {
+            try { g.conn.close(); } catch (_) {}
+          }
+          this.guestConns.clear();
+          if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} this.hostConn = null; }
+          if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
+          this.isHost = false;
           this.roomCode = null;
-          updateNetBadges();
+          this.setStatus("آفلاین (آماده اتصال)", false);
         }
       };
 
       function updateNetBadges() {
-        const text = RoomSync.connected ? "آنلاین (متصل)" : "آفلاین (آماده اتصال)";
+        const text = RoomSync.statusLabel;
         const cls = RoomSync.connected ? "net-chip online" : "net-chip";
         for (const id of ["lobbyNetBadge", "roomNetBadge"]) {
           const el = document.getElementById(id);
@@ -328,6 +474,10 @@
         if (msg.event === "room_meta") {
           if (typeof msg.seatIndex === "number") current.mySeat = msg.seatIndex;
           if (Array.isArray(msg.seats)) current.seats = msg.seats;
+          if (msg.type) {
+            rooms[current.code] = { type: msg.type, cap: msg.cap || current.cap, created: Date.now() };
+            saveRooms();
+          }
           if (msg.type && msg.type !== current.type) {
             startGame(msg.type, current.code, msg.cap || current.cap, {
               skipSync: true,
@@ -681,7 +831,7 @@
         renderGame();
 
         if (!opts.skipSync) {
-          RoomSync.connect(code, { type: resolvedType, cap });
+          RoomSync.connect(code, { type: resolvedType, cap }, opts);
         }
       }
       window.switchCap = (nextCap) => {
