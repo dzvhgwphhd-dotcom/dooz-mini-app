@@ -199,11 +199,11 @@
     .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.45)); position: relative; z-index: 1; }
     .sq-coord { position: absolute; font-size: 8px; font-weight: 900; opacity: 0.72; pointer-events: none; }
     .sq-coord.r { top: 2px; left: 3px; color: #3d210e; } .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
-    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; min-height: 620px; display: flex; flex-direction: column; justify-content: space-between; }
+    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; min-height: 760px; display: flex; flex-direction: column; justify-content: space-between; }
     .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px; }
     .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 10px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; }
-    .bg-svg-box { position: relative; width: 100%; flex: 1; min-height: 440px; border-radius: 10px; overflow: hidden; display: flex; align-items: stretch; }
-    #bgSvg { width: 100%; height: 100%; min-height: 440px; display: block; }
+    .bg-svg-box { position: relative; width: 100%; flex: 1 1 auto; min-height: 580px; border-radius: 10px; overflow: hidden; display: flex; align-items: stretch; }
+    #bgSvg { width: 100%; height: 100%; min-height: 580px; display: block; }
     .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15,8,4,0.8); border: 1px solid rgba(255,209,102,0.5); pointer-events: none; z-index: 6; }
     .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #d9dee7); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; transform: rotate(var(--rot, 0deg)); }
   </style>
@@ -577,7 +577,7 @@
           if (current.type === "hokm" && current.started && !current.ended && canHostRunHokmCollect()) {
             if (current.state.phase === "play" && current.state.table.length === current.cap && !current.state.collecting) {
               resolveHokmTrick();
-            } else if (shouldHokmBotPlaySeat(current.state.turnIdx)) {
+            } else if (shouldHokmBotPlaySeat(current.state.turnIdx) || (current.state.phase === "trump" && shouldHokmBotPlaySeat(current.state.hakemIdx))) {
               setTimeout(hokmBotStep, 500);
             }
           }
@@ -985,7 +985,7 @@
         pushRoomAction("start_match", {});
         renderGame();
         if (current.type === "poker") schedulePokerBotIfNeeded();
-        if (current.type === "hokm" && shouldHokmBotPlaySeat(current.state.turnIdx)) setTimeout(hokmBotStep, 600);
+        if (current.type === "hokm" && (shouldHokmBotPlaySeat(current.state.turnIdx) || (current.state.phase === "trump" && shouldHokmBotPlaySeat(current.state.hakemIdx)))) setTimeout(hokmBotStep, 600);
       }
 
       function renderGame() {
@@ -1116,7 +1116,7 @@
           const mp = Array.isArray(st.matchPts) ? st.matchPts : [0, 0];
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat), canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
           const diceTray = (st.dice[0] > 0 || st.dice[1] > 0) ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0] || "؟"}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1] || "؟"}</div></div>` : "";
-          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 440"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • حرکت از چپ به راست • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
+          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 580" preserveAspectRatio="none"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • حرکت از چپ به راست • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
           drawBackgammonSvg();
         } else if (g.type === "chess") {
           const isBlackView = g.mySeat === 1;
@@ -1209,7 +1209,7 @@
         liftedCardIndex = null;
         pushRoomAction("hokm_draw_done", {});
         renderGame();
-        if (shouldHokmBotPlaySeat(nextSt.turnIdx)) setTimeout(hokmBotStep, 550);
+        if (shouldHokmBotPlaySeat(nextSt.turnIdx) || (nextSt.phase === "trump" && shouldHokmBotPlaySeat(nextSt.hakemIdx))) setTimeout(hokmBotStep, 550);
       };
       function hokmBotStep() {
         if (!current || !current.started || current.ended || current.type !== "hokm") return;
@@ -1225,12 +1225,15 @@
           st.phase = "play"; st.turnIdx = st.hakemIdx;
           pushRoomAction("hokm_bot_trump", {});
           renderGame();
-          if (shouldHokmBotPlaySeat(st.turnIdx)) setTimeout(hokmBotStep, 550);
+          if (shouldHokmBotPlaySeat(st.turnIdx)) setTimeout(hokmBotStep, 500);
           return;
         }
         if (!shouldHokmBotPlaySeat(st.turnIdx)) return;
         const hand = st.hands[st.turnIdx];
-        if (!hand || !hand.length) return;
+        if (!hand || !hand.length) {
+          if (st.table.length > 0 && canHostRunHokmCollect()) return resolveHokmTrick();
+          return;
+        }
         let cIdx = 0;
         if (st.leadSuit) { const same = hand.findIndex(c => c.endsWith(st.leadSuit)); if (same >= 0) cIdx = same; }
         const card = hand.splice(cIdx, 1)[0]; if (!st.table.length) st.leadSuit = card.slice(-1); st.table.push({ idx: st.turnIdx, card });
@@ -1242,11 +1245,11 @@
         st.turnIdx = nextCounterClockwise(st.turnIdx, current.cap);
         pushRoomAction("hokm_bot_play", {});
         renderGame();
-        if (shouldHokmBotPlaySeat(st.turnIdx)) setTimeout(hokmBotStep, 500);
+        if (shouldHokmBotPlaySeat(st.turnIdx)) setTimeout(hokmBotStep, 450);
       }
       function resolveHokmTrick() {
         const st = current.state;
-        if (st.collecting || hokmCollectTimer) return;
+        if (st.collecting || hokmCollectTimer || !st.table.length) return;
         let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, false);
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
         const winTeam = teamOf(best.idx, current.cap);
@@ -1267,6 +1270,9 @@
 
             const allCardsPlayed = st.hands.every(h => h.length === 0);
             if (allCardsPlayed || st.trickNum >= 13) {
+              st.table = [];
+              st.leadSuit = null;
+              st.collecting = false;
               const champ = st.tricksWon[0] > st.tricksWon[1] ? 0 : 1;
               const loser = 1 - champ;
               const hokmSar = st.tricksWon[loser] === 0;
@@ -1300,7 +1306,7 @@
                 current.state = initHokmHand(current.cap, champ, [...st.teamPoints], true);
                 pushRoomAction("hokm_next_round", {});
                 renderGame();
-                if (shouldHokmBotPlaySeat(current.state.turnIdx)) setTimeout(hokmBotStep, 550);
+                if (shouldHokmBotPlaySeat(current.state.turnIdx) || (current.state.phase === "trump" && shouldHokmBotPlaySeat(current.state.hakemIdx))) setTimeout(hokmBotStep, 550);
               }, 1500);
               return;
             }
@@ -1410,28 +1416,28 @@
         if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* تخته نرد (حرکت چپ به راست برای هر دو طرف + حفظ دید میزبان) */
+      /* تخته نرد (حرکت چپ به راست برای هر دو طرف + بزرگ‌شده تا محدوده خطوط سفید) */
       function drawBackgammonSvg() {
         const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
         const st = current.state, isWhiteSeat = current.mySeat === 0, targets = (isMyTurn() && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isWhiteSeat) : new Map();
-        const toViewPt = (ptIdx) => isWhiteSeat ? ptIdx : (23 - ptIdx);
         const fromViewPt = (viewPt) => isWhiteSeat ? viewPt : (23 - viewPt);
-        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="440" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="440" fill="#4a2610"/>`;
+        const topBase = 28, topTip = 246, botBase = 552, botTip = 334, barY = 290;
+        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="580" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="580" fill="#4a2610"/>`;
         for (let i=0;i<12;i++) {
           const vTop=23-i, vBot=i;
           const ptTop=fromViewPt(vTop), ptBot=fromViewPt(vBot);
           const x=14+i*44+(i>=6?32:0);
-          out += `<polygon points="${x},20 ${x+40},20 ${x+20},182" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},420 ${x+40},420 ${x+20},258" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="14" fill="#fde68a" font-size="10" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="434" fill="#fde68a" font-size="10" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
-          if (st.sel===ptTop) out += `<rect x="${x}" y="20" width="40" height="162" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (st.sel===ptBot) out += `<rect x="${x}" y="258" width="40" height="162" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="22" width="36" height="158" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
-          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="260" width="36" height="158" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          out += `<polygon points="${x},${topBase} ${x+40},${topBase} ${x+20},${topTip}" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},${botBase} ${x+40},${botBase} ${x+20},${botTip}" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="19" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="571" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
+          if (st.sel===ptTop) out += `<rect x="${x}" y="${topBase}" width="40" height="${topTip-topBase}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (st.sel===ptBot) out += `<rect x="${x}" y="${botTip}" width="40" height="${botBase-botTip}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="${topBase+2}" width="36" height="${topTip-topBase-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="${botTip+2}" width="36" height="${botBase-botTip-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
           const valTop=st.pts[ptTop], valBot=st.pts[ptBot];
-          for (let k=0;k<Math.min(5,Math.abs(valTop));k++) out += `<circle cx="${x+20}" cy="${37+k*27}" r="12.5" fill="url(#${valTop>0?"cwGrad":"cbGrad"})" stroke="${valTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
-          for (let k=0;k<Math.min(5,Math.abs(valBot));k++) out += `<circle cx="${x+20}" cy="${403-k*27}" r="12.5" fill="url(#${valBot>0?"cwGrad":"cbGrad"})" stroke="${valBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.6"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(valTop));k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14.5" fill="url(#${valTop>0?"cwGrad":"cbGrad"})" stroke="${valTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(valBot));k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14.5" fill="url(#${valBot>0?"cwGrad":"cbGrad"})" stroke="${valBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
         }
-        if (st.barW>0) out += `<circle cx="300" cy="340" r="13.5" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="344" fill="#2b1708" font-size="11" font-weight="900" text-anchor="middle">${st.barW}</text>`;
-        if (st.barB>0) out += `<circle cx="300" cy="98" r="13.5" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="102" fill="#fff7ed" font-size="11" font-weight="900" text-anchor="middle">${st.barB}</text>`;
+        if (st.barW>0) out += `<circle cx="300" cy="445" r="15" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="450" fill="#2b1708" font-size="12" font-weight="900" text-anchor="middle">${st.barW}</text>`;
+        if (st.barB>0) out += `<circle cx="300" cy="135" r="15" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="140" fill="#fff7ed" font-size="12" font-weight="900" text-anchor="middle">${st.barB}</text>`;
         svg.innerHTML = out;
         svg.onclick = (e) => {
           if (!current.started || current.ended || !isMyTurn()) return;
@@ -1440,7 +1446,7 @@
           const myBar = isWhiteSeat ? st.barW : st.barB;
           if (local.x>=282&&local.x<=318&&myBar>0) { st.sel="BAR"; return renderGame(); }
           const col = Math.min(11,Math.max(0,Math.floor((local.x-(local.x>300?46:14))/44)));
-          const viewPt = local.y<220?23-col:col;
+          const viewPt = local.y<barY?23-col:col;
           window.bgClick(fromViewPt(viewPt));
         };
       }
