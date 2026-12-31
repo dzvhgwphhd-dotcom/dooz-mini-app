@@ -49,7 +49,6 @@
     .oval-table { width: 100%; min-height: 360px; border-radius: 180px / 195px; background: radial-gradient(circle at 50% 45%, #166c50 0%, #0c4432 68%, #07281d 100%); border: 5px solid #2c1c12; padding: 18px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
     .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 60px; }
     .card { width: 42px; height: 60px; border-radius: 8px; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-weight: 900; font-size: 11px; cursor: pointer; }
-    .card.red { color: #dc2626; }
     .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px; margin: 0 auto; }
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); color: var(--cyan); cursor: pointer; }
     .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; max-width: 360px; aspect-ratio: 1/1; margin: 0 auto; border: 3px solid var(--cyan); border-radius: 10px; overflow: hidden; }
@@ -74,7 +73,7 @@
       <div class="brand">مینی‌اپ بازی‌ها</div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="userName" style="font-size:12px;font-weight:800;color:var(--cyan);">کاربر تلگرام</span>
-        <span class="pill">🪙 <span id="chips">1000</span></span>
+        <span class="pill">🪙 <span id="chips">20000</span></span>
       </div>
     </div>
 
@@ -192,9 +191,15 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.ok === false) {
-        return { ok: false, status: res.status, error: data.error || `خطای HTTP ${res.status} در ${clean}` };
+        return { ok: false, status: res.status, error: data.detail || data.error || `خطای HTTP ${res.status} در ${clean}` };
       }
       return { ok: true, status: res.status, ...data };
+    }
+
+    async function fetchGameById(gid) {
+      if (!gid) return null;
+      const r = await api(`/api/game/${encodeURIComponent(gid)}`);
+      return r.ok ? r.game : null;
     }
 
     function renderLobby() {
@@ -226,7 +231,7 @@
       if (STATE.ws) { try { STATE.ws.close(); } catch (_) {} }
       const wsBase = API_BASE.replace(/^http/, "ws");
       const q = INIT_DATA ? `initData=${encodeURIComponent(INIT_DATA)}` : `uid=${UID}`;
-      const ws = new WebSocket(`${wsBase}/ws/${gid}?${q}`);
+      const ws = new WebSocket(`${wsBase}/ws/${encodeURIComponent(gid)}?${q}`);
       ws.onmessage = (ev) => {
         let msg;
         try { msg = JSON.parse(ev.data); } catch (_) { return; }
@@ -242,11 +247,14 @@
       stopRoomPoll();
       STATE.pollTimer = setInterval(async () => {
         const r = await api(`/api/room/${encodeURIComponent(code)}`);
-        if (r.ok && r.started && r.game) {
+        if (r.ok && r.started && r.game_id) {
           stopRoomPoll();
-          STATE.game = r.game;
-          openGameView();
-          connectWS(r.game.id);
+          const g = await fetchGameById(r.game_id);
+          if (g) {
+            STATE.game = g;
+            openGameView();
+            connectWS(g.id);
+          }
         }
       }, 2000);
     }
@@ -268,6 +276,9 @@
         document.getElementById("suggestedGameLbl").textContent = `اتاق ${title} (${r.capacity} نفره) ساخته شد`;
         document.getElementById("joinCodeInput").value = r.code;
         document.getElementById("suggestBox").classList.remove("hidden");
+        if (r.started && r.game_id) {
+          await enterRoom(r.code);
+        }
       } finally {
         STATE.busy = false;
       }
@@ -280,17 +291,20 @@
       if (!/^\d{3}$/.test(clean)) { setErr("lobbyErr", "کد اتاق باید ۳ رقمی باشد."); return; }
       STATE.busy = true;
       try {
-        const r = await api("/api/room/join", { code: clean });
+        const r = await api("/api/room/join", { code: clean, force_start: false });
         if (!r.ok) { setErr("lobbyErr", r.error); return; }
         STATE.roomCode = clean;
-        if (r.started && r.game) {
-          STATE.game = r.game;
-          openGameView();
-          connectWS(r.game.id);
-        } else {
-          setErr("lobbyErr", `اتاق ${clean} (${r.members}/${r.capacity} نفر) — منتظر بازیکن بعدی...`);
-          startRoomPoll(clean);
+        if (r.started && r.game_id) {
+          const g = await fetchGameById(r.game_id);
+          if (g) {
+            STATE.game = g;
+            openGameView();
+            connectWS(g.id);
+            return;
+          }
         }
+        setErr("lobbyErr", `اتاق ${clean} (${r.members}/${r.capacity} نفر) — منتظر بازیکن بعدی...`);
+        startRoomPoll(clean);
       } finally {
         STATE.busy = false;
       }
@@ -303,6 +317,9 @@
       try {
         const r = await api(`/api/game/${encodeURIComponent(STATE.game.id)}/move`, { action });
         if (!r.ok) { setErr("gameErr", r.error); return; }
+        if (r.user && typeof r.user.chips === "number") {
+          document.getElementById("chips").textContent = r.user.chips;
+        }
         if (r.game) { STATE.game = r.game; renderGame(); }
       } finally {
         STATE.busy = false;
@@ -335,9 +352,10 @@
       document.getElementById("roomCodeBadge").textContent = STATE.roomCode || g.id;
       document.getElementById("gameTitle").textContent = GAMES.find(x => x.id === g.game_type)?.title || g.game_type;
       document.getElementById("resultText").textContent = g.result_text || "";
+      const pinfo = g.players_info || {};
       document.getElementById("seatsStrip").innerHTML = (g.player_ids || []).map((p, i) => {
         const turn = g.turn === p ? "turn" : "";
-        return `<span class="seat-chip ${turn}">بازیکن ${i + 1}: ${p}</span>`;
+        return `<span class="seat-chip ${turn}">بازیکن ${i + 1}: ${pinfo[String(p)] || p}</span>`;
       }).join("");
 
       const stage = document.getElementById("stage");
@@ -359,8 +377,8 @@
         stage.innerHTML = html + `</div></div>`;
       } else if (g.game_type === "backgammon") {
         const pts = st.points || Array(24).fill(0);
-        const cell = (v, i) => `<div class="bg-pt" onclick="sendMove('roll')">${Array.from({length:Math.min(4,Math.abs(v))},()=>`<span class="checker ${v>0?"cream":"brown"}"></span>`).join("")}</div>`;
-        stage.innerHTML = `<div class="glass" style="padding:10px;"><button type="button" class="btn btn-cyan" style="margin-bottom:8px;" onclick="sendMove('roll')">تاس</button><div class="bg-board"><div class="bg-row">${pts.slice(12,24).reverse().map((v,i)=>cell(v,23-i)).join("")}</div><div class="bg-row">${pts.slice(0,12).map((v,i)=>cell(v,i)).join("")}</div></div></div>`;
+        const cell = (v) => `<div class="bg-pt" onclick="sendMove('roll')">${Array.from({length:Math.min(4,Math.abs(v))},()=>`<span class="checker ${v>0?"cream":"brown"}"></span>`).join("")}</div>`;
+        stage.innerHTML = `<div class="glass" style="padding:10px;"><button type="button" class="btn btn-cyan" style="margin-bottom:8px;" onclick="sendMove('roll')">تاس</button><div class="bg-board"><div class="bg-row">${pts.slice(12,24).reverse().map(cell).join("")}</div><div class="bg-row">${pts.slice(0,12).map(cell).join("")}</div></div></div>`;
       } else {
         const hand = (st.hands && st.hands[String(UID)]) || [];
         stage.innerHTML = `<div class="oval-table"><div class="muted">مرحله: ${st.phase || "play"}</div><div class="cards-row">${hand.map((c, i) => `<div class="card" onclick="sendMove('play:${i}')">${c}</div>`).join("")}</div></div>`;
