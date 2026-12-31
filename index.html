@@ -8,8 +8,8 @@
   <style>
     :root {
       --bg-0: #050814;
-      --glass: rgba(14, 22, 48, 0.9);
-      --border: rgba(0, 245, 212, 0.3);
+      --glass: rgba(14, 22, 48, 0.92);
+      --border: rgba(0, 245, 212, 0.32);
       --cyan: #00f5d4;
       --pink: #ff2a85;
       --gold: #ffd166;
@@ -40,15 +40,15 @@
     .game-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); cursor: pointer; }
     .game-card:active { transform: scale(0.97); border-color: var(--cyan); }
     .join-box { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .join-box input { width: 110px; padding: 8px; border-radius: 10px; text-align: center; border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800; }
+    .join-box input { width: 105px; padding: 8px; border-radius: 10px; text-align: center; border: 1px solid var(--border); background: #070c1c; color: var(--text); font-size: 14px; font-weight: 800; }
     .status-bar { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 700; }
-    .code-chip { padding: 3px 8px; border-radius: 8px; background: rgba(0,245,212,0.16); border: 1px solid var(--cyan); color: var(--cyan); font-weight: 900; letter-spacing: 1px; }
+    .code-chip { padding: 3px 9px; border-radius: 8px; background: rgba(0,245,212,0.16); border: 1px solid var(--cyan); color: var(--cyan); font-weight: 900; letter-spacing: 1px; }
     .seats-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; font-size: 11px; font-weight: 700; }
     .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); }
     .seat-chip.turn { border-color: var(--gold); color: var(--gold); }
-    .oval-table { width: 100%; min-height: 310px; border-radius: 180px / 170px; background: radial-gradient(circle at 50% 45%, #166c50 0%, #0c4432 68%, #07281d 100%); border: 5px solid #2c1c12; padding: 18px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px; }
-    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 58px; }
-    .card { min-width: 44px; height: 62px; border-radius: 8px; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; padding: 4px; font-weight: 900; font-size: 12px; cursor: pointer; }
+    .oval-table { width: 100%; min-height: 320px; border-radius: 180px / 170px; background: radial-gradient(circle at 50% 45%, #166c50 0%, #0c4432 68%, #07281d 100%); border: 5px solid #2c1c12; padding: 18px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px; }
+    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 62px; }
+    .card { min-width: 46px; height: 64px; border-radius: 9px; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; padding: 4px; font-weight: 900; font-size: 13px; cursor: pointer; }
     .card.red { color: #dc2626; }
     .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 270px; margin: 0 auto; }
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 32px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); color: var(--cyan); cursor: pointer; }
@@ -66,7 +66,8 @@
     .checker.brown { background: #261910; }
     .muted { color: var(--muted); font-size: 11px; }
     .hidden { display: none !important; }
-    .row-center { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .row-center { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+    .hint-box { color: #fca5a5; font-size: 12px; text-align: center; min-height: 18px; }
   </style>
 </head>
 <body>
@@ -83,18 +84,18 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی</strong>
-          <span class="muted" style="color:#6ee7b7;">آماده بازی (بدون خطا)</span>
+          <span class="muted" style="color:#6ee7b7;">کد ۲ رقمی • رندر کامل</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
 
       <div class="glass join-box">
         <div>
-          <div style="font-size:12px;font-weight:800;">ورود سریع به اتاق ذخیره شده</div>
-          <div class="muted">کد ۳ رقمی اتاق قبلی یا ساخته‌شده</div>
+          <div style="font-size:12px;font-weight:800;">ورود به اتاق</div>
+          <div class="muted">کد ۲ رقمی (۱۰ تا ۹۹) وارد کنید</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input id="joinCodeInput" type="tel" maxlength="4" placeholder="100-999" />
+          <input id="joinCodeInput" type="tel" maxlength="2" placeholder="10-99" />
           <button id="joinCodeBtn" type="button" class="btn btn-cyan">ورود</button>
         </div>
       </div>
@@ -117,6 +118,7 @@
       </div>
       <div id="seatsStrip" class="glass seats-strip"></div>
       <div id="stage"></div>
+      <div id="hintBox" class="hint-box"></div>
     </div>
   </div>
 
@@ -132,6 +134,8 @@
       { id: "chess", title: "شطرنج", capText: "۲ نفره", icon: "♟️" },
       { id: "guess", title: "حدس عدد", capText: "۱ نفره", icon: "🔢" },
     ];
+    const RPS_FA = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
+    const WHITE_PIECES = new Set(["♖","♘","♗","♕","♔","♙"]);
 
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
@@ -154,6 +158,24 @@
       localStorage.setItem("dooz_rooms", JSON.stringify(rooms));
     }
 
+    function newTwoDigitCode() {
+      for (let i = 0; i < 60; i++) {
+        const c = String(Math.floor(10 + Math.random() * 90));
+        if (!rooms[c]) return c;
+      }
+      return String(10 + (Date.now() % 90));
+    }
+
+    function normCode(raw) {
+      const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
+      const out = String(raw || "").replace(/[۰-۹٠-٩]/g, ch => String(fa.indexOf(ch) % 10)).trim();
+      return /^\d{2}$/.test(out) ? out : null;
+    }
+
+    function setHint(msg = "") {
+      document.getElementById("hintBox").textContent = msg;
+    }
+
     function newDeck(jokers = false) {
       const suits = ["♠", "♥", "♦", "♣"];
       const ranks = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
@@ -170,6 +192,7 @@
     function bjTotal(hand) {
       let t = 0, aces = 0;
       for (const c of hand) {
+        if (c.startsWith("🃏")) continue;
         const r = c.slice(0, -1);
         if (r === "A") { t += 11; aces++; }
         else if (["K","Q","J"].includes(r)) t += 10;
@@ -186,7 +209,7 @@
         return { deck: d, me: [d.pop(), d.pop()], bot: [d.pop(), d.pop()], stood: false };
       }
       if (type === "rps") return { pick: null, botPick: null };
-      if (type === "guess") return { secret: Math.floor(Math.random() * 50) + 1, tries: 0, hint: "عددی بین ۱ تا ۵۰ وارد کنید" };
+      if (type === "guess") return { secret: Math.floor(Math.random() * 50) + 1, tries: 0, maxTries: 6, hint: "عددی بین ۱ تا ۵۰ وارد کنید" };
       if (type === "hokm" || type === "shelem") {
         const d = newDeck(type === "shelem");
         return {
@@ -206,7 +229,7 @@
         const pts = Array(24).fill(0);
         pts[23]=2; pts[12]=5; pts[7]=3; pts[5]=5;
         pts[0]=-2; pts[11]=-5; pts[16]=-3; pts[18]=-5;
-        return { pts, dice: [0,0], moves: [], sel: null };
+        return { pts, dice: [0,0], moves: [], sel: null, borne: 0 };
       }
       if (type === "chess") {
         return {
@@ -227,13 +250,11 @@
     }
 
     function startGame(type, existingCode = null) {
-      let code = existingCode;
-      if (!code) {
-        code = String(Math.floor(100 + Math.random() * 900));
-        rooms[code] = { type, created: Date.now() };
-        saveRooms();
-      }
+      const code = existingCode || newTwoDigitCode();
+      rooms[code] = { type, created: Date.now() };
+      saveRooms();
       current = { code, type, ended: false, result: "", state: makeGameState(type) };
+      setHint("");
       document.getElementById("joinCodeInput").value = code;
       document.getElementById("lobbyView").classList.add("hidden");
       document.getElementById("gameView").classList.remove("hidden");
@@ -246,6 +267,24 @@
       return b.every(Boolean) ? "draw" : null;
     }
 
+    function pickDoozAI(b) {
+      const empty = b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+      if (!empty.length) return null;
+      for (const mark of ["O", "X"]) {
+        for (const i of empty) {
+          b[i] = mark;
+          const win = checkDoozWin(b) === mark;
+          b[i] = "";
+          if (win) return i;
+        }
+      }
+      return b[4] === "" ? 4 : empty[Math.floor(Math.random() * empty.length)];
+    }
+
+    function cardClass(c) {
+      return (c.includes("♥") || c.includes("♦") || c === "🃏JR") ? "card red" : "card";
+    }
+
     function renderGame() {
       const g = current;
       if (!g) return;
@@ -254,7 +293,7 @@
       document.getElementById("roomCodeBadge").textContent = g.code;
       document.getElementById("resultText").textContent = g.result;
       document.getElementById("seatsStrip").innerHTML =
-        `<span class="seat-chip turn">${USER_NAME}</span><span class="seat-chip">ربات</span>`;
+        `<span class="seat-chip ${!g.ended ? "turn" : ""}">${USER_NAME}</span><span class="seat-chip">ربات</span>`;
 
       const stage = document.getElementById("stage");
       const st = g.state;
@@ -267,8 +306,8 @@
         const mySum = bjTotal(st.me), botSum = bjTotal(st.bot);
         stage.innerHTML = `<div class="oval-table">
           <div class="muted">دیلر: ${st.stood ? `${st.bot.join(" ")} (${botSum})` : `${st.bot[0]} 🂠`}</div>
-          <div class="cards-row">${st.me.map(c => `<div class="card ${c.includes("♥")||c.includes("♦")?"red":""}">${c}</div>`).join("")}</div>
-          <div class="muted">شما: ${mySum}</div>
+          <div class="cards-row">${st.me.map(c => `<div class="${cardClass(c)}">${c}</div>`).join("")}</div>
+          <div class="muted">جمع شما: ${mySum}</div>
           <div class="row-center">
             <button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button>
             <button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button>
@@ -281,33 +320,38 @@
             <button class="btn btn-cyan" onclick="rpsAct('paper')">✋ کاغذ</button>
             <button class="btn btn-cyan" onclick="rpsAct('scissors')">✌️ قیچی</button>
           </div>
-          ${st.pick ? `<div class="muted" style="margin-top:10px;">انتخاب شما: ${st.pick} | ربات: ${st.botPick}</div>` : ""}
+          ${st.pick ? `<div class="muted" style="margin-top:12px;">شما: ${RPS_FA[st.pick]} | ربات: ${RPS_FA[st.botPick]}</div>` : ""}
         </div>`;
       } else if (g.type === "guess") {
         stage.innerHTML = `<div class="glass" style="padding:18px;text-align:center;">
-          <div class="muted" style="margin-bottom:10px;">${st.hint} (تلاش: ${st.tries})</div>
+          <div class="muted" style="margin-bottom:10px;">${st.hint} (تلاش: ${st.tries}/${st.maxTries})</div>
           <div class="row-center">
             <input id="gInp" type="number" min="1" max="50" style="width:110px;padding:8px;border-radius:10px;border:1px solid var(--border);background:#070c1c;color:#fff;text-align:center;" />
             <button class="btn btn-cyan" onclick="guessAct()">حدس</button>
           </div>
         </div>`;
       } else if (g.type === "hokm" || g.type === "shelem") {
+        const isBid = g.type === "shelem" && st.phase === "bid";
         stage.innerHTML = `<div class="oval-table">
-          <div class="muted">حکم: ${st.trump || "-"} | امتیاز: ${st.score}</div>
+          <div class="muted">مرحله: ${isBid ? `پیشنهاد (${st.bid})` : `حکم: ${st.trump || "-"}`} | امتیاز: ${st.score}</div>
           <div class="row-center">
-            ${["♠","♥","♦","♣"].map(s => `<button class="btn btn-cyan" onclick="setTrump('${s}')">حکم ${s}</button>`).join("")}
+            ${isBid
+              ? `<button class="btn btn-ok" onclick="shelemBid(130)">خواندن ۱۳۰</button><button class="btn btn-cyan" onclick="shelemBid(160)">خواندن ۱۶۰</button><button class="btn" onclick="shelemPass()">پاس</button>`
+              : ["♠","♥","♦","♣"].map(s => `<button class="btn btn-cyan" onclick="setTrump('${s}')">حکم ${s}</button>`).join("")
+            }
           </div>
-          <div class="cards-row">${st.hand.map((c, i) => `<div class="card ${c.includes("♥")||c.includes("♦")?"red":""}" onclick="playCard(${i})">${c}</div>`).join("")}</div>
+          <div class="cards-row">${st.hand.map((c, i) => `<div class="${cardClass(c)}" onclick="playCard(${i})">${c}</div>`).join("")}</div>
         </div>`;
       } else if (g.type === "poker") {
         stage.innerHTML = `<div class="oval-table">
           <div class="pill">پات: ${st.pot}</div>
-          <div class="cards-row">${st.comm.map(c => `<div class="card ${c.includes("♥")||c.includes("♦")?"red":""}">${c}</div>`).join("")}</div>
+          <div class="cards-row">${st.comm.map(c => `<div class="${cardClass(c)}">${c}</div>`).join("")}</div>
           <div class="muted">دست شما:</div>
-          <div class="cards-row">${st.hand.map(c => `<div class="card ${c.includes("♥")||c.includes("♦")?"red":""}">${c}</div>`).join("")}</div>
+          <div class="cards-row">${st.hand.map(c => `<div class="${cardClass(c)}">${c}</div>`).join("")}</div>
           <div class="row-center">
             <button class="btn btn-ok" onclick="pokerAct('call')">کال</button>
             <button class="btn btn-cyan" onclick="pokerAct('raise')">ریز +۲۰۰</button>
+            <button class="btn btn-pink" onclick="pokerAct('allin')">آل-این</button>
             <button class="btn btn-err" onclick="pokerAct('fold')">فولد</button>
           </div>
         </div>`;
@@ -318,7 +362,7 @@
         stage.innerHTML = `<div class="glass" style="padding:10px;">
           <div class="row-center" style="margin-bottom:8px;">
             <button class="btn btn-cyan" onclick="bgRoll()">🎲 تاس</button>
-            <span class="muted">تاس: ${st.dice.join(" - ")} | حرکت: ${st.moves.join(",")}</span>
+            <span class="muted">تاس: ${st.dice.join(" - ")} | حرکت: ${st.moves.join(",") || "—"} | بیرون: ${st.borne}</span>
           </div>
           <div class="bg-board">
             <div class="bg-row">${st.pts.slice(12,24).reverse().map((v,i)=>cell(v,23-i)).join("")}</div>
@@ -331,7 +375,7 @@
           const sel = st.sel && st.sel[0]===r && st.sel[1]===c ? "sel" : "";
           html += `<div class="chess-sq ${(r+c)%2===0?"l":"d"} ${sel}" onclick="chessClick(${r},${c})">${st.board[r][c]}</div>`;
         }
-        stage.innerHTML = html + `</div></div>`;
+        stage.innerHTML = html + `</div><div class="row-center" style="margin-top:8px;"><button class="btn btn-err" onclick="chessResign()">🏳️ تسلیم</button></div></div>`;
       }
     }
 
@@ -341,8 +385,8 @@
       st.board[i] = "X";
       let w = checkDoozWin(st.board);
       if (!w) {
-        const empty = st.board.map((v, idx) => v ? -1 : idx).filter(x => x >= 0);
-        if (empty.length) st.board[empty[Math.floor(Math.random()*empty.length)]] = "O";
+        const ai = pickDoozAI(st.board);
+        if (ai !== null) st.board[ai] = "O";
         w = checkDoozWin(st.board);
       }
       if (w === "X") { current.ended = true; current.result = "🏆 شما بردید!"; syncChips(250); }
@@ -356,7 +400,7 @@
       if (current.ended) return;
       if (act === "hit") {
         st.me.push(st.deck.pop() || "A♠");
-        if (bjTotal(st.me) > 21) { current.ended = true; current.result = "💥 بالای ۲۱ رفتید!"; }
+        if (bjTotal(st.me) > 21) { st.stood = true; current.ended = true; current.result = "💥 بالای ۲۱ رفتید!"; }
       } else {
         st.stood = true;
         while (bjTotal(st.bot) < 17) st.bot.push(st.deck.pop() || "5♣");
@@ -382,21 +426,32 @@
 
     window.guessAct = () => {
       const st = current.state;
+      if (current.ended) return;
       const val = Number(document.getElementById("gInp")?.value);
-      if (!val) return;
+      if (!val || val < 1 || val > 50) return setHint("عددی بین ۱ تا ۵۰ وارد کنید.");
+      setHint("");
       st.tries++;
       if (val === st.secret) { current.ended = true; st.hint = "آفرین!"; current.result = `🎉 درست در ${st.tries} تلاش!`; syncChips(200); }
+      else if (st.tries >= st.maxTries) { current.ended = true; st.hint = "تمام شد!"; current.result = `⌛ باختید! عدد ${st.secret} بود.`; }
       else st.hint = val < st.secret ? "بزرگ‌تر است ⬆️" : "کوچک‌تر است ⬇️";
       renderGame();
     };
 
-    window.setTrump = (s) => { current.state.trump = s; renderGame(); };
+    window.shelemBid = (v) => { current.state.bid = v; current.state.phase = "trump"; renderGame(); };
+    window.shelemPass = () => { current.state.phase = "trump"; renderGame(); };
+    window.setTrump = (s) => { current.state.trump = s; current.state.phase = "play"; renderGame(); };
     window.playCard = (i) => {
       const st = current.state;
-      if (!st.hand.length) return;
-      st.hand.splice(i, 1);
-      st.score += 15;
-      if (!st.hand.length) { current.ended = true; current.result = `🏆 دست تمام شد! امتیاز: ${st.score}`; syncChips(200); }
+      if (current.ended || !st.hand.length) return;
+      const card = st.hand.splice(i, 1)[0];
+      const bonus = (st.trump && card.endsWith(st.trump)) ? 25 : 15;
+      st.score += bonus;
+      if (!st.hand.length) {
+        current.ended = true;
+        const ok = current.type === "hokm" ? st.score >= 100 : st.score >= st.bid;
+        current.result = ok ? `🏆 بردید! امتیاز: ${st.score}` : `💥 امتیاز کم شد (${st.score})`;
+        if (ok) syncChips(250);
+      }
       renderGame();
     };
 
@@ -405,6 +460,7 @@
       if (current.ended) return;
       if (act === "fold") { current.ended = true; current.result = "🏳️ فولد کردید"; }
       else if (act === "raise") { st.pot += 200; syncChips(-200); }
+      else if (act === "allin") { st.pot += chips; syncChips(-chips); current.ended = true; current.result = `🔥 آل-این! پات ${st.pot}`; syncChips(st.pot); }
       else if (st.comm.length < 5) st.comm.push(st.deck.pop() || "K♥");
       else { current.ended = true; current.result = `🏆 پات ${st.pot} به شما رسید!`; syncChips(st.pot); }
       renderGame();
@@ -413,17 +469,20 @@
     window.bgRoll = () => {
       const d1 = Math.floor(Math.random()*6)+1, d2 = Math.floor(Math.random()*6)+1;
       current.state.dice = [d1, d2];
-      current.state.moves = [d1, d2];
+      current.state.moves = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
       renderGame();
     };
     window.bgClick = (i) => {
       const st = current.state;
+      if (current.ended) return;
       if (st.sel === null) { if (st.pts[i] > 0) st.sel = i; }
       else {
         const dist = Math.abs(i - st.sel);
         if (st.moves.includes(dist) && st.pts[i] >= 0) {
           st.pts[st.sel]--; st.pts[i]++;
           st.moves.splice(st.moves.indexOf(dist), 1);
+          if (i === 0) st.borne++;
+          if (st.borne >= 15) { current.ended = true; current.result = "🏆 تخته را بردید!"; syncChips(300); }
         }
         st.sel = null;
       }
@@ -432,12 +491,24 @@
 
     window.chessClick = (r, c) => {
       const st = current.state;
-      if (!st.sel) { if (st.board[r][c]) st.sel = [r, c]; }
+      if (current.ended) return;
+      if (!st.sel) { if (WHITE_PIECES.has(st.board[r][c])) st.sel = [r, c]; }
       else {
         const [sr, sc] = st.sel;
-        if (!(sr === r && sc === c)) { st.board[r][c] = st.board[sr][sc]; st.board[sr][sc] = ""; }
+        if (!(sr === r && sc === c)) {
+          const target = st.board[r][c];
+          st.board[r][c] = st.board[sr][sc];
+          st.board[sr][sc] = "";
+          if (target === "♚") { current.ended = true; current.result = "🏆 شاه حریف زده شد؛ بردید!"; syncChips(300); }
+        }
         st.sel = null;
       }
+      renderGame();
+    };
+    window.chessResign = () => {
+      if (!current || current.ended) return;
+      current.ended = true;
+      current.result = "🏳️ تسلیم شدید.";
       renderGame();
     };
 
@@ -452,13 +523,16 @@
     `).join("");
 
     document.getElementById("joinCodeBtn").onclick = () => {
-      const code = (document.getElementById("joinCodeInput").value || "").trim();
+      const code = normCode(document.getElementById("joinCodeInput").value);
+      if (!code) return setHint("کد اتاق باید دقیقاً ۲ رقم (۱۰ تا ۹۹) باشد.");
+      setHint("");
       if (rooms[code]) startGame(rooms[code].type, code);
-      else startGame("dooz", code || null);
+      else startGame("dooz", code);
     };
     document.getElementById("rematchBtn").onclick = () => { if (current) startGame(current.type, current.code); };
     document.getElementById("leaveBtn").onclick = () => {
       current = null;
+      setHint("");
       document.getElementById("gameView").classList.add("hidden");
       document.getElementById("lobbyView").classList.remove("hidden");
     };
