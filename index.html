@@ -56,14 +56,26 @@
     .net-chip { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; border: 1px solid rgba(255,255,255,0.2); color: var(--muted); }
     .net-chip.online { border-color: var(--ok); color: #6ee7b7; background: rgba(16,185,129,0.14); }
     .seats-strip { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; font-size: 11px; font-weight: 700; align-items: center; }
-    .seat-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); cursor: pointer; }
-    .seat-chip.turn { border-color: var(--gold); color: var(--gold); background: rgba(255,209,102,0.14); }
+    .seat-chip {
+      padding: 5px 10px; border-radius: 12px;
+      border: 1px solid rgba(0, 245, 212, 0.34);
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(0,245,212,0.08));
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      cursor: pointer; user-select: none;
+    }
+    .seat-chip.turn { border-color: var(--gold); color: var(--gold); background: rgba(255,209,102,0.16); }
     .seat-chip.role { border-color: var(--cyan); color: var(--cyan); }
-    .seat-chip.selected-swap { border-color: #ff2a85; color: #ff9ec7; background: rgba(255,42,133,0.22); }
+    .seat-chip.selected-swap { border-color: #ff2a85; color: #ff9ec7; background: rgba(255,42,133,0.24); box-shadow: 0 0 12px rgba(255,42,133,0.35); }
     .setup-panel { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .setup-grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .setup-seat-card { padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
-    .setup-seat-card.picked { border-color: var(--pink); background: rgba(255,42,133,0.18); }
+    .setup-seat-card {
+      padding: 9px 10px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04));
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    }
+    .setup-seat-card.picked { border-color: var(--pink); background: rgba(255,42,133,0.2); }
     .setup-seat-card.team-a { box-shadow: inset 0 0 0 1px rgba(0,245,212,0.35); }
     .setup-seat-card.team-b { box-shadow: inset 0 0 0 1px rgba(255,209,102,0.35); }
     .stage-locked { pointer-events: none; filter: saturate(0.75) brightness(0.88); }
@@ -344,6 +356,11 @@
         const out = String(raw || "").replace(/[۰-۹٠-٩]/g, ch => String(fa.indexOf(ch) % 10)).trim();
         return /^\d{2}$/.test(out) ? out : null;
       }
+      function isHostAuthority() {
+        if (!current) return false;
+        if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) return false;
+        return Boolean(RoomSync.isHost || current.mySeat === 0);
+      }
       function hasHumanOpponent() {
         if (!current) return false;
         const hasOpenGuest = Array.from(RoomSync.guestConns.values()).some(g => g && g.conn && g.conn.open);
@@ -363,16 +380,19 @@
         if (seatIdx === 0) return true;
         return Array.from(RoomSync.guestConns.values()).some(g => g && g.conn && g.conn.open && g.seatIndex === seatIdx);
       }
-      function shouldHokmBotPlaySeat(seatIdx) {
-        if (!current || current.type !== "hokm") return false;
-        if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) return false;
+      function shouldBotPlaySeat(seatIdx) {
+        if (!current || !current.started || current.ended) return false;
+        if (!isHostAuthority()) return false;
         if (isConnectedHumanSeat(seatIdx)) return false;
         return true;
       }
+      function shouldHokmBotPlaySeat(seatIdx) {
+        if (!current || current.type !== "hokm") return false;
+        return shouldBotPlaySeat(seatIdx);
+      }
       function canHostRunHokmCollect() {
         if (!current || current.type !== "hokm") return false;
-        if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) return false;
-        return true;
+        return isHostAuthority();
       }
       function scheduleHokmBot(delay = 480) {
         if (hokmBotTimer) { clearTimeout(hokmBotTimer); hokmBotTimer = null; }
@@ -428,7 +448,7 @@
               this.isHost = true; this.setStatus("آنلاین (میزبان — ربات آماده)", true);
               if (current && current.code === code) {
                 current.mySeat = 0;
-                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                current.seats = this.buildLiveSeats(current.cap, current.seats, current.type, current.started);
                 renderGame();
                 if (current.type === "poker" && current.started) schedulePokerBotIfNeeded();
                 if (current.type === "hokm" && current.started) scheduleHokmBot(450);
@@ -441,26 +461,41 @@
             });
           } catch (_) { this.setStatus("آفلاین (حالت ربات فعال)", false); }
         },
-        buildLiveSeats(cap, prevSeats = null) {
-          const seats = Array.isArray(prevSeats) && prevSeats.length === cap ? [...prevSeats] : buildEmptySeats(cap);
-          if (seats[0] === "صندلی خالی") seats[0] = USER_NAME;
-          const humanNames = new Set([USER_NAME]);
-          const orderMap = { 2: [1], 3: [1, 2], 4: [2, 1, 3] };
-          const preferredOrder = orderMap[cap] || Array.from({ length: cap - 1 }, (_, i) => i + 1);
+        buildLiveSeats(cap, prevSeats = null, gameType = null, isStarted = false) {
+          const humans = [USER_NAME];
           for (const g of this.guestConns.values()) {
-            const gName = g.name || "بازیکن";
-            humanNames.add(gName);
-            if (seats.includes(gName)) continue;
-            let target = preferredOrder.find(idx => seats[idx] === "صندلی خالی");
-            if (target === undefined) target = preferredOrder.find(idx => isBotSeatName(seats[idx]));
-            if (target === undefined) target = g.seatIndex;
-            g.seatIndex = target;
-            seats[target] = gName;
+            const gName = (g && g.name) ? String(g.name).slice(0, 32) : "بازیکن";
+            if (!humans.includes(gName)) humans.push(gName);
           }
-          for (let i = 0; i < cap; i++) {
-            if (i !== 0 && seats[i] !== "صندلی خالی" && !humanNames.has(seats[i]) && !isBotSeatName(seats[i])) {
-              seats[i] = "bot";
+          const seats = Array.from({ length: cap }, () => "bot");
+          if (cap === 4 && CARD_SEAT_GAMES.has(gameType || current?.type)) {
+            if (humans.length === 1) {
+              seats[0] = humans[0];
+            } else if (humans.length === 2) {
+              // ۲ انسان در ورق ۴ نفره: نفر اول صندلی ۱ (تیم ۱)، نفر دوم صندلی ۳ (تیم ۱ - یار هم)، صندلی ۲ و ۴ ربات
+              seats[0] = humans[0];
+              seats[2] = humans[1];
+            } else {
+              // ۳ یا ۴ انسان: به ترتیب ورود در صندلی ۱، ۲، ۳، ۴
+              humans.slice(0, 4).forEach((h, i) => { seats[i] = h; });
             }
+          } else {
+            humans.slice(0, cap).forEach((h, i) => { seats[i] = h; });
+          }
+          // اگر قبلاً چیدمان دستی روی صندلی‌ها انجام شده و همه انسان‌های فعلی در آن حضور دارند، همان چیدمان حفظ شود
+          if (Array.isArray(prevSeats) && prevSeats.length === cap && humans.every(h => prevSeats.includes(h))) {
+            const preserved = prevSeats.map(s => (!s || s === "صندلی خالی") ? "bot" : s);
+            const guestEntries = Array.from(this.guestConns.values());
+            for (const g of guestEntries) {
+              const idx = preserved.indexOf(g.name);
+              if (idx >= 0) g.seatIndex = idx;
+            }
+            return preserved;
+          }
+          const guestEntries = Array.from(this.guestConns.values());
+          for (const g of guestEntries) {
+            const idx = seats.indexOf(g.name);
+            if (idx >= 0) g.seatIndex = idx;
           }
           return seats;
         },
@@ -470,9 +505,7 @@
             const usedSeats = new Set([0, ...Array.from(this.guestConns.values()).map(x => x.seatIndex)]);
             const orderMap = { 2: [1], 3: [1, 2], 4: [2, 1, 3] };
             const preferredOrder = orderMap[current.cap] || Array.from({ length: current.cap - 1 }, (_, i) => i + 1);
-            let seatIndex = preferredOrder.find(i => !usedSeats.has(i) && current.seats[i] === "صندلی خالی");
-            if (seatIndex === undefined) seatIndex = preferredOrder.find(i => !usedSeats.has(i) && isBotSeatName(current.seats[i]));
-            if (seatIndex === undefined) seatIndex = preferredOrder.find(i => !usedSeats.has(i));
+            let seatIndex = preferredOrder.find(i => !usedSeats.has(i));
             if (seatIndex === undefined) { conn.send({ event: "room_full", code }); setTimeout(() => conn.close(), 250); return; }
             const entry = { conn, uid: conn.peer, name: "بازیکن", seatIndex };
             this.guestConns.set(conn.peer, entry);
@@ -480,7 +513,7 @@
               if (!msg || normCode(msg.code) !== code) return;
               if (msg.event === "join_room" && msg.name) {
                 entry.name = String(msg.name).slice(0, 32);
-                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                current.seats = this.buildLiveSeats(current.cap, null, current.type, current.started);
                 const actualSeat = current.seats.indexOf(entry.name);
                 if (actualSeat >= 0) entry.seatIndex = actualSeat;
                 if (current.type === "rps" && current.state.stats) {
@@ -492,26 +525,37 @@
                 this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
                 renderGame();
                 if (current.type === "hokm" && current.started) scheduleHokmBot(450);
+              } else if (msg.event === "swap_seats_req") {
+                const { a, b } = msg.payload || {};
+                if (typeof a === "number" && typeof b === "number" && a !== b && a >= 0 && b >= 0 && a < current.cap && b < current.cap && !current.started) {
+                  const tmp = current.seats[a];
+                  current.seats[a] = current.seats[b];
+                  current.seats[b] = tmp;
+                  for (const g of this.guestConns.values()) {
+                    const idx = current.seats.indexOf(g.name);
+                    if (idx >= 0) g.seatIndex = idx;
+                  }
+                  const myIdx = current.seats.indexOf(USER_NAME);
+                  if (myIdx >= 0) current.mySeat = myIdx;
+                  this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+                  renderGame();
+                }
               } else if (msg.event === "game_action") {
                 handleRemoteRoomEvent({ ...msg, event: "room_state", seats: current.seats });
                 this.broadcast({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
               }
             });
             conn.on("close", () => {
-              const disconnectedSeat = entry.seatIndex;
               this.guestConns.delete(conn.peer);
               if (current && current.code === code) {
-                if (typeof disconnectedSeat === "number" && disconnectedSeat !== 0) {
-                  current.seats[disconnectedSeat] = "bot";
-                }
-                current.seats = this.buildLiveSeats(current.cap, current.seats);
+                current.seats = this.buildLiveSeats(current.cap, null, current.type, current.started);
                 this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
                 renderGame();
                 if (current.type === "poker" && current.started) schedulePokerBotIfNeeded();
                 if (current.type === "hokm" && current.started) scheduleHokmBot(450);
               }
             });
-            current.seats = this.buildLiveSeats(current.cap, current.seats);
+            current.seats = this.buildLiveSeats(current.cap, current.seats, current.type, current.started);
             conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex, seats: current.seats, started: current.started });
             conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
             this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
@@ -570,7 +614,7 @@
         if (!current || !msg || normCode(msg.code) !== current.code) return;
         if (msg.event === "room_full") { setHint("ظرفیت این اتاق تکمیل است."); return; }
         if (msg.event === "room_seats" && Array.isArray(msg.seats)) {
-          current.seats = msg.seats;
+          current.seats = msg.seats.map(s => (!s || s === "صندلی خالی") ? "bot" : s);
           const myIdx = current.seats.indexOf(USER_NAME);
           if (myIdx >= 0) current.mySeat = myIdx;
           if (typeof msg.started === "boolean") current.started = msg.started;
@@ -579,7 +623,7 @@
         if (msg.event === "room_meta") {
           if (typeof msg.seatIndex === "number") current.mySeat = msg.seatIndex;
           if (Array.isArray(msg.seats)) {
-            current.seats = msg.seats;
+            current.seats = msg.seats.map(s => (!s || s === "صندلی خالی") ? "bot" : s);
             const myIdx = current.seats.indexOf(USER_NAME);
             if (myIdx >= 0) current.mySeat = myIdx;
           }
@@ -590,7 +634,7 @@
         }
         if (msg.event === "room_state" && msg.state) {
           if (Array.isArray(msg.seats)) {
-            current.seats = msg.seats.slice(0, current.cap);
+            current.seats = msg.seats.slice(0, current.cap).map(s => (!s || s === "صندلی خالی") ? "bot" : s);
             const myIdx = current.seats.indexOf(USER_NAME);
             if (myIdx >= 0) current.mySeat = myIdx;
           }
@@ -634,6 +678,9 @@
             } else {
               scheduleHokmBot(450);
             }
+          }
+          if (current.type === "poker" && current.started && !current.ended && isHostAuthority()) {
+            schedulePokerBotIfNeeded();
           }
         }
       }
@@ -982,7 +1029,7 @@
           ended: false, result: "",
           state: makeGameState(resolvedType, cap, initialSeats)
         };
-        setHint(CARD_SEAT_GAMES.has(resolvedType) && cap >= 2 ? "صندلی‌ها را در صورت نیاز جابه‌جا کنید و «شروع بازی» را لمس کنید." : "«شروع بازی» را لمس کنید.");
+        setHint(CARD_SEAT_GAMES.has(resolvedType) && cap >= 2 ? "صندلی‌ها را در صورت نیاز جابه‌جا کنید؛ شروع بازی فقط با میزبان است." : "شروع بازی فقط با میزبان است.");
         const inp = document.getElementById("joinCodeInput"); if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden"); document.getElementById("gameView").classList.remove("hidden");
         renderGame();
@@ -995,13 +1042,22 @@
         if (!current || current.started || !CARD_SEAT_GAMES.has(current.type) || current.cap < 2) return;
         if (swapPickIdx === null) { swapPickIdx = idx; renderGame(); return; }
         if (swapPickIdx === idx) { swapPickIdx = null; renderGame(); return; }
-        const tmp = current.seats[swapPickIdx];
-        current.seats[swapPickIdx] = current.seats[idx];
-        current.seats[idx] = tmp;
+        const a = swapPickIdx, b = idx;
+        swapPickIdx = null;
+        if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) {
+          RoomSync.hostConn.send({ event: "swap_seats_req", code: current.code, payload: { a, b } });
+          return;
+        }
+        const tmp = current.seats[a];
+        current.seats[a] = current.seats[b];
+        current.seats[b] = tmp;
+        for (const g of RoomSync.guestConns.values()) {
+          const gIdx = current.seats.indexOf(g.name);
+          if (gIdx >= 0) g.seatIndex = gIdx;
+        }
         const myIdx = current.seats.indexOf(USER_NAME);
         if (myIdx >= 0) current.mySeat = myIdx;
-        swapPickIdx = null;
-        pushRoomAction("swap_seats", {});
+        RoomSync.broadcast({ event: "room_seats", code: current.code, seats: current.seats, started: current.started });
         renderGame();
       };
 
@@ -1009,27 +1065,29 @@
         if (!current || current.started) return;
         current.seats = ensureFilledSeats(current.cap, current.seats);
         swapPickIdx = null;
-        pushRoomAction("fill_bots", {});
+        RoomSync.broadcast({ event: "room_seats", code: current.code, seats: current.seats, started: current.started });
         renderGame();
       };
 
       window.clearOtherSeats = () => {
         if (!current || current.started) return;
         for (let i = 0; i < current.cap; i++) {
-          if (i !== current.mySeat) current.seats[i] = "صندلی خالی";
+          if (i !== current.mySeat) current.seats[i] = "bot";
         }
         swapPickIdx = null;
-        pushRoomAction("clear_seats", {});
+        RoomSync.broadcast({ event: "room_seats", code: current.code, seats: current.seats, started: current.started });
         renderGame();
       };
 
       function beginMatchNow() {
-        if (!current) return;
+        if (!current || !isHostAuthority()) return;
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         clearHokmTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
-        current.seats = ensureFilledSeats(current.cap, current.seats);
+        current.seats = RoomSync.isHost
+          ? RoomSync.buildLiveSeats(current.cap, current.seats, current.type, true)
+          : ensureFilledSeats(current.cap, current.seats);
         const myIdx = current.seats.indexOf(USER_NAME);
         if (myIdx >= 0) current.mySeat = myIdx;
         current.started = true;
@@ -1046,13 +1104,15 @@
       function renderGame() {
         const g = current; if (!g) return;
         const meta = GAMES.find(x => x.id === g.type) || { title: g.type, caps: [2] };
+        const hostCanStart = isHostAuthority();
         document.getElementById("gameTitle").textContent = meta.title;
         document.getElementById("roomCodeBadge").textContent = g.code;
         document.getElementById("resultText").textContent = g.type === "hokm" ? "" : g.result;
         const startBtn = document.getElementById("startMatchBtn");
         const rematchBtn = document.getElementById("rematchBtn");
         if (startBtn) {
-          startBtn.textContent = g.started ? "در حال بازی" : "شروع بازی";
+          startBtn.textContent = g.started ? "در حال بازی" : (hostCanStart ? "شروع بازی" : "منتظر میزبان");
+          startBtn.disabled = !hostCanStart;
           startBtn.className = "btn btn-glass-start";
         }
         if (rematchBtn) {
@@ -1065,24 +1125,26 @@
         }
         const capButtons = meta.caps.length > 1 ? meta.caps.map(c => `<button class="btn ${g.cap===c?"btn-cyan":""}" style="padding:2px 7px;font-size:10px;" onclick="switchCap(${c})">${c} نفره</button>`).join("") : "";
         document.getElementById("seatsStrip").innerHTML = `${g.seats.map((n, i) => {
+          const label = (!n || n === "صندلی خالی") ? "bot" : n;
           const isTurn = g.started && !g.ended && g.state.turnIdx === i;
           const isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i;
           const meTag = g.mySeat === i ? " [شما]" : "";
           const swapCls = !g.started && CARD_SEAT_GAMES.has(g.type) && swapPickIdx === i ? "selected-swap" : "";
           const teamTag = g.cap === 4 ? (i % 2 === 0 ? " • تیم ۱" : " • تیم ۲") : "";
-          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""} ${swapCls}" onclick="seatSlotClick(${i})">${n}${meTag}${teamTag}${isHakem?" (حاکم)":""}</span>`;
+          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""} ${swapCls}" onclick="seatSlotClick(${i})">صندلی ${i + 1}: ${label}${meTag}${teamTag}${isHakem?" (حاکم)":""}</span>`;
         }).join("")}<span style="margin-right:auto;display:flex;gap:4px;">${capButtons}</span>`;
 
         const setupEl = document.getElementById("preStartSetup");
         if (!g.started && CARD_SEAT_GAMES.has(g.type) && g.cap >= 2) {
           setupEl.classList.remove("hidden");
           const cards = g.seats.map((name, i) => {
+            const label = (!name || name === "صندلی خالی") ? "bot" : name;
             const teamCls = g.cap === 4 ? (i % 2 === 0 ? "team-a" : "team-b") : "";
             const pickedCls = swapPickIdx === i ? "picked" : "";
             const sub = g.cap === 4 ? (i % 2 === 0 ? "تیم ۱ (یار هم)" : "تیم ۲ (یار هم)") : (i === 0 ? "صندلی اول" : "صندلی دوم");
-            return `<div class="setup-seat-card ${teamCls} ${pickedCls}" onclick="seatSlotClick(${i})"><strong>صندلی ${i + 1}: ${name}</strong><span class="muted">${sub}${g.mySeat===i?" • شما":""}</span></div>`;
+            return `<div class="setup-seat-card ${teamCls} ${pickedCls}" onclick="seatSlotClick(${i})"><strong>صندلی ${i + 1}: ${label}</strong><span class="muted">${sub}${g.mySeat===i?" • شما":""}</span></div>`;
           }).join("");
-          setupEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"><strong style="font-size:12px;">چیدمان صندلی‌ها قبل از شروع (برای جابه‌جایی ۲ صندلی را لمس کنید)</strong><div style="display:flex;gap:6px;"><button class="btn btn-cyan" style="padding:4px 8px;font-size:11px;" onclick="fillBotsInEmptySeats()">پر کردن خالی‌ها با bot</button><button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearOtherSeats()">خالی کردن بقیه</button></div></div><div class="setup-grid-4">${cards}</div>`;
+          setupEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"><strong style="font-size:12px;">جابه‌جایی دستی صندلی‌ها (هر ۴ نفر می‌توانند لمس کنند • شروع فقط با میزبان)</strong><div style="display:flex;gap:6px;"><button class="btn btn-cyan" style="padding:4px 8px;font-size:11px;" onclick="fillBotsInEmptySeats()">پر کردن خالی‌ها با bot</button><button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearOtherSeats()">ربات در بقیه</button></div></div><div class="setup-grid-4">${cards}</div>`;
         } else {
           setupEl.classList.add("hidden");
         }
@@ -1093,7 +1155,7 @@
         if (g.type === "dooz") {
           stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${st.board.map((v,i)=>`<button class="ttt-cell ${v==="X"?"x":v==="O"?"o":""}" onclick="doozMove(${i})">${v}</button>`).join("")}</div></div>`;
         } else if (g.type === "bj") {
-          const myHand = st.hands[0] || [];
+          const myHand = st.hands[g.mySeat] || st.hands[0] || [];
           stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
         } else if (g.type === "rps") {
           const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
@@ -1114,7 +1176,7 @@
                 ${pokerCardHtml(c, false, "compact")}
               </div>
             `).join("");
-            stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">قرعه‌کشی حاکم اول توسط دیلر</div><div class="muted">بالاترین کارت حاکم می‌شود: ${g.seats[st.drawnWinner]}</div></div><div class="dealer-draw-grid">${slots}</div><div class="row-center"><button class="btn btn-ok" onclick="hokmConfirmDraw()">🃏 پخش ۵ کارت و انتخاب حکم</button></div></div>`;
+            stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">قرعه‌کشی حاکم اول توسط دیلر</div><div class="muted">بالاترین کارت حاکم می‌شود: ${g.seats[st.drawnWinner]}</div></div><div class="dealer-draw-grid">${slots}</div><div class="row-center"><button class="btn btn-ok" ${!hostCanStart?"disabled":""} onclick="hokmConfirmDraw()">🃏 پخش ۵ کارت و انتخاب حکم</button></div></div>`;
           } else {
             const mySeat = g.mySeat, myTeam = teamOf(mySeat, g.cap), oppTeam = 1 - myTeam, myHand = st.hands[mySeat] || [];
             const needTrump = st.phase === "trump" && st.hakemIdx === mySeat;
@@ -1264,7 +1326,7 @@
 
       /* حکم */
       window.hokmConfirmDraw = () => {
-        if (!current || !current.started || current.type !== "hokm" || current.state.phase !== "draw_hakem") return;
+        if (!current || !current.started || current.type !== "hokm" || current.state.phase !== "draw_hakem" || !isHostAuthority()) return;
         const st = current.state, hakemIdx = st.drawnWinner ?? 0;
         const nextSt = initHokmHand(current.cap, hakemIdx, st.teamPoints || [0, 0], true);
         current.state = nextSt;
@@ -1320,7 +1382,6 @@
         let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, false);
         for (const x of st.table.slice(1)) { const p = cardPower(x.card, st.leadSuit, st.trump, false); if (p > bestP) { best = x; bestP = p; } }
         const winTeam = teamOf(best.idx, current.cap);
-        const hadTrumpCut = Boolean(st.trump && st.leadSuit && st.leadSuit !== st.trump && st.table.some(x => x.card.endsWith(st.trump)));
         st.roundBanner = "";
         hokmCollectTimer = setTimeout(() => {
           hokmCollectTimer = null;
@@ -1409,23 +1470,24 @@
 
       /* شلم جوکر */
       function shelemBotBids() {
-        if (hasHumanOpponent()) return;
+        if (!isHostAuthority()) return;
         const st = current.state; let guard = 0;
-        while (st.phase === "bid" && st.bidTurn !== current.mySeat && guard++ < 16) {
+        while (st.phase === "bid" && shouldBotPlaySeat(st.bidTurn) && guard++ < 16) {
           const p = st.bidTurn;
           if (!st.passed[p]) { if (st.currentBid < 145 && Math.random() < 0.45) { st.currentBid += 5; st.highestBidder = p; } else st.passed[p] = true; }
           const active = [0,1,2,3].filter(i => !st.passed[i]);
           if (active.length === 1 && active[0] === st.highestBidder) return finalizeShelemBid();
           st.bidTurn = nextCounterClockwise(st.bidTurn, 4);
         }
-        if (st.phase === "bid" && st.passed[current.mySeat] && [0,1,2,3].every(i => st.passed[i])) { current.state = initShelemJokerHand(4, st.teamScores, 120, null); renderGame(); }
+        if (st.phase === "bid" && [0,1,2,3].every(i => st.passed[i])) { current.state = initShelemJokerHand(4, st.teamScores, 120, null); renderGame(); }
       }
       function finalizeShelemBid() {
         const st = current.state; st.hakemIdx = st.sarshelemBy ?? st.highestBidder;
         if (st.sarshelemBy !== null) { st.kittyVisible = true; st.phase = "trump"; st.turnIdx = st.hakemIdx; }
-        else { st.hands[st.hakemIdx] = sortHand([...st.hands[st.hakemIdx], ...st.kitty]); st.kittyVisible = true; st.phase = "kitty"; st.turnIdx = st.hakemIdx; if (!hasHumanOpponent() && st.hakemIdx !== current.mySeat) { st.hands[st.hakemIdx].splice(0, 6); st.phase = "trump"; } }
+        else { st.hands[st.hakemIdx] = sortHand([...st.hands[st.hakemIdx], ...st.kitty]); st.kittyVisible = true; st.phase = "kitty"; st.turnIdx = st.hakemIdx; if (shouldBotPlaySeat(st.hakemIdx)) { st.hands[st.hakemIdx].splice(0, 6); st.phase = "trump"; } }
+        pushRoomAction("shelem_bid_done", {});
         renderGame();
-        if (!hasHumanOpponent() && st.phase === "trump" && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 600);
+        if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 600);
       }
       window.shelemBidAction = (kind) => {
         const st = current.state; if (!current.started || st.phase !== "bid" || st.bidTurn !== current.mySeat) return;
@@ -1442,10 +1504,16 @@
       window.shelemConfirmDiscard = () => { const st = current.state; if (st.phase !== "kitty" || st.discardSel.length !== 6) return; const rem = new Set(st.discardSel); st.hands[current.mySeat] = st.hands[current.mySeat].filter((_, idx) => !rem.has(idx)); st.discardSel = []; st.phase = "trump"; st.turnIdx = current.mySeat; pushRoomAction("shelem_discard", {}); renderGame(); };
       window.shelemPickTrump = (s) => { const st = current.state; if (st.phase !== "trump" || st.hakemIdx !== current.mySeat) return; st.trump = s; st.phase = "play"; st.turnIdx = current.mySeat; pushRoomAction("shelem_trump", { s }); renderGame(); };
       function shelemBotTrumpAndPlay() {
-        if (!current || !current.started || current.ended || current.type !== "shelem" || hasHumanOpponent()) return;
+        if (!current || !current.started || current.ended || current.type !== "shelem" || !isHostAuthority()) return;
         const st = current.state;
-        if (st.phase === "trump") { st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx; renderGame(); if (st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550); return; }
-        if (st.turnIdx === current.mySeat) return;
+        if (st.phase === "trump") {
+          if (!shouldBotPlaySeat(st.hakemIdx)) return;
+          st.trump = ["♠","♥","♦","♣"][Math.floor(Math.random()*4)]; st.phase = "play"; st.turnIdx = st.hakemIdx;
+          pushRoomAction("shelem_bot_trump", {}); renderGame();
+          if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 550);
+          return;
+        }
+        if (!shouldBotPlaySeat(st.turnIdx)) return;
         const hand = st.hands[st.turnIdx]; let cIdx = 0;
         if (st.leadSuit) { const same = hand.findIndex(c => cardSuit(c, st.trump, true) === st.leadSuit); if (same >= 0) cIdx = same; }
         else if (st.trickNum === 0 && st.turnIdx === st.hakemIdx) { const nonJ = hand.findIndex(c => !isJoker(c)); if (nonJ >= 0) cIdx = nonJ; }
@@ -1455,9 +1523,9 @@
         if (!st.table.length) st.leadSuit = cardSuit(card, st.trump, true);
         st.table.push({ idx: st.turnIdx, card });
         if (st.table.length === 4) return resolveShelemTrick();
-        st.turnIdx = nextCounterClockwise(st.turnIdx, 4); renderGame();
+        st.turnIdx = nextCounterClockwise(st.turnIdx, 4); pushRoomAction("shelem_bot_play", {}); renderGame();
         if (isTrumpCut || isLoneTrumpLead) triggerTableShake();
-        setTimeout(shelemBotTrumpAndPlay, 500);
+        if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 500);
       }
       function shelemPlay(i) {
         const st = current.state; const seat = current.mySeat, hand = st.hands[seat], card = hand[i];
@@ -1472,7 +1540,7 @@
         if (st.table.length === 4) return resolveShelemTrick();
         st.turnIdx = nextCounterClockwise(seat, 4); pushRoomAction("shelem_play", { i }); renderGame();
         if (isTrumpCut || isLoneTrumpLead) triggerTableShake();
-        if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 500);
+        if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 500);
       }
       function resolveShelemTrick() {
         const st = current.state; let best = st.table[0], bestP = cardPower(best.card, st.leadSuit, st.trump, true);
@@ -1493,7 +1561,7 @@
           pushRoomAction("shelem_end", {}); return renderGame();
         }
         st.turnIdx = best.idx; pushRoomAction("shelem_trick", {}); renderGame();
-        if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550);
+        if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
       /* تخته نرد */
@@ -1687,11 +1755,11 @@
       }
       function schedulePokerBotIfNeeded() {
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
-        if (!current || !current.started || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
-        const st = current.state; if (st.turnIdx === current.mySeat) return;
+        if (!current || !current.started || current.type !== "poker" || current.ended || !isHostAuthority()) return;
+        const st = current.state; if (!shouldBotPlaySeat(st.turnIdx)) return;
         pokerBotTimer = setTimeout(() => {
-          if (!current || !current.started || current.type !== "poker" || current.ended || hasHumanOpponent()) return;
-          const seat = st.turnIdx; if (seat === current.mySeat || st.folded[seat] || st.allIn[seat]) return;
+          if (!current || !current.started || current.type !== "poker" || current.ended || !isHostAuthority()) return;
+          const seat = st.turnIdx; if (!shouldBotPlaySeat(seat) || st.folded[seat] || st.allIn[seat]) return;
           const need = Math.max(0, st.currentBet - st.bets[seat]), ev = evalPokerHand([...st.hands[seat], ...st.comm]), strong = ev.score >= 200000000;
           if (need === 0) pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 250);
           else if (need > st.stacks[seat] * 0.6 && !strong && Math.random() < 0.65) pokerApplySeatAction(seat, "fold");
@@ -1834,7 +1902,7 @@
         }
         document.getElementById("joinCodeBtn").addEventListener("click", () => { const code = normCode(document.getElementById("joinCodeInput").value); if (!code) return setHint("کد اتاق باید ۲ رقم باشد."); pruneExpiredRooms(); const existing = rooms[code]; startGame(existing ? existing.type : "dooz", code, existing ? existing.cap : 2, { isJoinOnly: !existing }); });
         document.getElementById("startMatchBtn").addEventListener("click", () => {
-          if (!current) return;
+          if (!current || !isHostAuthority()) return;
           if (!current.started) beginMatchNow();
         });
         document.getElementById("rematchBtn").addEventListener("click", () => {
@@ -1857,7 +1925,7 @@
           current.ended = false;
           current.result = "";
           current.state = makeGameState(current.type, current.cap, current.seats);
-          setHint(CARD_SEAT_GAMES.has(current.type) && current.cap >= 2 ? "صندلی‌ها را بررسی کنید و «شروع بازی» را لمس کنید." : "«شروع بازی» را لمس کنید.");
+          setHint(CARD_SEAT_GAMES.has(current.type) && current.cap >= 2 ? "صندلی‌ها را بررسی کنید؛ شروع بازی فقط با میزبان است." : "شروع بازی فقط با میزبان است.");
           pushRoomAction("rematch_reset", {});
           renderGame();
         });
