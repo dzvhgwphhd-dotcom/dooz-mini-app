@@ -1256,8 +1256,8 @@
       };
       function finishBgStep() {
         const st = current.state, isWhiteSeat = current.mySeat === 0;
-        if (st.borne >= 15) return bgStartNextLeg(0, 1);
-        if (st.botBorne >= 15) return bgStartNextLeg(1, 1);
+        if (st.borne >= 15) return bgStartNextLeg(0, st.botBorne === 0 ? 2 : 1);
+        if (st.botBorne >= 15) return bgStartNextLeg(1, st.borne === 0 ? 2 : 1);
         if (!st.moves.length || !bgHasAnyMove(st, isWhiteSeat)) {
           st.moves = []; st.sel = null; st.turnIdx = isWhiteSeat ? 1 : 0;
           pushRoomAction("bg_step_end", {}); renderGame();
@@ -1283,7 +1283,7 @@
           }
           if (!moved) break;
         }
-        if (st.botBorne >= 15) return bgStartNextLeg(1, 1);
+        if (st.botBorne >= 15) return bgStartNextLeg(1, st.borne === 0 ? 2 : 1);
         st.moves = []; st.sel = null; st.turnIdx = 0;
         pushRoomAction("bg_bot_turn", {}); renderGame();
       }
@@ -1302,7 +1302,6 @@
           for (let k = 0; k < Math.min(5, Math.abs(valTop)); k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14.5" fill="${valTop>0?"#fff8eb":"#5e2d10"}" stroke="${st.sel===ptTop?"#00f5d4":"#fde68a"}" stroke-width="${st.sel===ptTop?"3":"1.2"}"/>`;
           for (let k = 0; k < Math.min(5, Math.abs(valBot)); k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14.5" fill="${valBot>0?"#fff8eb":"#5e2d10"}" stroke="${st.sel===ptBot?"#00f5d4":"#fde68a"}" stroke-width="${st.sel===ptBot?"3":"1.2"}"/>`;
         }
-        // مهره‌های روی بار (barW و barB)
         for (let k = 0; k < Math.min(5, st.barW || 0); k++) {
           out += `<circle cx="300" cy="${62 + k * 34}" r="13.5" fill="#fff8eb" stroke="${st.sel==="BAR" && isWhiteSeat ? "#00f5d4" : "#0f172a"}" stroke-width="2.5"/>`;
         }
@@ -1324,7 +1323,7 @@
       }
       // --- پایان بخش اصلاح‌شده تخته‌نرد ---
 
-      window.doozMove = (i) => { const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return; const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark; const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m); if(win(mark)){current.ended=true;current.result=`🏆 ${current.seats[current.mySeat]} برد!`;syncChips(200);} else if (st.board.every(Boolean)) { current.ended=true; current.result="🤝 مساوی!"; } else if (hasHumanOpponent()) { st.turnIdx = current.mySeat === 0 ? 1 : 0; } else { const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0); if(e.length){ st.board[e[Math.floor(Math.random()*e.length)]]="O"; if(win("O")){current.ended=true;current.result="🤖 bot برد!";} else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";} } st.turnIdx = 0; } pushRoomAction("dooz_move", { i }); renderGame(); };
+      window.doozMove = (i) => { const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return; const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark; const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m); if(win(mark)){current.ended=true;current.result=`🏆 ${current.seats[current.mySeat]} برد!`;syncChips(200);} else if (st.board.every(Boolean)) { current.ended=true; current.result="🤝 مساوی!"; } else if (hasHumanOpponent()) { st.turnIdx = current.mySeat === 0 ? 1 : 0; } else { const e=st.board.map((v,idx)=>v===""?idx:-1).filter(idx=>idx>=0); if(e.length){ st.board[e[Math.floor(Math.random()*e.length)]]="O"; if(win("O")){current.ended=true;current.result="🤖 bot برد!";} else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";} } st.turnIdx = 0; } pushRoomAction("dooz_move", { i }); renderGame(); };
       function bjScheduleNextRound(st) { clearBjTimers(); if (!current || current.type !== "bj" || !current.started) return; bjNextHandTimer = setTimeout(() => { const cur = current.state, stacks = Array.isArray(cur.stacks) ? cur.stacks : [cur.stack || 0]; if (stacks.every(s => (s || 0) <= 0)) { current.ended = true; current.result = "🏁 سکه میز تمام شد"; return renderGame(); } current.ended = false; current.result = ""; current.state = bjDealRoundState(current.cap, stacks, cur.bank || 0, (cur.handNum || 1) + 1); pushRoomAction("bj_next_round", {}); renderGame(); }, 2500); }
       function bjSettleRound(st, outcome) { st.roundOver = true; st.stood = true; while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦"); const b = bjTotal(st.dealer); if (current.cap === 1) { const m = bjTotal(st.hands[0] || []); if (outcome === "bust") st.roundMsg = `💥 بالای ۲۱ (${m})`; else if (outcome === "win" || b > 21 || m > b) { const payout = Math.min(st.bank, st.bet * 2); st.bank -= payout; st.stacks[0] += payout; st.stack = st.stacks[0]; syncChips(payout); st.roundMsg = `🏆 برد (${m}-${b})`; } else if (m === b) { const refund = Math.min(st.bank, st.bet); st.bank -= refund; st.stacks[0] += refund; st.stack = st.stacks[0]; st.roundMsg = `🤝 مساوی (${m})`; } else st.roundMsg = `🤖 دیلر برد (${b}-${m})`; current.result = st.roundMsg; renderGame(); bjScheduleNextRound(st); return; } for (let i = 0; i < current.cap; i++) { const m = bjTotal(st.hands[i] || []), bet = st.bets[i] || BJ_ENTRY_FEE; if (!st.bustedSeats[i] && (b > 21 || m > b)) { const payout = Math.min(st.bank, bet * 2); st.bank -= payout; st.stacks[i] += payout; if (i === current.mySeat && payout > 0) syncChips(payout); } else if (!st.bustedSeats[i] && m === b) { const refund = Math.min(st.bank, bet); st.bank -= refund; st.stacks[i] += refund; } } st.roundOver = true; pushRoomAction("bj_settle", {}); renderGame(); bjScheduleNextRound(st); }
       function bjAdvanceTurnOrSettle(st) { for (let step = 1; step <= current.cap; step++) { const cand = (st.turnIdx + step) % current.cap; if (!st.stoodSeats[cand] && !st.bustedSeats[cand]) { st.turnIdx = cand; pushRoomAction("bj_turn", {}); return renderGame(); } } bjSettleRound(st, "compare"); }
