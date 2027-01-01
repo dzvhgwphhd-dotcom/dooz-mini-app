@@ -253,12 +253,12 @@
 .sh-p.turn .sh-name{outline:2px solid #fff}.sh-p.boss .sh-name{background:#ffd166;color:#221500;box-shadow:0 0 12px #ffd166}
 .sh-fan{display:flex}.sh-fan i{width:22px;height:32px;margin-left:-13px;border-radius:4px;border:1.5px solid #e8c56a;background:radial-gradient(circle,#e8c56a 0 3px,transparent 4px),repeating-conic-gradient(#14213d 0 25%,#233a6b 0 50%) 0 0/7px 7px;box-shadow:0 2px 4px #0008}
 .sh-l .sh-fan,.sh-r .sh-fan{flex-direction:column}.sh-l .sh-fan i,.sh-r .sh-fan i{width:32px;height:22px;margin:-13px 0 0}.sh-fan i:first-child{margin:0!important}
-.sh-plus{position:absolute;left:50%;top:54%;width:164px;height:204px;transform:translate(-50%,-50%) scale(min(1,calc(100dvh / 760px)))}
+.sh-plus{position:absolute;left:50%;top:54%;width:164px;height:204px;transform:translate(-50%,-50%)}
 .sh-at{position:absolute}.sh-at-t{left:56px;top:0}.sh-at-b{left:56px;bottom:0}.sh-at-l{left:0;top:63px}.sh-at-r{right:0;top:63px}
 .sh-screen .pk-card .pk-rank{font-size:13px}.sh-screen .pk-card .pk-center{font-size:22px}
 .sh-msg{height:18px;overflow:hidden;color:#ffe9a8}
 .sh-screen nav{height:48px;display:flex;gap:8px;justify-content:center;align-items:center}
-.sh-glass{padding:8px 14px;min-width:54px;border-radius:12px;border:1px solid #fff7;background:linear-gradient(160deg,#fff5,#fff1);color:#fff;font:900 13px inherit}.sh-glass:disabled{opacity:.4}
+.sh-glass{padding:8px 14px;min-width:54px;border-radius:12px;border:1px solid #fff7;background:linear-gradient(160deg,#fff5,#fff1);color:#fff;font-family:inherit;font-size:13px;font-weight:900}.sh-glass:disabled{opacity:.4}
 .sh-glass.white{background:#fff;padding:5px 14px}
 .sh-glass.exit{position:absolute;left:10px;top:50%;margin-top:90px;padding:3px 8px;min-width:0;font-size:10px;display:none}
 .sh-me{height:18px;color:#ffd166}
@@ -272,6 +272,8 @@
 .sh-joker svg{animation:shBob 1.6s ease-in-out infinite}
 @keyframes shShine{to{background-position:-300% 0}}@keyframes shBob{50%{transform:rotate(7deg)}}
 @media (prefers-reduced-motion:reduce){.sh-joker,.sh-joker svg{animation:none}}
+.sh-wait{min-height:240px;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;font-size:30px;border-radius:90px/60px;border:10px solid #4a2812;background:radial-gradient(ellipse,#1d8a57,#052a1b)}.sh-wait .sh-glass{font-size:18px;padding:14px 28px}
+@media (max-height:640px){.sh-plus{transform:translate(-50%,-50%) scale(.8)}}
     /* ===== SHELEM ADD-ON (CSS) END ===== */
   </style>
 </head>
@@ -1368,6 +1370,7 @@
       window.chessClick = (r,c) => { const st=current.state; if(!current.started||current.ended||!isMyTurn())return; const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES; if(!st.sel){if(myPieces.has(st.board[r][c]))st.sel=[r,c];} else{ const[sr,sc]=st.sel; if(isLegalChessMove(st.board,sr,sc,r,c)){ st.board[r][c]=st.board[sr][sc]; st.board[sr][sc]=""; if(st.board[r][c]==="♙"&&r===0)st.board[r][c]="♕"; if(st.board[r][c]==="♟"&&r===7)st.board[r][c]="♛"; st.sel=null; st.turnIdx=isWhiteSeat?1:0; pushRoomAction("chess_move", { sr, sc, r, c }); renderGame(); if(!hasHumanOpponent()){ setTimeout(()=>{ const oppMoves=getAllLegalMoves(st.board,false); if(oppMoves.length){ const m=oppMoves[Math.floor(Math.random()*oppMoves.length)]; st.board[m[2]][m[3]]=st.board[m[0]][m[1]]; st.board[m[0]][m[1]]=""; } st.turnIdx=0; renderGame(); },380); } return; } st.sel=myPieces.has(st.board[r][c])?[r,c]:null; } renderGame(); };
       window.chessResign = () => { if(!current||current.type!=="chess"||!current.started||current.ended)return; current.ended=true; current.result=`🏳️ تسلیم شد`; pushRoomAction("chess_resign", { seat: current.mySeat }); renderGame(); };
 
+
       /* ===== SHELEM ADD-ON (JS) START ===== */
       let shTimer = null, shPick = null;
       const SH_SUITS = ["♠","♥","♦","♣"], SH_TARGET = 1400;
@@ -1499,7 +1502,12 @@
       }
       function shRender() {
         const g = current, st = g.state, me = g.mySeat, team = me % 2, stage = document.getElementById("stage");
-        if (!g.started) { stage.innerHTML = ""; return; }
+        if (!g.started) {
+          stage.className = "";
+          const host = isHostAuthority();
+          stage.innerHTML = `<div class="sh-wait"><div>♠️ ♥️ 🃏 ♦️ ♣️</div><button class="sh-glass" ${host ? "" : "disabled"} onclick="document.getElementById('startMatchBtn').click()">${host ? "شروع بازی شلم" : "منتظر میزبان"}</button></div>`;
+          return;
+        }
         try { tg?.disableVerticalSwipes?.(); } catch (_) {}
         const btn = (text, call, off, cls = "") => `<button class="sh-glass ${cls}" ${off ? "disabled" : ""} onclick="${call}">${text}</button>`;
         const player = (rel, pos) => { const i = (me + rel) % 4, n = (st.hands[i] || []).length, boss = st.hakemIdx === i;
