@@ -144,7 +144,7 @@
     .hokm-hand-card .pk-center { font-size: 16px; }
 
     .poker-table {
-      position: relative; width: 100%; min-height: 520px; border-radius: 164px / 98px;
+      position: relative; width: 100%; min-height: 540px; border-radius: 164px / 98px;
       background: radial-gradient(ellipse at 50% 46%, rgba(110, 245, 178, 0.34) 0%, rgba(20, 128, 76, 0.96) 44%, rgba(8, 58, 36, 0.99) 82%, rgba(3, 24, 15, 1) 100%);
       border: 10px solid #1a1524;
       box-shadow: inset 0 0 0 2px rgba(255, 215, 128, 0.48), inset 0 0 76px rgba(0, 0, 0, 0.76), 0 18px 36px rgba(0, 0, 0, 0.75);
@@ -194,6 +194,31 @@
     .poker-comm-spot { position: relative; z-index: 2; padding: 8px 10px; border-radius: 14px; background: radial-gradient(circle at 50% 50%, rgba(220, 255, 235, 0.28), rgba(0, 0, 0, 0.16)); box-shadow: 0 0 36px rgba(167, 243, 208, 0.32); }
     .poker-player-spot { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 8px 4px; border-radius: 18px; background: linear-gradient(180deg, rgba(2, 10, 7, 0.22) 0%, rgba(1, 5, 4, 0.86) 100%); box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.62); }
     .poker-hand-hud { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 11px; font-weight: 800; }
+    .poker-stack-counter {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(6, 15, 11, 0.82);
+      border: 1px solid rgba(0, 245, 212, 0.45);
+      color: #a7f3d0; font-size: 11px; font-weight: 800;
+    }
+    .poker-stack-delta { font-size: 10px; font-weight: 900; }
+    .poker-stack-delta.up { color: #34d399; }
+    .poker-stack-delta.down { color: #f87171; }
+    .poker-showdown-strip {
+      display: flex; flex-wrap: wrap; gap: 5px; justify-content: center;
+      width: 100%; max-width: 390px; z-index: 3;
+    }
+    .poker-showdown-card {
+      background: rgba(5, 12, 20, 0.84);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      border-radius: 9px; padding: 4px 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 9px; font-weight: 800; color: #fef3c7;
+    }
+    .poker-showdown-card .pk-card { width: 30px; height: 44px; padding: 2px; border-radius: 5px; }
+    .poker-showdown-card .pk-rank { font-size: 8px; }
+    .poker-showdown-card .pk-suit-sm { font-size: 7px; }
+    .poker-showdown-card .pk-center { font-size: 12px; }
     .poker-controls-dock { width: 100%; display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
     .table-zone { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .trump-picker { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(6,12,26,0.88); padding: 6px 8px; border-radius: 12px; border: 1px solid rgba(255,209,102,0.45); }
@@ -203,7 +228,9 @@
     .raise-bar input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
     .poker-seats { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; }
     .poker-seat { padding: 3px 7px; border-radius: 9px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.16); }
-    .poker-seat.active { border-color: var(--gold); color: var(--gold); } .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
+    .poker-seat.active { border-color: var(--gold); color: var(--gold); }
+    .poker-seat.folded { opacity: 0.48; text-decoration: line-through; }
+    .poker-seat.spectator { opacity: 0.72; border-color: rgba(148,163,184,0.55); color: #cbd5e1; }
     .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 276px; margin: 0 auto; }
     .ttt-cell { aspect-ratio: 1/1; border-radius: 14px; font-size: 34px; font-weight: 900; border: 1px solid var(--border); background: rgba(255,255,255,0.06); cursor: pointer; }
     .ttt-cell.x { color: #ff2a55; } .ttt-cell.o { color: #00ff9d; }
@@ -360,8 +387,13 @@
       try { chips = Math.max(BASE_CHIPS, Number(localStorage.getItem("dooz_chips") || String(BASE_CHIPS))); } catch (_) { chips = BASE_CHIPS; }
       let rooms = {};
       try { rooms = JSON.parse(localStorage.getItem("dooz_rooms") || "{}"); } catch (_) { rooms = {}; }
-      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, swapPickIdx = null;
+      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, pokerShowdownTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, swapPickIdx = null;
       let liftedCardIndex = null, cardGestureState = null, lastCardTap = { mode: null, idx: -1, time: 0 };
+
+      function clearPokerTimers() {
+        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        if (pokerShowdownTimer) { clearTimeout(pokerShowdownTimer); pokerShowdownTimer = null; }
+      }
 
       function normCode(raw) {
         const fa = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -395,6 +427,7 @@
       function shouldBotPlaySeat(seatIdx) {
         if (!current || !current.started || current.ended) return false;
         if (!isHostAuthority()) return false;
+        if (current.type === "poker" && current.cap === 1 && seatIdx === 1) return true;
         if (isConnectedHumanSeat(seatIdx)) return false;
         return true;
       }
@@ -429,6 +462,11 @@
       }
       function isMyTurn() {
         if (!current || !current.started || current.ended) return false;
+        if (current.type === "poker") {
+          const st = current.state;
+          if (st.showdownHold || st.stage === "Showdown") return false;
+          if (st.spectator && st.spectator[current.mySeat]) return false;
+        }
         return current.state.turnIdx === current.mySeat;
       }
       function buildEmptySeats(cap) {
@@ -480,9 +518,9 @@
             const gName = (g && g.name) ? String(g.name).slice(0, 32) : "بازیکن";
             if (!humans.includes(gName)) humans.push(gName);
           }
-          // پوکر: در حالت تک‌نفره فقط دیلر، و در ۲/۳/۴ نفره فقط به ترتیب ورود انسان‌ها (بدون اسم بات اضافه)
           if (gType === "poker") {
-            const seats = Array.from({ length: cap }, (_, i) => humans[i] || "دیلر");
+            const slotCount = Math.max(2, cap);
+            const seats = Array.from({ length: slotCount }, (_, i) => humans[i] || "دیلر");
             for (const g of this.guestConns.values()) {
               const idx = seats.indexOf(g.name);
               if (idx >= 0) g.seatIndex = idx;
@@ -514,11 +552,12 @@
         attachHostConnection(conn, code) {
           conn.on("open", () => {
             if (!current || current.code !== code) { conn.close(); return; }
+            const slotCount = current.type === "poker" ? Math.max(2, current.cap) : current.cap;
             const usedSeats = new Set([0, ...Array.from(this.guestConns.values()).map(x => x.seatIndex)]);
             const orderMap = current.type === "poker"
               ? { 1: [], 2: [1], 3: [1, 2], 4: [1, 2, 3] }
               : { 2: [1], 3: [1, 2], 4: [2, 1, 3] };
-            const preferredOrder = orderMap[current.cap] || Array.from({ length: current.cap - 1 }, (_, i) => i + 1);
+            const preferredOrder = orderMap[current.cap] || Array.from({ length: slotCount - 1 }, (_, i) => i + 1);
             let seatIndex = preferredOrder.find(i => !usedSeats.has(i));
             if (seatIndex === undefined) { conn.send({ event: "room_full", code }); setTimeout(() => conn.close(), 250); return; }
             const entry = { conn, uid: conn.peer, name: "بازیکن", seatIndex };
@@ -541,7 +580,8 @@
                 if (current.type === "hokm" && current.started) scheduleHokmBot(450);
               } else if (msg.event === "swap_seats_req") {
                 const { a, b } = msg.payload || {};
-                if (typeof a === "number" && typeof b === "number" && a !== b && a >= 0 && b >= 0 && a < current.cap && b < current.cap && !current.started) {
+                const maxSlot = current.type === "poker" ? Math.max(2, current.cap) : current.cap;
+                if (typeof a === "number" && typeof b === "number" && a !== b && a >= 0 && b >= 0 && a < maxSlot && b < maxSlot && !current.started) {
                   const tmp = current.seats[a];
                   current.seats[a] = current.seats[b];
                   current.seats[b] = tmp;
@@ -648,7 +688,8 @@
         }
         if (msg.event === "room_state" && msg.state) {
           if (Array.isArray(msg.seats)) {
-            current.seats = msg.seats.slice(0, current.cap).map(s => (!s || s === "صندلی خالی") ? (current.type === "poker" ? "دیلر" : "bot") : s);
+            const targetLen = current.type === "poker" ? Math.max(2, current.cap) : current.cap;
+            current.seats = msg.seats.slice(0, targetLen).map(s => (!s || s === "صندلی خالی") ? (current.type === "poker" ? "دیلر" : "bot") : s);
             const myIdx = current.seats.indexOf(USER_NAME);
             if (myIdx >= 0) current.mySeat = myIdx;
           }
@@ -1010,14 +1051,51 @@
         const p1 = (seats && seats[1] && seats[1] !== "صندلی خالی") ? seats[1] : "bot";
         return { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: [{ name: p0, wins: 0, losses: 0, draws: 0 }, { name: p1, wins: 0, losses: 0, draws: 0 }] };
       }
+
+      function pokerDealHand(cap, dealerIdx = 0, existingStacks = null, handNum = 1) {
+        const pCount = Math.max(2, cap);
+        const stacks = Array.isArray(existingStacks) && existingStacks.length === pCount
+          ? existingStacks.map(x => Math.max(0, Number(x) || 0))
+          : Array(pCount).fill(POKER_TABLE_CAP);
+        const spectator = stacks.map(s => s <= 0);
+        const eligible = [];
+        for (let i = 0; i < pCount; i++) if (!spectator[i]) eligible.push(i);
+        const d = newDeck(false);
+        const hands = Array.from({ length: pCount }, (_, i) => spectator[i] ? [] : [d.pop(), d.pop()]);
+        const fullBoard = [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()];
+        const sb = 50, bb = 100;
+        const dIdx = eligible.includes(dealerIdx) ? dealerIdx : (eligible[0] ?? 0);
+        const dPos = Math.max(0, eligible.indexOf(dIdx));
+        const sbIdx = eligible.length === 2 ? dIdx : eligible[(dPos + 1) % eligible.length];
+        const bbIdx = eligible.length === 2 ? eligible[(dPos + 1) % eligible.length] : eligible[(dPos + 2) % eligible.length];
+        const bets = Array(pCount).fill(0), folded = spectator.slice(), allIn = Array(pCount).fill(false), acted = Array(pCount).fill(false);
+        const pay = (idx, amt) => {
+          if (idx === undefined || spectator[idx]) return 0;
+          const actual = Math.min(stacks[idx], amt);
+          stacks[idx] -= actual;
+          bets[idx] += actual;
+          if (stacks[idx] === 0) allIn[idx] = true;
+          return actual;
+        };
+        const pot = (eligible.length >= 2 ? (pay(sbIdx, sb) + pay(bbIdx, bb)) : 0);
+        let firstTurn = -1;
+        if (eligible.length >= 2) {
+          const startSearch = eligible.length === 2 ? eligible.indexOf(sbIdx) : (eligible.indexOf(bbIdx) + 1) % eligible.length;
+          for (let step = 0; step < eligible.length; step++) {
+            const cand = eligible[(startSearch + step) % eligible.length];
+            if (!folded[cand] && !allIn[cand]) { firstTurn = cand; break; }
+          }
+        }
+        return {
+          pCount, handNum, deck: d, hands, fullBoard, comm: [], pot, stacks,
+          lastStackDelta: Array(pCount).fill(0), spectator,
+          bets, currentBet: eligible.length >= 2 ? Math.max(...bets) : 0, minRaise: bb,
+          folded, allIn, acted, raiseAmt: 500, stage: "Pre-Flop",
+          dealerIdx: dIdx, turnIdx: firstTurn, showdownScores: null, showdownHands: null, showdownHold: false
+        };
+      }
       function initPokerState(cap, dealerIdx = 0) {
-        const pCount = Math.max(2, cap); // در تک‌نفره، دیلر دست دوم را مقابل بازیکن بازی می‌کند
-        const d = newDeck(false), hands = Array.from({ length: pCount }, () => [d.pop(), d.pop()]), fullBoard = [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()];
-        const sb = 50, bb = 100, sbIdx = (dealerIdx + 1) % pCount, bbIdx = (dealerIdx + 2) % pCount;
-        const stacks = Array(pCount).fill(POKER_TABLE_CAP), bets = Array(pCount).fill(0), folded = Array(pCount).fill(false), allIn = Array(pCount).fill(false), acted = Array(pCount).fill(false);
-        const pay = (idx, amt) => { const actual = Math.min(stacks[idx], amt); stacks[idx] -= actual; bets[idx] += actual; if (stacks[idx] === 0) allIn[idx] = true; return actual; };
-        const pot = pay(sbIdx, sb) + pay(bbIdx, bb), firstTurn = pCount === 2 ? sbIdx : (bbIdx + 1) % pCount;
-        return { pCount, deck: d, hands, fullBoard, comm: [], pot, stacks, bets, currentBet: bb, minRaise: bb, folded, allIn, acted, raiseAmt: 500, stage: "Pre-Flop", dealerIdx, turnIdx: firstTurn, showdownScores: null };
+        return pokerDealHand(cap, dealerIdx, null, 1);
       }
 
       function makeGameState(type, cap, seatsOverride = null, prevBgScores = null) {
@@ -1053,7 +1131,7 @@
 
       function startGame(type, existingCode = null, capOverride = null, opts = {}) {
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
-        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        clearPokerTimers();
         clearHokmTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
@@ -1064,7 +1142,8 @@
         const rawCap = capOverride || (existingRoom && existingRoom.cap) || meta.caps[0];
         const cap = meta.caps.includes(rawCap) ? Math.min(rawCap, meta.maxPlayers) : meta.caps[0];
         rooms[code] = { type: resolvedType, cap, created: Date.now() }; saveRooms();
-        const initialSeats = Array.isArray(opts.seats) ? opts.seats : buildEmptySeats(cap);
+        const seatSlotCount = resolvedType === "poker" ? Math.max(2, cap) : cap;
+        const initialSeats = Array.isArray(opts.seats) ? opts.seats : buildEmptySeats(seatSlotCount);
         if (!Array.isArray(opts.seats)) initialSeats[0] = USER_NAME;
         current = {
           code, type: resolvedType, cap,
@@ -1126,7 +1205,7 @@
 
       function beginMatchNow() {
         if (!current || !isHostAuthority()) return;
-        if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+        clearPokerTimers();
         clearHokmTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
@@ -1165,15 +1244,18 @@
           else { rematchBtn.classList.remove("hidden"); rematchBtn.textContent = RESTART_IN_RESET_SLOT.has(g.type) ? "شروع مجدد" : "ریست"; }
         }
         const capButtons = meta.caps.length > 1 ? meta.caps.map(c => `<button class="btn ${g.cap===c?"btn-cyan":""}" style="padding:2px 7px;font-size:10px;" onclick="switchCap(${c})">${c} نفره</button>`).join("") : "";
-        document.getElementById("seatsStrip").innerHTML = `${g.seats.map((n, i) => {
+        const seatCountForStrip = g.type === "poker" ? (g.cap === 1 ? 1 : (g.state?.pCount || g.cap)) : g.cap;
+        document.getElementById("seatsStrip").innerHTML = `${Array.from({ length: seatCountForStrip }, (_, i) => {
+          const n = g.seats[i];
           const fallbackLabel = g.type === "poker" ? "دیلر" : "bot";
           const label = (!n || n === "صندلی خالی") ? fallbackLabel : n;
           const isTurn = g.started && !g.ended && g.state.turnIdx === i;
           const isHakem = (g.type === "hokm" || g.type === "shelem") && g.state.hakemIdx === i;
           const meTag = g.mySeat === i ? " [شما]" : "";
+          const specTag = (g.type === "poker" && g.state && g.state.spectator && g.state.spectator[i]) ? " (تماشاچی)" : "";
           const swapCls = !g.started && CARD_SEAT_GAMES.has(g.type) && swapPickIdx === i ? "selected-swap" : "";
           const teamTag = (g.type !== "poker" && g.cap === 4) ? (i % 2 === 0 ? " • تیم ۱" : " • تیم ۲") : "";
-          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""} ${swapCls}" onclick="seatSlotClick(${i})">صندلی ${i + 1}: ${label}${meTag}${teamTag}${isHakem?" (حاکم)":""}</span>`;
+          return `<span class="seat-chip ${isTurn?"turn":""} ${isHakem?"role":""} ${swapCls}" onclick="seatSlotClick(${i})">صندلی ${i + 1}: ${label}${meTag}${specTag}${teamTag}${isHakem?" (حاکم)":""}</span>`;
         }).join("")}<span style="margin-right:auto;display:flex;gap:4px;">${capButtons}</span>`;
 
         const setupEl = document.getElementById("preStartSetup");
@@ -1259,40 +1341,64 @@
           stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="pill">ادعا: ${st.shelemCalled?"شلم":String(st.currentBid)} • حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"—"} • هدف: ${st.goal}</div><div class="muted">کل: ${st.teamScores[0]} - ${st.teamScores[1]} • دست: ${st.teamTrickPts[0]} - ${st.teamTrickPts[1]}</div></div><div class="pk-deck-row">${st.table.map(x=>pokerCardHtml(x.card)).join("")||`<span class="muted">${st.kittyVisible?"زمین ۶ برگی (نمایشی)":"زمین خالی است"}</span>`}</div><div class="table-zone">${controls}<div class="pk-deck-row" style="touch-action:pan-x;">${myHand.map((c,i)=>`<div data-card-mode="shelem" data-card-idx="${i}" style="touch-action:none;">${pokerCardHtml(c,false,st.discardSel.includes(i)||liftedCardIndex===i?"selected-drop":"")}</div>`).join("")}</div></div></div>`;
           bindCardSwipeGestures();
         } else if (g.type === "poker") {
-          const seat = g.mySeat, toCall = Math.max(0, (st.currentBet || 0) - (st.bets[seat] || 0)), myTurn = isMyTurn(), showAllHands = g.ended || st.stage === "Showdown";
-          const myCards = st.hands[seat] || st.hands[0] || [], potInfo = describePokerPotential(myCards, st.comm);
+          const seat = g.mySeat, toCall = Math.max(0, (st.currentBet || 0) - (st.bets[seat] || 0));
+          const isSpectator = Boolean(st.spectator && st.spectator[seat]);
+          const myTurn = isMyTurn() && !isSpectator;
+          const showAllHands = Boolean(st.showdownHold || g.ended || st.stage === "Showdown");
+          const myCards = st.hands[seat] || [];
+          const potInfo = myCards.length >= 2 ? describePokerPotential(myCards, st.comm) : (isSpectator ? "تماشاچی (سکه ۰)" : "—");
           const pCount = st.pCount || Math.max(2, g.cap);
+          const myStack = st.stacks[seat] ?? 0;
+          const myDelta = (st.lastStackDelta && st.lastStackDelta[seat]) || 0;
+          const deltaHtml = myDelta > 0 ? `<span class="poker-stack-delta up">+${myDelta}</span>` : myDelta < 0 ? `<span class="poker-stack-delta down">${myDelta}</span>` : "";
           const seatChipsHtml = g.cap === 1
             ? ""
             : Array.from({ length: pCount }, (_, i) => {
                 const name = g.seats[i] || "دیلر";
-                const cls = `poker-seat ${g.started&&!g.ended&&st.turnIdx===i?"active":""} ${st.folded[i]?"folded":""}`;
-                const handInfo = showAllHands && !st.folded[i] && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
-                return `<span class="${cls}">${name}: ${st.stacks[i]}${handInfo}</span>`;
+                const isSpec = Boolean(st.spectator && st.spectator[i]);
+                const cls = `poker-seat ${g.started&&!g.ended&&st.turnIdx===i?"active":""} ${st.folded[i]&&!isSpec?"folded":""} ${isSpec?"spectator":""}`;
+                const handInfo = showAllHands && !st.folded[i] && !isSpec && st.showdownScores && st.showdownScores[i] ? ` • ${st.showdownScores[i].name}` : "";
+                const specLbl = isSpec ? " [تماشاچی]" : "";
+                return `<span class="${cls}">${name}${specLbl}: ${st.stacks[i]}${handInfo}</span>`;
               }).join("");
+          let showdownHtml = "";
+          if (showAllHands && g.cap >= 2 && Array.isArray(st.showdownHands)) {
+            const cards = st.showdownHands
+              .filter(entry => entry && Array.isArray(entry.cards) && entry.cards.length === 2)
+              .map(entry => {
+                const evLbl = entry.handName ? ` • ${entry.handName}` : "";
+                return `<div class="poker-showdown-card"><div>${entry.name}${evLbl}</div><div style="display:flex;gap:3px;">${pokerCardHtml(entry.cards[0])}${pokerCardHtml(entry.cards[1])}</div></div>`;
+              }).join("");
+            if (cards) showdownHtml = `<div class="poker-showdown-strip">${cards}</div>`;
+          }
+          const cardRowHtml = isSpectator
+            ? `<span class="muted" style="color:#cbd5e1;">سکه شما ۰ است — فقط تماشاچی هستید</span>`
+            : (myCards.length ? myCards.map(c => pokerCardHtml(c, st.folded[seat])).join("") : `<span class="muted">در انتظار دست بعدی...</span>`);
           stage.innerHTML = `
             <div class="poker-table">
               <div class="poker-felt-mark">TEXAS HOLD'EM</div>
               <div class="table-zone">
                 <div class="poker-dealer-only">
                   ${pokerDealerHtml()}
-                  <div class="pill">پات: ${st.pot} • سقف میز: ${POKER_TABLE_CAP}</div>
+                  <div class="pill">پات: ${st.pot} • دست #${st.handNum || 1}</div>
                 </div>
                 ${seatChipsHtml ? `<div class="poker-seats">${seatChipsHtml}</div>` : ""}
+                ${showdownHtml}
               </div>
               <div class="poker-comm-spot">
                 <div class="pk-deck-row">${st.comm.length ? st.comm.map(c=>pokerCardHtml(c,false)).join("") : `<span class="muted" style="color:#ecfdf5;">${st.stage}</span>`}</div>
               </div>
               <div class="poker-player-spot">
                 <div class="poker-hand-hud"><span class="pill">امتیاز دست شما: ${potInfo}</span></div>
+                <div class="poker-stack-counter">🪙 سکه میز: <strong>${myStack}</strong> ${deltaHtml}</div>
                 <div class="poker-hand-with-chips">
                   ${pokerChipStackHtml()}
-                  <div class="pk-deck-row">${myCards.map(c=>pokerCardHtml(c, st.folded[seat])).join("")}</div>
+                  <div class="pk-deck-row">${cardRowHtml}</div>
                 </div>
                 <div class="poker-controls-dock">
                   <div class="raise-bar" style="margin:0 auto;">
                     <span class="muted">ریز:</span>
-                    <input id="pokerRaiseRange" type="range" min="50" max="${Math.min(POKER_TABLE_CAP, st.stacks[seat] || POKER_TABLE_CAP)}" step="50" value="${st.raiseAmt}" oninput="updatePokerRaise(this.value)" />
+                    <input id="pokerRaiseRange" type="range" min="50" max="${Math.max(50, Math.min(POKER_TABLE_CAP, myStack || 50))}" step="50" value="${Math.min(st.raiseAmt || 500, Math.max(50, myStack || 50))}" oninput="updatePokerRaise(this.value)" />
                     <span class="pill" id="pokerRaiseVal">${st.raiseAmt}</span>
                   </div>
                   <div class="row-center">
@@ -1714,37 +1820,109 @@
         setHint(""); pushRoomAction("rps_next", {}); renderGame();
       };
 
-      /* پوکر هولدم — اقتصاد سکه: داخل بازی کم می‌شود، برنده به موجودی بالای صفحه اضافه می‌کند، بازنده روی ۲۰٬۰۰۰ می‌ماند */
+      /* پوکر هولدم */
       function pokerNextActiveSeat(st, from) {
-        const n = st.pCount || current.cap;
-        for (let step = 1; step <= n; step++) { const idx = (from + step) % n; if (!st.folded[idx] && !st.allIn[idx]) return idx; }
+        const n = st.pCount || Math.max(2, current.cap);
+        for (let step = 1; step <= n; step++) {
+          const idx = (from + step) % n;
+          if (!st.folded[idx] && !st.allIn[idx] && !(st.spectator && st.spectator[idx])) return idx;
+        }
         return -1;
       }
+      function pokerCheckMatchEnd(st) {
+        const cap = current.cap;
+        if (cap === 1) return (st.stacks[0] || 0) <= 0;
+        const bustedCount = st.stacks.slice(0, cap).filter(s => (s || 0) <= 0).length;
+        if (cap === 2) return bustedCount >= 1;
+        if (cap === 3) return bustedCount >= 2;
+        if (cap === 4) return bustedCount >= 3;
+        return false;
+      }
+      function pokerScheduleNextHand(st) {
+        if (pokerShowdownTimer) { clearTimeout(pokerShowdownTimer); pokerShowdownTimer = null; }
+        if (!isHostAuthority()) return;
+        pokerShowdownTimer = setTimeout(() => {
+          pokerShowdownTimer = null;
+          if (!current || current.type !== "poker" || !current.started) return;
+          const curSt = current.state;
+          if (pokerCheckMatchEnd(curSt)) {
+            current.ended = true;
+            curSt.showdownHold = false;
+            const winnerIdx = curSt.stacks.findIndex(s => s > 0);
+            const wName = winnerIdx >= 0 ? (current.cap === 1 && winnerIdx === 1 ? "دیلر" : (current.seats[winnerIdx] || "دیلر")) : "—";
+            current.result = `🏁 پایان بازی پوکر • برنده نهایی: ${wName}`;
+            pushRoomAction("poker_match_end", {});
+            return renderGame();
+          }
+          const nextDealer = ((curSt.dealerIdx || 0) + 1) % (curSt.pCount || Math.max(2, current.cap));
+          const nextHandNum = (curSt.handNum || 1) + 1;
+          current.ended = false;
+          current.result = "";
+          current.state = pokerDealHand(current.cap, nextDealer, curSt.stacks, nextHandNum);
+          setHint("");
+          pushRoomAction("poker_next_hand", {});
+          renderGame();
+          schedulePokerBotIfNeeded();
+        }, 3000);
+      }
+      function pokerFinishHand(st, winners, share, reasonText, revealAll) {
+        const n = st.pCount || Math.max(2, current.cap);
+        const beforeStacks = st.stacks.slice();
+        for (const w of winners) st.stacks[w] += share;
+        st.lastStackDelta = st.stacks.map((s, i) => s - (beforeStacks[i] || 0));
+        if (revealAll) {
+          st.comm = [...st.fullBoard];
+          st.stage = "Showdown";
+        }
+        st.showdownHold = true;
+        st.turnIdx = -1;
+        if (current.cap >= 2) {
+          st.showdownHands = Array.from({ length: n }, (_, i) => {
+            if (st.folded[i] || (st.spectator && st.spectator[i])) return null;
+            const cards = st.hands[i] || [];
+            if (cards.length < 2) return null;
+            return {
+              seat: i,
+              name: current.seats[i] || "بازیکن",
+              cards,
+              handName: st.showdownScores && st.showdownScores[i] ? st.showdownScores[i].name : ""
+            };
+          }).filter(Boolean);
+        } else {
+          st.showdownHands = null;
+        }
+        current.ended = false;
+        current.result = reasonText;
+        if (winners.includes(current.mySeat) && share > 0) syncChips(share);
+        pushRoomAction("poker_hand_done", {});
+        renderGame();
+        pokerScheduleNextHand(st);
+      }
       function pokerResolveShowdown(st) {
-        const n = st.pCount || current.cap;
+        const n = st.pCount || Math.max(2, current.cap);
         st.comm = [...st.fullBoard]; st.stage = "Showdown";
         const active = [], scores = Array(n).fill(null);
-        for (let i = 0; i < n; i++) if (!st.folded[i]) { const ev = evalPokerHand([...st.hands[i], ...st.comm]); scores[i] = ev; active.push({ idx: i, ev }); }
+        for (let i = 0; i < n; i++) {
+          if (!st.folded[i] && !(st.spectator && st.spectator[i]) && (st.hands[i] || []).length === 2) {
+            const ev = evalPokerHand([...st.hands[i], ...st.comm]);
+            scores[i] = ev; active.push({ idx: i, ev });
+          }
+        }
         st.showdownScores = scores;
         const maxScore = active.length ? Math.max(...active.map(y => y.ev.score)) : 0;
         const winners = active.filter(x => x.ev.score === maxScore).map(x => x.idx);
         const share = winners.length ? Math.floor(st.pot / winners.length) : 0;
-        for (const w of winners) st.stacks[w] += share;
-        current.ended = true;
         const wNames = winners.map(w => (current.cap === 1 && w === 1) ? "دیلر" : (current.seats[w] || "دیلر")).join(" و ");
-        current.result = `🏆 برنده: ${wNames}${winners.length && scores[winners[0]] ? ` (${scores[winners[0]].name})` : ""} • پات ${st.pot}`;
-        if (winners.includes(current.mySeat)) syncChips(share);
-        pushRoomAction("poker_showdown", {}); renderGame();
+        const reason = `🏆 برنده: ${wNames}${winners.length && scores[winners[0]] ? ` (${scores[winners[0]].name})` : ""} • پات ${st.pot} (۳ ثانیه رو)`;
+        pokerFinishHand(st, winners, share, reason, true);
       }
       function pokerAdvanceStageOrShowdown(st) {
-        const n = st.pCount || current.cap;
-        const alive = []; for (let i = 0; i < n; i++) if (!st.folded[i]) alive.push(i);
-        if (alive.length === 1) {
-          const w = alive[0]; st.stacks[w] += st.pot; current.ended = true;
+        const n = st.pCount || Math.max(2, current.cap);
+        const alive = []; for (let i = 0; i < n; i++) if (!st.folded[i] && !(st.spectator && st.spectator[i])) alive.push(i);
+        if (alive.length <= 1) {
+          const w = alive[0] ?? 0;
           const wName = (current.cap === 1 && w === 1) ? "دیلر" : (current.seats[w] || "دیلر");
-          current.result = `🏆 ${wName} برنده شد • پات ${st.pot}`;
-          if (w === current.mySeat) syncChips(st.pot);
-          pushRoomAction("poker_fold_win", {}); return renderGame();
+          return pokerFinishHand(st, [w], st.pot, `🏆 ${wName} برنده شد • پات ${st.pot} (۳ ثانیه رو)`, false);
         }
         if (st.stage === "Pre-Flop") { st.stage = "Flop"; st.comm = st.fullBoard.slice(0, 3); }
         else if (st.stage === "Flop") { st.stage = "Turn"; st.comm = st.fullBoard.slice(0, 4); }
@@ -1756,8 +1934,8 @@
         st.turnIdx = nextIdx; pushRoomAction("poker_stage", {}); renderGame(); schedulePokerBotIfNeeded();
       }
       function pokerApplySeatAction(seat, act, customRaise) {
-        const st = current.state, n = st.pCount || current.cap;
-        if (!current.started || current.ended || st.folded[seat] || st.allIn[seat]) return;
+        const st = current.state, n = st.pCount || Math.max(2, current.cap);
+        if (!current.started || current.ended || st.showdownHold || st.folded[seat] || st.allIn[seat] || (st.spectator && st.spectator[seat])) return;
         if (act === "fold") { st.folded[seat] = true; st.acted[seat] = true; }
         else if (act === "call") {
           const need = Math.max(0, st.currentBet - st.bets[seat]), paid = Math.min(st.stacks[seat], need);
@@ -1772,7 +1950,7 @@
           if (st.bets[seat] > st.currentBet) { st.currentBet = st.bets[seat]; st.acted = Array(n).fill(false); }
           st.allIn[seat] = true; st.acted[seat] = true;
         }
-        const alive = []; for (let i = 0; i < n; i++) if (!st.folded[i]) alive.push(i);
+        const alive = []; for (let i = 0; i < n; i++) if (!st.folded[i] && !(st.spectator && st.spectator[i])) alive.push(i);
         if (alive.length === 1) return pokerAdvanceStageOrShowdown(st);
         if (alive.every(i => st.allIn[i] || (st.acted[i] && st.bets[i] === st.currentBet))) return pokerAdvanceStageOrShowdown(st);
         const nextIdx = pokerNextActiveSeat(st, seat);
@@ -1782,11 +1960,13 @@
       function schedulePokerBotIfNeeded() {
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         if (!current || !current.started || current.type !== "poker" || current.ended || !isHostAuthority()) return;
-        const st = current.state; if (!shouldBotPlaySeat(st.turnIdx)) return;
+        const st = current.state;
+        if (st.showdownHold || !shouldBotPlaySeat(st.turnIdx)) return;
         pokerBotTimer = setTimeout(() => {
           if (!current || !current.started || current.type !== "poker" || current.ended || !isHostAuthority()) return;
-          const seat = st.turnIdx; if (!shouldBotPlaySeat(seat) || st.folded[seat] || st.allIn[seat]) return;
-          const need = Math.max(0, st.currentBet - st.bets[seat]), ev = evalPokerHand([...st.hands[seat], ...st.comm]), strong = ev.score >= 200000000;
+          const seat = st.turnIdx;
+          if (st.showdownHold || !shouldBotPlaySeat(seat) || st.folded[seat] || st.allIn[seat] || (st.spectator && st.spectator[seat])) return;
+          const need = Math.max(0, st.currentBet - st.bets[seat]), ev = evalPokerHand([...(st.hands[seat] || []), ...st.comm]), strong = ev.score >= 200000000;
           if (need === 0) pokerApplySeatAction(seat, strong && Math.random() < 0.35 ? "raise" : "call", 250);
           else if (need > st.stacks[seat] * 0.6 && !strong && Math.random() < 0.65) pokerApplySeatAction(seat, "fold");
           else if (strong && Math.random() < 0.25) pokerApplySeatAction(seat, "raise", 250);
@@ -1935,7 +2115,7 @@
         document.getElementById("rematchBtn").addEventListener("click", () => {
           if (!current) return;
           if (NO_RESET_GAMES.has(current.type)) return;
-          if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+          clearPokerTimers();
           clearHokmTimers();
           liftedCardIndex = null;
           if (RESTART_IN_RESET_SLOT.has(current.type)) {
@@ -1950,7 +2130,7 @@
         });
         document.getElementById("leaveBtn").addEventListener("click", () => {
           if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
-          if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
+          clearPokerTimers();
           clearHokmTimers();
           RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
           RoomSync.disconnect(); current = null; swapPickIdx = null; liftedCardIndex = null; setHint("");
