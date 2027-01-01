@@ -239,6 +239,17 @@
     #bgSvg { width: 100%; height: 100%; display: block; }
     .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15,8,4,0.8); border: 1px solid rgba(255,209,102,0.5); pointer-events: none; z-index: 6; }
     .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #d9dee7); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; transform: rotate(var(--rot, 0deg)); }
+    /* ===== SHELEM ADD-ON (CSS) START ===== */
+    .sh-table{border-radius:90px/60px;border:10px solid #4a2812;background:radial-gradient(ellipse at 50% 40%,#1d8a57,#0b4a30 65%,#052a1b);box-shadow:inset 0 0 0 3px #d9b45b,inset 0 0 50px rgba(0,0,0,.6);padding:18px 8px;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .sh-row{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center}
+    .sh-table .pk-card .pk-rank{font-size:14px}.sh-table .pk-card .pk-center{font-size:25px}
+    .sh-back{display:inline-block;width:30px;height:44px;border-radius:6px;border:2px solid #ffe19a;box-shadow:0 3px 6px #0008}
+    .sh-mate{background:repeating-linear-gradient(45deg,#1d4ed8 0 4px,#172554 4px 8px)}
+    .sh-foe{background:repeating-linear-gradient(-45deg,#b91c1c 0 4px,#450a0a 4px 8px)}
+    .sh-mid{display:grid;grid-template-columns:76px 1fr 76px;align-items:center;width:100%;text-align:center;font-size:11px;font-weight:800;gap:4px}
+    .sh-glass{min-width:54px;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.45);background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.07));backdrop-filter:blur(8px);color:#fff;font-weight:900;font-family:inherit;box-shadow:inset 0 1px 0 #fff6,0 4px 10px #0006}
+    .sh-glass:disabled{opacity:.4}
+    /* ===== SHELEM ADD-ON (CSS) END ===== */
   </style>
 </head>
 <body>
@@ -1333,6 +1344,154 @@
       window.rpsNextRound = () => { const prevStats = current.state.stats || initRpsState(current.seats).stats; current.ended = false; current.result = ""; current.state = { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: prevStats }; pushRoomAction("rps_next", {}); renderGame(); };
       window.chessClick = (r,c) => { const st=current.state; if(!current.started||current.ended||!isMyTurn())return; const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES; if(!st.sel){if(myPieces.has(st.board[r][c]))st.sel=[r,c];} else{ const[sr,sc]=st.sel; if(isLegalChessMove(st.board,sr,sc,r,c)){ st.board[r][c]=st.board[sr][sc]; st.board[sr][sc]=""; if(st.board[r][c]==="♙"&&r===0)st.board[r][c]="♕"; if(st.board[r][c]==="♟"&&r===7)st.board[r][c]="♛"; st.sel=null; st.turnIdx=isWhiteSeat?1:0; pushRoomAction("chess_move", { sr, sc, r, c }); renderGame(); if(!hasHumanOpponent()){ setTimeout(()=>{ const oppMoves=getAllLegalMoves(st.board,false); if(oppMoves.length){ const m=oppMoves[Math.floor(Math.random()*oppMoves.length)]; st.board[m[2]][m[3]]=st.board[m[0]][m[1]]; st.board[m[0]][m[1]]=""; } st.turnIdx=0; renderGame(); },380); } return; } st.sel=myPieces.has(st.board[r][c])?[r,c]:null; } renderGame(); };
       window.chessResign = () => { if(!current||current.type!=="chess"||!current.started||current.ended)return; current.ended=true; current.result=`🏳️ تسلیم شد`; pushRoomAction("chess_resign", { seat: current.mySeat }); renderGame(); };
+
+      /* ===== SHELEM ADD-ON (JS) START ===== */
+      let shTimer = null, shPick = null;
+      const SH_SUITS = ["♠","♥","♦","♣"], SH_TARGET = 1400;
+      const shFoe = (a, b) => a % 2 !== b % 2;
+      const shSuit = (c, st) => cardSuit(c, st.trump, true);
+      const shPow = (c, st) => cardPower(c, st.leadSuit, st.trump, true);
+      const shVal = c => trickPointsJoker([c]) - 5;
+      function shNew(scores, starter) {
+        const d = newDeck(true), kitty = d.splice(0, 6), s = starter ?? Math.floor(Math.random() * 4);
+        return { cap: 4, phase: "bid", starter: s, currentBid: 0, highestBidder: null, shelemCalled: false, passed: [false,false,false,false], bidTurn: s, turnIdx: s, hakemIdx: -1, trump: null, kitty, hands: [0,1,2,3].map(() => sortHand(d.splice(0, 12))), discardSel: [], leadSuit: null, table: [], teamTrickPts: [0,0], teamTricksCount: [0,0], teamScores: scores || [0,0], trickNum: 0, goal: SH_TARGET, msg: "" };
+      }
+      initShelemJokerHand = (cap, scores) => shNew(scores);
+
+      function shBid(st, seat, kind) {
+        if (kind === "shelem") { st.shelemCalled = true; st.currentBid = 200; st.highestBidder = seat; return shTakeKitty(st); }
+        if (kind === "raise") { st.currentBid = st.currentBid ? st.currentBid + 5 : 120; st.highestBidder = seat; }
+        else st.passed[seat] = true;
+        const active = [0,1,2,3].filter(i => !st.passed[i]);
+        if (st.highestBidder === null && active.length <= 1) { current.state = shNew(st.teamScores, nextCounterClockwise(st.starter, 4)); current.state.msg = "سه پاس؛ ورق‌ها دوباره پخش شد."; return; }
+        if (st.highestBidder !== null && active.length === 1) return shTakeKitty(st);
+        let n = seat; do { n = nextCounterClockwise(n, 4); } while (st.passed[n]);
+        st.bidTurn = st.turnIdx = n;
+      }
+      function shTakeKitty(st) {
+        st.hakemIdx = st.turnIdx = st.highestBidder;
+        st.hands[st.hakemIdx] = sortHand([...st.hands[st.hakemIdx], ...st.kitty]);
+        st.phase = "kitty";
+      }
+      function shDiscard(st, cards) {
+        const hand = st.hands[st.hakemIdx];
+        for (const c of cards) hand.splice(hand.indexOf(c), 1);
+        st.teamTrickPts[st.hakemIdx % 2] += trickPointsJoker(cards);
+        st.phase = "trump";
+      }
+      function shTrump(st, s) { st.trump = s; st.phase = "play"; st.turnIdx = st.hakemIdx; }
+      function shLegal(st, seat) {
+        let cards = st.hands[seat];
+        if (st.leadSuit) { const same = cards.filter(c => shSuit(c, st) === st.leadSuit); if (same.length) cards = same; }
+        else if (st.trickNum === 0 && seat === st.hakemIdx) cards = cards.filter(c => !isJoker(c));
+        return cards;
+      }
+      function shPlay(st, seat, card) {
+        st.hands[seat].splice(st.hands[seat].indexOf(card), 1);
+        if (!st.table.length) st.leadSuit = shSuit(card, st);
+        st.table.push({ idx: seat, card });
+        st.turnIdx = st.table.length === 4 ? -1 : nextCounterClockwise(seat, 4);
+      }
+      const shBest = st => st.table.reduce((a, b) => shPow(b.card, st) > shPow(a.card, st) ? b : a);
+      function shCollect(st) {
+        const w = shBest(st).idx, team = w % 2;
+        st.teamTrickPts[team] += trickPointsJoker(st.table.map(x => x.card));
+        st.teamTricksCount[team]++; st.trickNum++; st.table = []; st.leadSuit = null; st.turnIdx = w;
+        if (st.trickNum === 12) shScore(st);
+      }
+      function shScore(st) {
+        const h = st.hakemIdx % 2, o = 1 - h, hp = st.teamTrickPts[h], op = st.teamTrickPts[o], bid = st.currentBid, all = st.teamTricksCount[h] === 12;
+        const delta = st.shelemCalled ? (all ? 400 : -400) : all ? bid * 2 : hp >= bid ? hp : op > 100 ? -bid * 2 : -bid;
+        st.teamScores[h] += delta; st.teamScores[o] += op;
+        st.phase = "done"; st.turnIdx = -1;
+        st.msg = `تیم ${h + 1} (حاکم): ${delta > 0 ? "+" : ""}${delta} | تیم ${o + 1}: +${op}`;
+        const [a, b] = st.teamScores;
+        if (a >= SH_TARGET || b >= SH_TARGET) {
+          const win = a >= SH_TARGET && b >= SH_TARGET ? h : a >= SH_TARGET ? 0 : 1;
+          current.ended = true; current.result = `🏆 تیم ${win + 1} برنده شد (${a} - ${b})`;
+        }
+      }
+      function shBot(st) {
+        const seat = st.phase === "kitty" || st.phase === "trump" ? st.hakemIdx : st.turnIdx;
+        if (!shouldBotPlaySeat(seat)) return false;
+        const hand = st.hands[seat];
+        const len = s => hand.filter(c => c.endsWith(s)).length;
+        const longest = [...SH_SUITS].sort((a, b) => len(b) - len(a))[0];
+        if (st.phase === "bid") {
+          const limit = 70 + hand.filter(isJoker).length * 18 + hand.filter(c => c[0] === "A").length * 9 + len(longest) * 8 + hand.filter(c => c.startsWith("10")).length * 3;
+          const next = st.currentBid ? st.currentBid + 5 : 120;
+          const mate = st.highestBidder !== null && !shFoe(seat, st.highestBidder);
+          shBid(st, seat, !mate && next <= Math.min(limit, 200) ? "raise" : "pass");
+        } else if (st.phase === "kitty") {
+          const keep = c => (isJoker(c) ? 1000 : 0) + (c.endsWith(longest) ? 100 : 0) + shVal(c) * 5 + (RANK_VAL[c.slice(0, -1)] || 0);
+          shDiscard(st, [...hand].sort((a, b) => keep(a) - keep(b)).slice(0, 6));
+        } else if (st.phase === "trump") shTrump(st, longest);
+        else {
+          const legal = shLegal(st, seat), low = [...legal].sort((a, b) => (shVal(a) * 100 + shPow(a, st)) - (shVal(b) * 100 + shPow(b, st)));
+          let card = low[0];
+          if (st.table.length) {
+            const best = shBest(st);
+            if (!shFoe(seat, best.idx)) card = legal.filter(c => !isJoker(c) && c[0] !== "A").sort((a, b) => shVal(b) - shVal(a))[0] || card;
+            else card = low.filter(c => shPow(c, st) > shPow(best.card, st)).sort((a, b) => shPow(a, st) - shPow(b, st))[0] || card;
+          } else card = legal.find(c => c[0] === "A") || card;
+          shPlay(st, seat, card);
+        }
+        return true;
+      }
+      function shTick() {
+        shTimer = null;
+        if (!current || current.type !== "shelem" || !current.started || current.ended || !isHostAuthority()) return;
+        const st = current.state;
+        if (st.table.length === 4) shCollect(st);
+        else if (st.phase === "done") current.state = shNew(st.teamScores, nextCounterClockwise(st.starter, 4));
+        else if (!shBot(st)) return;
+        pushRoomAction("shelem_step", {}); renderGame();
+      }
+      function shDone() { pushRoomAction("shelem_act", {}); renderGame(); }
+      const shMine = phase => current && current.type === "shelem" && current.started && !current.ended && current.state.phase === phase && (phase === "kitty" || phase === "trump" ? current.state.hakemIdx : current.state.turnIdx) === current.mySeat;
+      window.shAct = (kind, val) => {
+        if (!current) return;
+        const st = current.state;
+        if (kind === "bid" && shMine("bid")) shBid(st, current.mySeat, val);
+        else if (kind === "trump" && shMine("trump")) shTrump(st, SH_SUITS[val]);
+        else if (kind === "discard" && shMine("kitty") && st.discardSel.length === 6) { const cards = st.discardSel.map(i => st.hands[st.hakemIdx][i]); st.discardSel = []; shDiscard(st, cards); }
+        else if (kind === "card" && shMine("kitty")) {
+          if (isJoker(st.hands[current.mySeat][val])) return setHint("جوکر را نمی‌توان خواباند.");
+          const p = st.discardSel.indexOf(val); if (p >= 0) st.discardSel.splice(p, 1); else if (st.discardSel.length < 6) st.discardSel.push(val);
+          return renderGame();
+        } else if (kind === "card" && shMine("play")) {
+          const card = st.hands[current.mySeat][val];
+          if (!shLegal(st, current.mySeat).includes(card)) return setHint("این برگ مجاز نیست: خال زمین را بازی کنید (اولین برگ حاکم هم جوکر نباشد).");
+          if (shPick !== val) { shPick = val; return renderGame(); }
+          shPick = null; setHint(""); shPlay(st, current.mySeat, card);
+        } else return;
+        shDone();
+      };
+      function shRender() {
+        const g = current, st = g.state, me = g.mySeat, team = me % 2;
+        const btn = (text, call, off) => `<button class="sh-glass" ${off ? "disabled" : ""} onclick="${call}">${text}</button>`;
+        const seatHtml = rel => { const i = (me + rel) % 4, n = (st.hands[i] || []).length; return `<div><div>${g.seats[i] === "bot" ? "ربات" : g.seats[i]}${st.turnIdx === i ? " ⏳" : ""}${st.hakemIdx === i ? " 👑" : ""}</div><span class="sh-back ${rel === 2 ? "sh-mate" : "sh-foe"}"></span><div>${n} برگ</div>${st.phase === "bid" && st.passed[i] ? "<div>پاس</div>" : ""}</div>`; };
+        const played = st.table.map(x => `<div style="text-align:center;font-size:10px">${pokerCardHtml(x.card)}<div>${x.idx === me ? "شما" : (x.idx + 2) % 4 === me ? "یار" : "حریف"}</div></div>`).join("");
+        let controls = "";
+        if (shMine("bid")) { const next = st.currentBid ? st.currentBid + 5 : 120; controls = btn(`خواندن ${next}`, "shAct('bid','raise')", next > 200) + btn("شلم", "shAct('bid','shelem')") + btn("پاس", "shAct('bid','pass')"); }
+        else if (shMine("kitty")) controls = `<span>۶ برگ برای خواباندن انتخاب کنید (${st.discardSel.length}/6)</span>` + btn("خواباندن", "shAct('discard')", st.discardSel.length !== 6);
+        else if (shMine("trump")) controls = "<span>حکم:</span>" + SH_SUITS.map((s, i) => btn(`${s} ${SUIT_LABEL[s]}`, `shAct('trump',${i})`)).join("");
+        else if (shMine("play")) controls = "<span>برگ را دو بار لمس کنید</span>";
+        const hand = (st.hands[me] || []).map((c, i) => `<div onclick="shAct('card',${i})">${pokerCardHtml(c, false, st.discardSel.includes(i) || (st.phase === "play" && shPick === i) ? "selected-drop" : "")}</div>`).join("");
+        const stage = document.getElementById("stage");
+        stage.innerHTML = `<div class="sh-table">${pokerDealerHtml()}<div class="pill">خوانده: ${st.shelemCalled ? "شلم" : st.currentBid || "—"} | حکم: ${st.trump || "—"}</div><div class="row-center"><span class="pill">ما: ${st.teamScores[team]}</span><span class="pill">حریف: ${st.teamScores[1 - team]}</span><span class="pill">این دست: ${st.teamTrickPts[team]} - ${st.teamTrickPts[1 - team]}</span></div>${st.msg ? `<div class="pill">${st.msg}</div>` : ""}${seatHtml(2)}<div class="sh-mid">${seatHtml(3)}<div class="sh-row" style="min-height:96px">${played}</div>${seatHtml(1)}</div><div class="sh-row">${controls}</div><div class="sh-row" style="margin-top:12px">${hand}</div></div>`;
+      }
+      const shOriginalRender = renderGame;
+      renderGame = function () {
+        shOriginalRender();
+        if (!current || current.type !== "shelem") return;
+        shRender();
+        if (!shTimer && current.started && !current.ended && isHostAuthority()) {
+          const st = current.state;
+          shTimer = setTimeout(shTick, st.phase === "done" ? 5000 : st.table.length === 4 ? 1500 : 700);
+        }
+      };
+      /* ===== SHELEM ADD-ON (JS) END ===== */
 
       document.getElementById("userName").textContent = USER_NAME;
       syncChips(0); updateNetBadges();
