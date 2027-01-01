@@ -151,7 +151,7 @@
     .hokm-pos-bottom { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .hokm-center-cross { position: relative; width: 196px; height: 166px; }
     .hokm-center-cross.mode-2p { width: 150px; height: 150px; }
-    .hokm-play-slot { position: absolute; transition: transform 0.45s ease, opacity 0.45s ease; }
+    .hokm-play-slot { position: absolute; transition: transform 0.35s ease, opacity 0.35s ease; }
     .hokm-play-slot.slot-bottom { bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 4; }
     .hokm-play-slot.slot-top { top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; }
     .hokm-play-slot.slot-left { left: 4px; top: 50%; transform: translateY(-50%); z-index: 2; }
@@ -917,26 +917,10 @@
         const playerHand = hands[0] || [];
         const isNaturalBj = count === 1 && bjTotal(playerHand) === 21 && playerHand.length === 2;
         return {
-          deck: d,
-          dealer: [d.pop(), d.pop()],
-          hands,
-          stacks,
-          stack: stacks[0],
-          bank,
-          bets,
-          bet: bets[0],
-          handNum,
-          stoodSeats,
-          bustedSeats,
-          doubledSeats,
-          doubled: false,
-          stood: false,
-          bjClaimed: false,
-          naturalBj: isNaturalBj,
-          roundOver: false,
-          roundWinnerLabel: "",
-          roundMsg: isNaturalBj ? "🎉 بلک‌جک طبیعی! می‌توانید از بانک درخواست سکه کنید." : "",
-          turnIdx: 0
+          deck: d, dealer: [d.pop(), d.pop()], hands, stacks, stack: stacks[0], bank, bets, bet: bets[0],
+          handNum, stoodSeats, bustedSeats, doubledSeats, doubled: false, stood: false, bjClaimed: false,
+          naturalBj: isNaturalBj, roundOver: false, roundWinnerLabel: "",
+          roundMsg: isNaturalBj ? "🎉 بلک‌جک طبیعی! می‌توانید از بانک درخواست سکه کنید." : "", turnIdx: 0
         };
       }
 
@@ -1445,7 +1429,8 @@
                 ? `<div class="hokm-cross-arena"><div class="hokm-pos-left">${seatBack(2)}</div><div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards}</div></div><div class="hokm-pos-right">${seatBack(1)}</div><div class="hokm-pos-bottom"><span class="hokm-seat-tag ${g.started&&!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div></div>`
                 : `<div class="hokm-cross-arena"><div class="hokm-pos-top">${seatBack(2)}</div><div class="hokm-pos-left">${seatBack(3)}</div><div class="hokm-pos-center"><div class="hokm-center-cross">${centerCards}</div></div><div class="hokm-pos-right">${seatBack(1)}</div><div class="hokm-pos-bottom"><span class="hokm-seat-tag ${g.started&&!g.ended&&st.turnIdx===mySeat?"turn":""}">${g.seats[mySeat]} (${myHand.length})</span></div></div>`;
             const handHtml = myHand.map((c, i) => `<div class="hokm-hand-card ${liftedCardIndex===i?"lifted":""}" data-card-mode="hokm" data-card-idx="${i}">${pokerCardHtml(c)}</div>`).join("");
-            stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${Math.min(13,st.trickNum+1)}/13</div><div class="hokm-hud-strip"><span class="hokm-hud-chip">ما: ${st.tricksWon[myTeam]}</span><span class="hokm-hud-chip">حریف: ${st.tricksWon[oppTeam]}</span><span class="hokm-hud-chip">امتیاز کل (تا ۷): ${st.teamPoints[myTeam]} - ${st.teamPoints[oppTeam]}</span></div></div>${crossArena}<div class="table-zone">${picker}<div class="hokm-hand-row">${handHtml}</div></div></div>`;
+            const endBanner = (g.ended && g.result) ? `<div class="pill" style="margin-top:4px;">${g.result}</div>` : "";
+            stage.innerHTML = `<div class="hokm-table"><div class="table-zone"><div class="pill">حکم: ${st.trump?`${st.trump} ${SUIT_LABEL[st.trump]}`:"انتظار حکم"} • دست ${Math.min(13,st.trickNum+1)}/13</div><div class="hokm-hud-strip"><span class="hokm-hud-chip">ما: ${st.tricksWon[myTeam]}</span><span class="hokm-hud-chip">حریف: ${st.tricksWon[oppTeam]}</span><span class="hokm-hud-chip">امتیاز کل (تا ۷): ${st.teamPoints[myTeam]} - ${st.teamPoints[oppTeam]}</span></div>${endBanner}</div>${crossArena}<div class="table-zone">${picker}<div class="hokm-hand-row">${handHtml}</div></div></div>`;
             bindCardSwipeGestures();
           }
         } else if (g.type === "shelem") {
@@ -1646,7 +1631,12 @@
         const isLoneTrumpLead = Boolean(st.trump && !st.table.length && card.endsWith(st.trump) && hand.filter(c => c.endsWith(st.trump)).length === 0);
         if (!st.table.length) st.leadSuit = card.slice(-1);
         st.table.push({ idx: st.turnIdx, card });
-        if (st.table.length === current.cap) { if (canHostRunHokmCollect()) return resolveHokmTrick(); pushRoomAction("hokm_bot_play", {}); return renderGame(); }
+        if (st.table.length === current.cap) {
+          pushRoomAction("hokm_bot_play", {});
+          renderGame();
+          if (canHostRunHokmCollect()) resolveHokmTrick();
+          return;
+        }
         st.turnIdx = nextCounterClockwise(st.turnIdx, current.cap); pushRoomAction("hokm_bot_play", {}); renderGame();
         if (isTrumpCut || isLoneTrumpLead) triggerTableShake();
         scheduleHokmBot(450);
@@ -1666,13 +1656,22 @@
             const allCardsPlayed = st.hands.every(h => h.length === 0);
             if (allCardsPlayed || st.trickNum >= 13) {
               st.table = []; st.leadSuit = null; st.collecting = false;
-              const champ = st.tricksWon[0] > st.tricksWon[1] ? 0 : 1, loser = 1 - champ, hokmSar = st.tricksWon[loser] === 0;
-              st.teamPoints[champ] += hokmSar ? 2 : 1; st.hakemIdx = champ;
+              const hakemTeam = teamOf(st.hakemIdx, current.cap);
+              const champ = st.tricksWon[0] > st.tricksWon[1] ? 0 : 1;
+              const loser = 1 - champ;
+              const isKoot = st.tricksWon[loser] === 0;
+              const isHakemKoot = isKoot && champ === hakemTeam;
+              const ptsGain = isHakemKoot ? 3 : (isKoot ? 2 : 1);
+              st.teamPoints[champ] += ptsGain;
+              const nextHakem = champ === hakemTeam ? st.hakemIdx : champ;
+              st.hakemIdx = nextHakem;
               if (st.teamPoints[0] >= 7 || st.teamPoints[1] >= 7) {
                 const matchChamp = st.teamPoints[0] >= 7 ? 0 : 1;
+                const isBam = st.teamPoints[1 - matchChamp] === 0;
                 const matchLabel = current.cap === 4 ? (matchChamp === 0 ? "تیم ۱" : "تیم ۲") : (matchChamp === 0 ? current.seats[0] : current.seats[1]);
-                current.ended = true; current.result = `🏆 برنده بازی (امتیاز ۷): ${matchLabel} (${st.teamPoints[0]} - ${st.teamPoints[1]})`;
-                if (teamOf(current.mySeat, current.cap) === matchChamp) syncChips(hokmSar ? 1000 : 500);
+                current.ended = true;
+                current.result = `🏆 برنده بازی${isBam ? " (بام!)" : ""}: ${matchLabel} (${st.teamPoints[0]} - ${st.teamPoints[1]})`;
+                if (teamOf(current.mySeat, current.cap) === matchChamp) syncChips(isBam ? 1500 : (isKoot ? 1000 : 500));
                 pushRoomAction("hokm_match_end", {}); return renderGame();
               }
               pushRoomAction("hokm_round_step", {}); renderGame();
@@ -1680,14 +1679,14 @@
               hokmAutoRoundTimer = setTimeout(() => {
                 hokmAutoRoundTimer = null; if (!current || current.type !== "hokm" || current.ended) return;
                 current.result = ""; liftedCardIndex = null;
-                current.state = initHokmHand(current.cap, champ, [...st.teamPoints], true);
+                current.state = initHokmHand(current.cap, nextHakem, [...st.teamPoints], true);
                 pushRoomAction("hokm_next_round", {}); renderGame(); scheduleHokmBot(550);
               }, 1100);
               return;
             }
             st.turnIdx = best.idx; pushRoomAction("hokm_trick", {}); renderGame(); scheduleHokmBot(550);
-          }, 380);
-        }, 700);
+          }, 300);
+        }, 1500);
       }
       window.hokmChooseTrump = (s) => {
         const st = current.state; if (!current.started || st.phase !== "trump" || st.hakemIdx !== current.mySeat) return;
@@ -1705,7 +1704,12 @@
         const isLoneTrumpLead = Boolean(st.trump && !st.table.length && card.endsWith(st.trump) && hand.filter(c => c.endsWith(st.trump)).length === 0);
         if (!st.table.length) st.leadSuit = suit;
         st.table.push({ idx: seat, card });
-        if (st.table.length === current.cap) { if (canHostRunHokmCollect()) return resolveHokmTrick(); pushRoomAction("hokm_play", { i }); return renderGame(); }
+        if (st.table.length === current.cap) {
+          pushRoomAction("hokm_play", { i });
+          renderGame();
+          if (canHostRunHokmCollect()) resolveHokmTrick();
+          return;
+        }
         st.turnIdx = nextCounterClockwise(seat, current.cap); pushRoomAction("hokm_play", { i }); renderGame();
         if (isTrumpCut || isLoneTrumpLead) triggerTableShake();
         scheduleHokmBot(480);
@@ -1806,7 +1810,7 @@
         if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* پوکر هولدم */
+      /* پوکر هولدم (قفل نهایی) */
       function pokerNextActiveSeat(st, from) {
         const n = st.pCount || Math.max(2, current.cap);
         for (let step = 1; step <= n; step++) {
@@ -1962,7 +1966,7 @@
       window.updatePokerRaise = (v) => { const stepped = Math.min(POKER_TABLE_CAP, Math.max(50, Math.round((Number(v) || 50) / 50) * 50)); current.state.raiseAmt = stepped; const el = document.getElementById("pokerRaiseVal"); if (el) el.textContent = String(stepped); };
       window.pokerAct = (act) => { if (!current || !current.started || current.type !== "poker" || current.ended || !isMyTurn()) return; pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt); };
 
-      /* تخته نرد */
+      /* تخته نرد (قفل نهایی) */
       function bgStartNextLeg(winnerSide, ptsGain) {
         const st = current.state;
         if (!Array.isArray(st.matchPts)) st.matchPts = [0, 0];
@@ -2135,6 +2139,7 @@
         poolRaf=requestAnimationFrame(step);
       };
 
+      /* دوز (قفل نهایی) */
       window.doozMove = (i) => {
         const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return;
         const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark;
@@ -2146,6 +2151,7 @@
         pushRoomAction("dooz_move", { i }); renderGame();
       };
 
+      /* بلک‌جک ۲۱ (قفل نهایی) */
       function bjScheduleNextRound(st) {
         clearBjTimers();
         if (!current || current.type !== "bj" || !current.started) return;
@@ -2302,6 +2308,8 @@
         st.stoodSeats[seat] = true;
         return bjAdvanceTurnOrSettle(st);
       };
+
+      /* سنگ‌کاغذ‌قیچی (قفل نهایی) */
       window.rpsAct = (p) => {
         if (!current || !current.started || current.type !== "rps" || current.ended) return;
         const st = current.state; if (!st.stats) st.stats = initRpsState(current.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -2325,6 +2333,7 @@
         setHint(""); pushRoomAction("rps_next", {}); renderGame();
       };
 
+      /* شطرنج (قفل نهایی) */
       window.chessClick = (r,c) => {
         const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
         const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES;
