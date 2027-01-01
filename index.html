@@ -93,6 +93,22 @@
       padding: 16px 12px 18px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px;
       overflow: hidden;
     }
+    .bj-bank-rect {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 12px;
+      background: rgba(6, 12, 24, 0.84);
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      color: #fde68a; font-size: 12px; font-weight: 900;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+    }
+    .bj-stack-rect {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px; border-radius: 12px;
+      background: rgba(6, 15, 11, 0.88);
+      border: 1px solid rgba(0, 245, 212, 0.6);
+      color: #a7f3d0; font-size: 12px; font-weight: 900;
+      margin-bottom: 4px;
+    }
 
     .hokm-table {
       position: relative;
@@ -340,7 +356,7 @@
     (function () {
       const GAMES = [
         { id: "dooz", title: "دوز", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "🟥" },
-        { id: "bj", title: "بلک‌جک ۲۱", caps: [2, 3, 4], maxPlayers: 4, capText: "۲-۴ نفره", icon: "🃏" },
+        { id: "bj", title: "بلک‌جک ۲۱", caps: [1, 2, 3, 4], maxPlayers: 4, capText: "۱-۴ نفره", icon: "🃏" },
         { id: "rps", title: "سنگ‌کاغذ‌قیچی", caps: [2], maxPlayers: 2, capText: "۲ نفره", icon: "✊" },
         { id: "hokm", title: "حکم", caps: [2, 3, 4], maxPlayers: 4, capText: "۲-۴ نفره", icon: "👑" },
         { id: "shelem", title: "شلم جوکر", caps: [4], maxPlayers: 4, capText: "۴ نفره (لوزی)", icon: "🂡" },
@@ -354,6 +370,8 @@
       const RESTART_IN_RESET_SLOT = new Set(["dooz", "rps"]);
       const BASE_CHIPS = 20000;
       const POKER_TABLE_CAP = 10000;
+      const BJ_ENTRY_FEE = 500;
+      const BJ_HIT_FEE = 250;
 
       const MULTIPLAYER_CFG = { peerPrefix: "doozminiapp-room-", roomTtlMs: 30 * 60 * 1000 };
       const RPS_FA = { rock: "✊ سنگ", paper: "✋ کاغذ", scissors: "✌️ قیچی" };
@@ -387,12 +405,15 @@
       try { chips = Math.max(BASE_CHIPS, Number(localStorage.getItem("dooz_chips") || String(BASE_CHIPS))); } catch (_) { chips = BASE_CHIPS; }
       let rooms = {};
       try { rooms = JSON.parse(localStorage.getItem("dooz_rooms") || "{}"); } catch (_) { rooms = {}; }
-      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, pokerShowdownTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, swapPickIdx = null;
+      let current = null, poolRaf = null, poolDrag = null, pokerBotTimer = null, pokerShowdownTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, bjNextHandTimer = null, swapPickIdx = null;
       let liftedCardIndex = null, cardGestureState = null, lastCardTap = { mode: null, idx: -1, time: 0 };
 
       function clearPokerTimers() {
         if (pokerBotTimer) { clearTimeout(pokerBotTimer); pokerBotTimer = null; }
         if (pokerShowdownTimer) { clearTimeout(pokerShowdownTimer); pokerShowdownTimer = null; }
+      }
+      function clearBjTimers() {
+        if (bjNextHandTimer) { clearTimeout(bjNextHandTimer); bjNextHandTimer = null; }
       }
 
       function normCode(raw) {
@@ -860,6 +881,32 @@
         while (t > 21 && aces > 0) { t -= 10; aces--; }
         return t;
       }
+      function bjDealRoundState(cap, existingStack = POKER_TABLE_CAP, existingBank = 0, handNum = 1) {
+        const d = newDeck(false);
+        const stack = Math.max(0, Number(existingStack) || 0);
+        const entry = Math.min(stack, BJ_ENTRY_FEE);
+        const nextStack = stack - entry;
+        const bank = Math.max(0, Number(existingBank) || 0) + entry;
+        const hands = Array.from({ length: Math.max(1, cap) }, () => [d.pop(), d.pop()]);
+        const playerHand = hands[0] || [];
+        const isNaturalBj = cap === 1 && bjTotal(playerHand) === 21 && playerHand.length === 2;
+        return {
+          deck: d,
+          dealer: [d.pop(), d.pop()],
+          hands,
+          stack: nextStack,
+          bank,
+          bet: entry,
+          handNum,
+          doubled: false,
+          stood: false,
+          bjClaimed: false,
+          naturalBj: isNaturalBj,
+          roundOver: false,
+          roundMsg: isNaturalBj ? "🎉 بلک‌جک طبیعی! می‌توانید از بانک درخواست سکه کنید." : "",
+          turnIdx: 0
+        };
+      }
 
       function evalFivePoker(cards) {
         const vals = cards.map(c => RANK_VAL[c.slice(0, -1)] || 0).sort((a,b)=>b-a);
@@ -1101,7 +1148,11 @@
       function makeGameState(type, cap, seatsOverride = null, prevBgScores = null) {
         const seats = seatsOverride || buildEmptySeats(cap);
         if (type === "dooz") return { board: Array(9).fill(""), turnIdx: 0 };
-        if (type === "bj") { const d = newDeck(false); return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 }; }
+        if (type === "bj") {
+          if (cap === 1) return bjDealRoundState(1, POKER_TABLE_CAP, 0, 1);
+          const d = newDeck(false);
+          return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 };
+        }
         if (type === "rps") return initRpsState(seats);
         if (type === "billiard") { const W = 410, H = 255; return { W, H, r: 9.5, cue: { x: W * 0.22, y: H * 0.5, vx: 0, vy: 0, potted: false }, balls: makeRackBalls(W, H), aimAngle: 0, pull: 22, moving: false, scratch: false, score: 0, botScore: 0, turnIdx: 0 }; }
         if (type === "hokm") return initHokmHand(cap, null, [0, 0], false);
@@ -1133,6 +1184,7 @@
         if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
         clearPokerTimers();
         clearHokmTimers();
+        clearBjTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
         pruneExpiredRooms();
@@ -1207,6 +1259,7 @@
         if (!current || !isHostAuthority()) return;
         clearPokerTimers();
         clearHokmTimers();
+        clearBjTimers();
         swapPickIdx = null;
         liftedCardIndex = null;
         current.seats = RoomSync.isHost
@@ -1279,8 +1332,37 @@
         if (g.type === "dooz") {
           stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${st.board.map((v,i)=>`<button class="ttt-cell ${v==="X"?"x":v==="O"?"o":""}" onclick="doozMove(${i})">${v}</button>`).join("")}</div></div>`;
         } else if (g.type === "bj") {
-          const myHand = st.hands[g.mySeat] || st.hands[0] || [];
-          stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
+          if (g.cap === 1) {
+            const myHand = st.hands[0] || [];
+            const revealDealer = st.stood || st.roundOver || g.ended;
+            const canDouble = !st.roundOver && !g.ended && !st.stood && !st.doubled && myHand.length === 2 && st.stack >= st.bet;
+            const canHit = !st.roundOver && !g.ended && !st.stood && !st.naturalBj && st.stack >= BJ_HIT_FEE;
+            const canStand = !st.roundOver && !g.ended && !st.stood && !st.naturalBj;
+            const canClaimBj = !g.ended && st.naturalBj && !st.bjClaimed && st.bank > 0;
+            stage.innerHTML = `
+              <div class="casino-table">
+                <div class="table-zone">
+                  <div class="bj-bank-rect">🏦 بانک میز: <strong>${st.bank}</strong> سکه • دست #${st.handNum || 1}</div>
+                  <div class="muted">دیلر: ${revealDealer ? bjTotal(st.dealer) : "پنهان"}</div>
+                  <div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!revealDealer&&i>0)).join("")}</div>
+                  ${st.roundMsg ? `<div class="pill">${st.roundMsg}</div>` : ""}
+                </div>
+                <div class="table-zone">
+                  <div class="bj-stack-rect">🪙 سکه میز شما: <strong>${st.stack}</strong> • شرط دست: ${st.bet}</div>
+                  <div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div>
+                  <div class="muted">دست شما: ${bjTotal(myHand)} | ورود: ${BJ_ENTRY_FEE} | کارت: ${BJ_HIT_FEE}</div>
+                  <div class="row-center">
+                    ${canClaimBj ? `<button class="btn btn-ok" onclick="bjClaimNatural()">👑 درخواست سکه بلک‌جک</button>` : ""}
+                    <button class="btn btn-ok" ${!canHit?"disabled":""} onclick="bjAct('hit')">➕ کارت (${BJ_HIT_FEE})</button>
+                    <button class="btn btn-pink" ${!canStand?"disabled":""} onclick="bjAct('stand')">✋ توقف</button>
+                    <button class="btn btn-cyan" ${!canDouble?"disabled":""} onclick="bjAct('double')">⚡ دابل (${st.bet})</button>
+                  </div>
+                </div>
+              </div>`;
+          } else {
+            const myHand = st.hands[g.mySeat] || st.hands[0] || [];
+            stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
+          }
         } else if (g.type === "rps") {
           const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
           if (!st.stats) st.stats = initRpsState(g.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -1688,139 +1770,7 @@
         if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* تخته نرد (قفل‌شده و بدون تغییر) */
-      function drawBackgammonSvg() {
-        const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
-        const st = current.state, isWhiteSeat = current.mySeat === 0, targets = (isMyTurn() && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isWhiteSeat) : new Map();
-        const fromViewPt = (viewPt) => isWhiteSeat ? viewPt : (23 - viewPt);
-        const topBase = 28, topTip = 246, botBase = 552, botTip = 334, barY = 290;
-        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="580" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="580" fill="#4a2610"/>`;
-        for (let i=0;i<12;i++) {
-          const vTop=23-i, vBot=i;
-          const ptTop=fromViewPt(vTop), ptBot=fromViewPt(vBot);
-          const x=14+i*44+(i>=6?32:0);
-          out += `<polygon points="${x},${topBase} ${x+40},${topBase} ${x+20},${topTip}" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},${botBase} ${x+40},${botBase} ${x+20},${botTip}" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="19" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="571" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
-          if (st.sel===ptTop) out += `<rect x="${x}" y="${topBase}" width="40" height="${topTip-topBase}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (st.sel===ptBot) out += `<rect x="${x}" y="${botTip}" width="40" height="${botBase-botTip}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
-          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="${topBase+2}" width="36" height="${topTip-topBase-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
-          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="${botTip+2}" width="36" height="${botBase-botTip-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
-          const valTop=st.pts[ptTop], valBot=st.pts[ptBot];
-          for (let k=0;k<Math.min(5,Math.abs(valTop));k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14.5" fill="url(#${valTop>0?"cwGrad":"cbGrad"})" stroke="${valTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
-          for (let k=0;k<Math.min(5,Math.abs(valBot));k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14.5" fill="url(#${valBot>0?"cwGrad":"cbGrad"})" stroke="${valBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
-        }
-        if (st.barW>0) out += `<circle cx="300" cy="445" r="15" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="450" fill="#2b1708" font-size="12" font-weight="900" text-anchor="middle">${st.barW}</text>`;
-        if (st.barB>0) out += `<circle cx="300" cy="135" r="15" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="140" fill="#fff7ed" font-size="12" font-weight="900" text-anchor="middle">${st.barB}</text>`;
-        svg.innerHTML = out;
-        svg.onclick = (e) => {
-          if (!current.started || current.ended || !isMyTurn()) return;
-          const pt = svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
-          const local = pt.matrixTransform(svg.getScreenCTM().inverse());
-          const myBar = isWhiteSeat ? st.barW : st.barB;
-          if (local.x>=282&&local.x<=318&&myBar>0) { st.sel="BAR"; return renderGame(); }
-          const col = Math.min(11,Math.max(0,Math.floor((local.x-(local.x>300?46:14))/44)));
-          const viewPt = local.y<barY?23-col:col;
-          window.bgClick(fromViewPt(viewPt));
-        };
-      }
-      function drawPool() {
-        const c = document.getElementById("poolCanvas"); if (!c || !current || current.type !== "billiard") return;
-        const st = current.state, ctx = c.getContext("2d"); ctx.clearRect(0,0,st.W,st.H);
-        const grad = ctx.createRadialGradient(st.W/2,st.H/2,20,st.W/2,st.H/2,st.W*0.64);
-        grad.addColorStop(0,"#2aa1d4"); grad.addColorStop(1,"#125c82"); ctx.fillStyle = grad; ctx.fillRect(0,0,st.W,st.H);
-        for (const [px,py] of [[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]]) { ctx.beginPath(); ctx.arc(px,py,13.5,0,Math.PI*2); ctx.fillStyle="#06080d"; ctx.fill(); }
-        for (const b of st.balls) { if (b.potted) continue; ctx.beginPath(); ctx.arc(b.x,b.y,st.r,0,Math.PI*2); ctx.fillStyle=BALL_COLORS[b.n]||"#334155"; ctx.fill(); ctx.fillStyle="#fff"; ctx.font="bold 9px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(String(b.n),b.x,b.y); }
-        if (!st.cue.potted) {
-          ctx.beginPath(); ctx.arc(st.cue.x,st.cue.y,st.r,0,Math.PI*2); ctx.fillStyle="#fff"; ctx.fill();
-          if (!st.moving && !current.ended) {
-            const cos = Math.cos(st.aimAngle), sin = Math.sin(st.aimAngle);
-            ctx.save(); ctx.setLineDash([6,5]); ctx.strokeStyle="rgba(255,255,255,0.72)"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(st.cue.x+cos*12,st.cue.y+sin*12); ctx.lineTo(st.cue.x+cos*135,st.cue.y+sin*135); ctx.stroke(); ctx.restore();
-            const gap = st.r + 6 + (st.pull * 0.45), len = 115, x1 = st.cue.x - cos*gap, y1 = st.cue.y - sin*gap, x2 = st.cue.x - cos*(gap+len), y2 = st.cue.y - sin*(gap+len);
-            const cueGrad = ctx.createLinearGradient(x1,y1,x2,y2); cueGrad.addColorStop(0,"#38bdf8"); cueGrad.addColorStop(0.08,"#f8fafc"); cueGrad.addColorStop(0.16,"#d99b52"); cueGrad.addColorStop(1,"#4a2511");
-            ctx.save(); ctx.strokeStyle=cueGrad; ctx.lineWidth=6; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
-          }
-        }
-      }
-      function bindPoolCanvas() {
-        const c = document.getElementById("poolCanvas"); if (!c || !current || current.type !== "billiard") return;
-        const st = current.state, toLocal = (e) => { const rect=c.getBoundingClientRect(), pt=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e; return {x:(pt.clientX-rect.left)*(st.W/rect.width), y:(pt.clientY-rect.top)*(st.H/rect.height)}; };
-        const onStart = (e) => { if(!current.started||st.moving||current.ended||!isMyTurn())return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); poolDrag={startX:p.x,startY:p.y,moved:false}; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); drawPool(); };
-        const onMove = (e) => { if(!poolDrag||st.moving)return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); const dist=Math.hypot(p.x-poolDrag.startX,p.y-poolDrag.startY); if(dist>6)poolDrag.moved=true; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); st.pull=Math.min(62,Math.max(10,dist*0.55)); const rng=document.getElementById("poolPowerRange"), lbl=document.getElementById("poolPowerVal"); if(rng)rng.value=String(Math.round(st.pull)); if(lbl)lbl.textContent=`${Math.round((st.pull/62)*100)}%`; drawPool(); };
-        const onEnd = (e) => { if(!poolDrag)return; if(e&&e.cancelable)e.preventDefault(); const wasDrag=poolDrag.moved; poolDrag=null; if(wasDrag)window.shootCue(); };
-        c.onmousedown=onStart; c.ontouchstart=onStart; window.onmousemove=onMove; c.ontouchmove=onMove; window.onmouseup=onEnd; c.ontouchend=onEnd;
-      }
-      window.setPoolPower = (v) => { if(!current||current.type!=="billiard")return; current.state.pull=Math.min(62,Math.max(10,Number(v)||22)); const lbl=document.getElementById("poolPowerVal"); if(lbl)lbl.textContent=`${Math.round((current.state.pull/62)*100)}%`; drawPool(); };
-      window.nudgeAim = (d) => { if(current&&current.started&&current.type==="billiard"&&!current.state.moving&&isMyTurn()){current.state.aimAngle+=d;drawPool();} };
-      window.shootCue = () => {
-        if(!current||!current.started||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
-        const st=current.state, speed=5.5+(st.pull/62)*14; st.cue.vx=Math.cos(st.aimAngle)*speed; st.cue.vy=Math.sin(st.aimAngle)*speed; st.moving=true;
-        const pockets=[[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]];
-        let potted=0;
-        const step = () => {
-          if(!current||current.type!=="billiard")return;
-          const all=[st.cue,...st.balls.filter(b=>!b.potted)]; let any=false;
-          for (const b of all) {
-            b.x+=b.vx; b.y+=b.vy; b.vx*=0.985; b.vy*=0.985; if(Math.hypot(b.vx,b.vy)<0.08){b.vx=0;b.vy=0;}else any=true;
-            if(b.x<st.r+8){b.x=st.r+8;b.vx=Math.abs(b.vx);} if(b.x>st.W-st.r-8){b.x=st.W-st.r-8;b.vx=-Math.abs(b.vx);}
-            if(b.y<st.r+8){b.y=st.r+8;b.vy=Math.abs(b.vy);} if(b.y>st.H-st.r-8){b.y=st.H-st.r-8;b.vy=-Math.abs(b.vy);}
-            for (const [px,py] of pockets) if (Math.hypot(b.x-px,b.y-py)<15.5) {
-              if(b===st.cue){st.scratch=true;b.vx=0;b.vy=0;b.x=st.W*0.22;b.y=st.H*0.5;}
-              else if(!b.potted){b.potted=true;potted++;if(b.n===8){current.ended=true;current.result="🎱 توپ ۸ پاکت شد!";syncChips(450);}}
-            }
-          }
-          drawPool();
-          if(any&&!current.ended){poolRaf=requestAnimationFrame(step);return;}
-          st.moving=false;
-          if(st.scratch){st.scratch=false;if(current.mySeat===0)st.botScore+=10;else st.score+=10;}
-          else if(potted>0){if(current.mySeat===0)st.score+=potted*15;else st.botScore+=potted*15;}
-          else{if(current.mySeat===0)st.botScore+=10;else st.score+=10;}
-          if (hasHumanOpponent()) st.turnIdx = current.mySeat === 0 ? 1 : 0;
-          pushRoomAction("pool_shot", {}); renderGame();
-        };
-        poolRaf=requestAnimationFrame(step);
-      };
-
-      window.doozMove = (i) => {
-        const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return;
-        const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark;
-        const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m);
-        if(win(mark)){current.ended=true;current.result=`🏆 ${current.seats[current.mySeat]} برد!`;syncChips(200);}
-        else if (st.board.every(Boolean)) { current.ended=true; current.result="🤝 مساوی!"; }
-        else if (hasHumanOpponent()) { st.turnIdx = current.mySeat === 0 ? 1 : 0; }
-        else { const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0); if(e.length){ st.board[e[Math.floor(Math.random()*e.length)]]="O"; if(win("O")){current.ended=true;current.result="🤖 bot برد!";} else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";} } st.turnIdx = 0; }
-        pushRoomAction("dooz_move", { i }); renderGame();
-      };
-      window.bjAct = (act) => {
-        const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
-        const seat = current.mySeat;
-        if(act==="hit"||act==="double"){ if(act==="double"){st.bet*=2;} st.hands[seat].push(st.deck.pop()||"A♠"); if(bjTotal(st.hands[seat])>21){ st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!"; pushRoomAction("bj_bust", {}); renderGame();return; } if(act!=="double"){pushRoomAction("bj_hit", {}); renderGame();return;} }
-        st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦");
-        const m=bjTotal(st.hands[seat]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`;
-        if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame();
-      };
-      window.rpsAct = (p) => {
-        if (!current || !current.started || current.type !== "rps" || current.ended) return;
-        const st = current.state; if (!st.stats) st.stats = initRpsState(current.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
-        const seat = current.mySeat; if (st.picks[seat]) return;
-        st.picks[seat] = p; st.stats[seat].name = current.seats[seat] || st.stats[seat].name;
-        if (!hasHumanOpponent()) { const opts = ["rock", "paper", "scissors"]; st.picks[1] = opts[Math.floor(Math.random() * 3)]; st.stats[1].name = "bot"; }
-        if (st.picks[0] && st.picks[1]) {
-          const beats = { rock: "scissors", paper: "rock", scissors: "paper" }, a = st.picks[0], b = st.picks[1];
-          st.pick = a; st.botPick = b;
-          if (a === b) { st.stats[0].draws++; st.stats[1].draws++; }
-          else if (beats[a] === b) { st.stats[0].wins++; st.stats[1].losses++; if (seat === 0) syncChips(150); }
-          else { st.stats[1].wins++; st.stats[0].losses++; if (seat === 1) syncChips(150); }
-          current.result = computeRpsOutcome(st, current.seats); setHint("");
-        } else setHint("انتخاب شما ثبت شد؛ منتظر انتخاب نفر دوم بمانید...");
-        pushRoomAction("rps_pick", { seat, p }); renderGame();
-      };
-      window.rpsNextRound = () => {
-        if (!current || current.type !== "rps") return;
-        const prevStats = current.state.stats || initRpsState(current.seats).stats;
-        current.ended = false; current.result = ""; current.state = { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: prevStats };
-        setHint(""); pushRoomAction("rps_next", {}); renderGame();
-      };
-
-      /* پوکر هولدم */
+      /* پوکر هولدم (قفل‌شده و بدون تغییر) */
       function pokerNextActiveSeat(st, from) {
         const n = st.pCount || Math.max(2, current.cap);
         for (let step = 1; step <= n; step++) {
@@ -2059,6 +2009,228 @@
         st.moves=[]; st.sel=null; st.turnIdx=0; setHint("نوبت شماست؛ تاس بریزید."); renderGame();
       }
 
+      function drawBackgammonSvg() {
+        const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
+        const st = current.state, isWhiteSeat = current.mySeat === 0, targets = (isMyTurn() && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isWhiteSeat) : new Map();
+        const fromViewPt = (viewPt) => isWhiteSeat ? viewPt : (23 - viewPt);
+        const topBase = 28, topTip = 246, botBase = 552, botTip = 334, barY = 290;
+        let out = `<defs><radialGradient id="cwGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="65%" stop-color="#e9dcc7"/><stop offset="100%" stop-color="#b69870"/></radialGradient><radialGradient id="cbGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#a46434"/><stop offset="62%" stop-color="#6b3413"/><stop offset="100%" stop-color="#361706"/></radialGradient></defs><rect x="0" y="0" width="600" height="580" rx="12" fill="#8b5a2b" stroke="#3d210e" stroke-width="8"/><rect x="282" y="0" width="36" height="580" fill="#4a2610"/>`;
+        for (let i=0;i<12;i++) {
+          const vTop=23-i, vBot=i;
+          const ptTop=fromViewPt(vTop), ptBot=fromViewPt(vBot);
+          const x=14+i*44+(i>=6?32:0);
+          out += `<polygon points="${x},${topBase} ${x+40},${topBase} ${x+20},${topTip}" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},${botBase} ${x+40},${botBase} ${x+20},${botTip}" fill="${i%2===0?"#7c3f1d":"#e6be8a"}"/><text x="${x+20}" y="19" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptTop+1}</text><text x="${x+20}" y="571" fill="#fde68a" font-size="12" font-weight="bold" text-anchor="middle">${ptBot+1}</text>`;
+          if (st.sel===ptTop) out += `<rect x="${x}" y="${topBase}" width="40" height="${topTip-topBase}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (st.sel===ptBot) out += `<rect x="${x}" y="${botTip}" width="40" height="${botBase-botTip}" fill="none" stroke="#00f5d4" stroke-width="3"/>`;
+          if (targets.has(ptTop)) out += `<rect x="${x+2}" y="${topBase+2}" width="36" height="${topTip-topBase-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          if (targets.has(ptBot)) out += `<rect x="${x+2}" y="${botTip+2}" width="36" height="${botBase-botTip-4}" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="2.5"/>`;
+          const valTop=st.pts[ptTop], valBot=st.pts[ptBot];
+          for (let k=0;k<Math.min(5,Math.abs(valTop));k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14.5" fill="url(#${valTop>0?"cwGrad":"cbGrad"})" stroke="${valTop>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(valBot));k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14.5" fill="url(#${valBot>0?"cwGrad":"cbGrad"})" stroke="${valBot>0?"#5c4028":"#f3c68f"}" stroke-width="1.8"/>`;
+        }
+        if (st.barW>0) out += `<circle cx="300" cy="445" r="15" fill="url(#cwGrad)" stroke="#ef4444" stroke-width="3"/><text x="300" y="450" fill="#2b1708" font-size="12" font-weight="900" text-anchor="middle">${st.barW}</text>`;
+        if (st.barB>0) out += `<circle cx="300" cy="135" r="15" fill="url(#cbGrad)" stroke="#fde68a" stroke-width="2.5"/><text x="300" y="140" fill="#fff7ed" font-size="12" font-weight="900" text-anchor="middle">${st.barB}</text>`;
+        svg.innerHTML = out;
+        svg.onclick = (e) => {
+          if (!current.started || current.ended || !isMyTurn()) return;
+          const pt = svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+          const local = pt.matrixTransform(svg.getScreenCTM().inverse());
+          const myBar = isWhiteSeat ? st.barW : st.barB;
+          if (local.x>=282&&local.x<=318&&myBar>0) { st.sel="BAR"; return renderGame(); }
+          const col = Math.min(11,Math.max(0,Math.floor((local.x-(local.x>300?46:14))/44)));
+          const viewPt = local.y<barY?23-col:col;
+          window.bgClick(fromViewPt(viewPt));
+        };
+      }
+      function drawPool() {
+        const c = document.getElementById("poolCanvas"); if (!c || !current || current.type !== "billiard") return;
+        const st = current.state, ctx = c.getContext("2d"); ctx.clearRect(0,0,st.W,st.H);
+        const grad = ctx.createRadialGradient(st.W/2,st.H/2,20,st.W/2,st.H/2,st.W*0.64);
+        grad.addColorStop(0,"#2aa1d4"); grad.addColorStop(1,"#125c82"); ctx.fillStyle = grad; ctx.fillRect(0,0,st.W,st.H);
+        for (const [px,py] of [[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]]) { ctx.beginPath(); ctx.arc(px,py,13.5,0,Math.PI*2); ctx.fillStyle="#06080d"; ctx.fill(); }
+        for (const b of st.balls) { if (b.potted) continue; ctx.beginPath(); ctx.arc(b.x,b.y,st.r,0,Math.PI*2); ctx.fillStyle=BALL_COLORS[b.n]||"#334155"; ctx.fill(); ctx.fillStyle="#fff"; ctx.font="bold 9px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(String(b.n),b.x,b.y); }
+        if (!st.cue.potted) {
+          ctx.beginPath(); ctx.arc(st.cue.x,st.cue.y,st.r,0,Math.PI*2); ctx.fillStyle="#fff"; ctx.fill();
+          if (!st.moving && !current.ended) {
+            const cos = Math.cos(st.aimAngle), sin = Math.sin(st.aimAngle);
+            ctx.save(); ctx.setLineDash([6,5]); ctx.strokeStyle="rgba(255,255,255,0.72)"; ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(st.cue.x+cos*12,st.cue.y+sin*12); ctx.lineTo(st.cue.x+cos*135,st.cue.y+sin*135); ctx.stroke(); ctx.restore();
+            const gap = st.r + 6 + (st.pull * 0.45), len = 115, x1 = st.cue.x - cos*gap, y1 = st.cue.y - sin*gap, x2 = st.cue.x - cos*(gap+len), y2 = st.cue.y - sin*(gap+len);
+            const cueGrad = ctx.createLinearGradient(x1,y1,x2,y2); cueGrad.addColorStop(0,"#38bdf8"); cueGrad.addColorStop(0.08,"#f8fafc"); cueGrad.addColorStop(0.16,"#d99b52"); cueGrad.addColorStop(1,"#4a2511");
+            ctx.save(); ctx.strokeStyle=cueGrad; ctx.lineWidth=6; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+          }
+        }
+      }
+      function bindPoolCanvas() {
+        const c = document.getElementById("poolCanvas"); if (!c || !current || current.type !== "billiard") return;
+        const st = current.state, toLocal = (e) => { const rect=c.getBoundingClientRect(), pt=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e; return {x:(pt.clientX-rect.left)*(st.W/rect.width), y:(pt.clientY-rect.top)*(st.H/rect.height)}; };
+        const onStart = (e) => { if(!current.started||st.moving||current.ended||!isMyTurn())return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); poolDrag={startX:p.x,startY:p.y,moved:false}; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); drawPool(); };
+        const onMove = (e) => { if(!poolDrag||st.moving)return; if(e.cancelable)e.preventDefault(); const p=toLocal(e); const dist=Math.hypot(p.x-poolDrag.startX,p.y-poolDrag.startY); if(dist>6)poolDrag.moved=true; st.aimAngle=Math.atan2(p.y-st.cue.y,p.x-st.cue.x); st.pull=Math.min(62,Math.max(10,dist*0.55)); const rng=document.getElementById("poolPowerRange"), lbl=document.getElementById("poolPowerVal"); if(rng)rng.value=String(Math.round(st.pull)); if(lbl)lbl.textContent=`${Math.round((st.pull/62)*100)}%`; drawPool(); };
+        const onEnd = (e) => { if(!poolDrag)return; if(e&&e.cancelable)e.preventDefault(); const wasDrag=poolDrag.moved; poolDrag=null; if(wasDrag)window.shootCue(); };
+        c.onmousedown=onStart; c.ontouchstart=onStart; window.onmousemove=onMove; c.ontouchmove=onMove; window.onmouseup=onEnd; c.ontouchend=onEnd;
+      }
+      window.setPoolPower = (v) => { if(!current||current.type!=="billiard")return; current.state.pull=Math.min(62,Math.max(10,Number(v)||22)); const lbl=document.getElementById("poolPowerVal"); if(lbl)lbl.textContent=`${Math.round((current.state.pull/62)*100)}%`; drawPool(); };
+      window.nudgeAim = (d) => { if(current&&current.started&&current.type==="billiard"&&!current.state.moving&&isMyTurn()){current.state.aimAngle+=d;drawPool();} };
+      window.shootCue = () => {
+        if(!current||current.started||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
+        const st=current.state, speed=5.5+(st.pull/62)*14; st.cue.vx=Math.cos(st.aimAngle)*speed; st.cue.vy=Math.sin(st.aimAngle)*speed; st.moving=true;
+        const pockets=[[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]];
+        let potted=0;
+        const step = () => {
+          if(!current||current.type!=="billiard")return;
+          const all=[st.cue,...st.balls.filter(b=>!b.potted)]; let any=false;
+          for (const b of all) {
+            b.x+=b.vx; b.y+=b.vy; b.vx*=0.985; b.vy*=0.985; if(Math.hypot(b.vx,b.vy)<0.08){b.vx=0;b.vy=0;}else any=true;
+            if(b.x<st.r+8){b.x=st.r+8;b.vx=Math.abs(b.vx);} if(b.x>st.W-st.r-8){b.x=st.W-st.r-8;b.vx=-Math.abs(b.vx);}
+            if(b.y<st.r+8){b.y=st.r+8;b.vy=Math.abs(b.vy);} if(b.y>st.H-st.r-8){b.y=st.H-st.r-8;b.vy=-Math.abs(b.vy);}
+            for (const [px,py] of pockets) if (Math.hypot(b.x-px,b.y-py)<15.5) {
+              if(b===st.cue){st.scratch=true;b.vx=0;b.vy=0;b.x=st.W*0.22;b.y=st.H*0.5;}
+              else if(!b.potted){b.potted=true;potted++;if(b.n===8){current.ended=true;current.result="🎱 توپ ۸ پاکت شد!";syncChips(450);}}
+            }
+          }
+          drawPool();
+          if(any&&!current.ended){poolRaf=requestAnimationFrame(step);return;}
+          st.moving=false;
+          if(st.scratch){st.scratch=false;if(current.mySeat===0)st.botScore+=10;else st.score+=10;}
+          else if(potted>0){if(current.mySeat===0)st.score+=potted*15;else st.botScore+=potted*15;}
+          else{if(current.mySeat===0)st.botScore+=10;else st.score+=10;}
+          if (hasHumanOpponent()) st.turnIdx = current.mySeat === 0 ? 1 : 0;
+          pushRoomAction("pool_shot", {}); renderGame();
+        };
+        poolRaf=requestAnimationFrame(step);
+      };
+
+      window.doozMove = (i) => {
+        const st=current.state; if(!current.started||current.ended||st.board[i]||!isMyTurn())return;
+        const mark = current.mySeat === 0 ? "X" : "O"; st.board[i] = mark;
+        const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], win=m=>lines.some(([a,b,c])=>st.board[a]===m&&st.board[b]===m&&st.board[c]===m);
+        if(win(mark)){current.ended=true;current.result=`🏆 ${current.seats[current.mySeat]} برد!`;syncChips(200);}
+        else if (st.board.every(Boolean)) { current.ended=true; current.result="🤝 مساوی!"; }
+        else if (hasHumanOpponent()) { st.turnIdx = current.mySeat === 0 ? 1 : 0; }
+        else { const e=st.board.map((v,idx)=>v?-1:idx).filter(idx=>idx>=0); if(e.length){ st.board[e[Math.floor(Math.random()*e.length)]]="O"; if(win("O")){current.ended=true;current.result="🤖 bot برد!";} else if(st.board.every(Boolean)){current.ended=true;current.result="🤝 مساوی!";} } st.turnIdx = 0; }
+        pushRoomAction("dooz_move", { i }); renderGame();
+      };
+
+      function bjScheduleNextSoloRound(st) {
+        clearBjTimers();
+        if (!current || current.type !== "bj" || current.cap !== 1 || !current.started) return;
+        bjNextHandTimer = setTimeout(() => {
+          bjNextHandTimer = null;
+          if (!current || current.type !== "bj" || current.cap !== 1 || !current.started) return;
+          const cur = current.state;
+          if ((cur.stack || 0) <= 0) {
+            current.ended = true;
+            current.result = "🏁 سکه میز تمام شد — بازی بلک‌جک به پایان رسید.";
+            return renderGame();
+          }
+          current.ended = false;
+          current.result = "";
+          current.state = bjDealRoundState(1, cur.stack, cur.bank || 0, (cur.handNum || 1) + 1);
+          renderGame();
+        }, 2200);
+      }
+      function bjSettleSoloRound(st, outcome) {
+        st.stood = true;
+        st.roundOver = true;
+        const m = bjTotal(st.hands[0] || []), b = bjTotal(st.dealer || []);
+        if (outcome === "bust") {
+          st.roundMsg = `💥 بالای ۲۱ (${m})! سکه در بانک ماند.`;
+          current.result = st.roundMsg;
+        } else if (outcome === "win" || b > 21 || m > b) {
+          const payout = Math.min(st.bank, st.bet * 2);
+          st.bank -= payout;
+          st.stack += payout;
+          syncChips(payout);
+          st.roundMsg = `🏆 برد (${m}-${b})! ${payout} سکه از بانک برداشت شد.`;
+          current.result = st.roundMsg;
+        } else if (m === b) {
+          const refund = Math.min(st.bank, st.bet);
+          st.bank -= refund;
+          st.stack += refund;
+          st.roundMsg = `🤝 مساوی (${m})! ${refund} سکه برگشت.`;
+          current.result = st.roundMsg;
+        } else {
+          st.roundMsg = `🤖 دیلر برد (${b}-${m})!`;
+          current.result = st.roundMsg;
+        }
+        renderGame();
+        bjScheduleNextSoloRound(st);
+      }
+      window.bjClaimNatural = () => {
+        if (!current || current.type !== "bj" || current.cap !== 1 || !current.started || current.ended) return;
+        const st = current.state;
+        if (!st.naturalBj || st.bjClaimed) return;
+        const bonus = Math.min(st.bank, Math.max(st.bet, Math.floor(st.bet * 1.5)));
+        st.bank -= bonus;
+        st.stack += bonus;
+        st.bjClaimed = true;
+        st.stood = true;
+        st.roundOver = true;
+        syncChips(bonus);
+        st.roundMsg = `👑 ${bonus} سکه جایزه بلک‌جک از بانک برداشت شد!`;
+        current.result = st.roundMsg;
+        renderGame();
+        bjScheduleNextSoloRound(st);
+      };
+      window.bjAct = (act) => {
+        const st = current.state;
+        if (!current.started || current.ended || !isMyTurn()) return;
+        if (current.cap === 1) {
+          if (st.roundOver || st.stood || st.naturalBj) return;
+          if (act === "hit") {
+            const fee = Math.min(st.stack, BJ_HIT_FEE);
+            if (fee <= 0) return setHint("سکه میز برای دریافت کارت کافی نیست.");
+            st.stack -= fee;
+            st.bank += fee;
+            st.bet += fee;
+            st.hands[0].push(st.deck.pop() || "A♠");
+            if (bjTotal(st.hands[0]) > 21) return bjSettleSoloRound(st, "bust");
+            return renderGame();
+          }
+          if (act === "double") {
+            if (st.doubled || (st.hands[0] || []).length !== 2) return setHint("دابل فقط روی ۲ کارت اول امکان‌پذیر است.");
+            const extra = Math.min(st.stack, st.bet);
+            if (extra <= 0) return setHint("سکه میز برای دابل کافی نیست.");
+            st.stack -= extra;
+            st.bank += extra;
+            st.bet += extra;
+            st.doubled = true;
+            st.hands[0].push(st.deck.pop() || "A♠");
+            if (bjTotal(st.hands[0]) > 21) return bjSettleSoloRound(st, "bust");
+            while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦");
+            return bjSettleSoloRound(st, "compare");
+          }
+          while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦");
+          return bjSettleSoloRound(st, "compare");
+        }
+        const seat = current.mySeat;
+        if(act==="hit"||act==="double"){ if(act==="double"){st.bet*=2;} st.hands[seat].push(st.deck.pop()||"A♠"); if(bjTotal(st.hands[seat])>21){ st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!"; pushRoomAction("bj_bust", {}); renderGame();return; } if(act!=="double"){pushRoomAction("bj_hit", {}); renderGame();return;} }
+        st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦");
+        const m=bjTotal(st.hands[seat]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`;
+        if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame();
+      };
+      window.rpsAct = (p) => {
+        if (!current || !current.started || current.type !== "rps" || current.ended) return;
+        const st = current.state; if (!st.stats) st.stats = initRpsState(current.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
+        const seat = current.mySeat; if (st.picks[seat]) return;
+        st.picks[seat] = p; st.stats[seat].name = current.seats[seat] || st.stats[seat].name;
+        if (!hasHumanOpponent()) { const opts = ["rock", "paper", "scissors"]; st.picks[1] = opts[Math.floor(Math.random() * 3)]; st.stats[1].name = "bot"; }
+        if (st.picks[0] && st.picks[1]) {
+          const beats = { rock: "scissors", paper: "rock", scissors: "paper" }, a = st.picks[0], b = st.picks[1];
+          st.pick = a; st.botPick = b;
+          if (a === b) { st.stats[0].draws++; st.stats[1].draws++; }
+          else if (beats[a] === b) { st.stats[0].wins++; st.stats[1].losses++; if (seat === 0) syncChips(150); }
+          else { st.stats[1].wins++; st.stats[0].losses++; if (seat === 1) syncChips(150); }
+          current.result = computeRpsOutcome(st, current.seats); setHint("");
+        } else setHint("انتخاب شما ثبت شد؛ منتظر انتخاب نفر دوم بمانید...");
+        pushRoomAction("rps_pick", { seat, p }); renderGame();
+      };
+      window.rpsNextRound = () => {
+        if (!current || current.type !== "rps") return;
+        const prevStats = current.state.stats || initRpsState(current.seats).stats;
+        current.ended = false; current.result = ""; current.state = { picks: [null, null], pick: null, botPick: null, turnIdx: 0, stats: prevStats };
+        setHint(""); pushRoomAction("rps_next", {}); renderGame();
+      };
+
       window.chessClick = (r,c) => {
         const st=current.state; if(!current.started||current.ended||!isMyTurn())return;
         const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES;
@@ -2117,6 +2289,7 @@
           if (NO_RESET_GAMES.has(current.type)) return;
           clearPokerTimers();
           clearHokmTimers();
+          clearBjTimers();
           liftedCardIndex = null;
           if (RESTART_IN_RESET_SLOT.has(current.type)) {
             current.started = true; current.ended = false; current.result = "";
@@ -2132,6 +2305,7 @@
           if (poolRaf) { cancelAnimationFrame(poolRaf); poolRaf = null; }
           clearPokerTimers();
           clearHokmTimers();
+          clearBjTimers();
           RoomSync.send({ event: "leave_room", code: current?.code, uid: USER_ID });
           RoomSync.disconnect(); current = null; swapPickIdx = null; liftedCardIndex = null; setHint("");
           document.getElementById("gameView").classList.add("hidden"); document.getElementById("lobbyView").classList.remove("hidden");
