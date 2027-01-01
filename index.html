@@ -199,11 +199,25 @@
     .chess-sq svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.45)); position: relative; z-index: 1; }
     .sq-coord { position: absolute; font-size: 8px; font-weight: 900; opacity: 0.72; pointer-events: none; }
     .sq-coord.r { top: 2px; left: 3px; color: #3d210e; } .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
-    .bg-wrap { position: relative; padding: 8px; border-radius: 16px; background: linear-gradient(145deg, #5c3318, #2a1306); border: 4px solid #b57c46; min-height: 760px; display: flex; flex-direction: column; justify-content: space-between; }
-    .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px; }
-    .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 10px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; }
-    .bg-svg-box { position: relative; width: 100%; flex: 1 1 auto; min-height: 580px; border-radius: 10px; overflow: hidden; display: flex; align-items: stretch; }
-    #bgSvg { width: 100%; height: 100%; min-height: 580px; display: block; }
+
+    /* تغییر ۲: جا شدن کامل تخته نرد بدون اسکرول در کادر */
+    .bg-wrap {
+      position: relative;
+      padding: 6px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #5c3318, #2a1306);
+      border: 4px solid #b57c46;
+      height: calc(100dvh - 235px);
+      min-height: 410px;
+      max-height: 580px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .bg-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 5px; font-size: 10px; flex-shrink: 0; }
+    .bg-stat { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,209,102,0.28); border-radius: 8px; padding: 3px 7px; display: flex; justify-content: space-between; align-items: center; }
+    .bg-svg-box { position: relative; width: 100%; flex: 1 1 auto; min-height: 290px; border-radius: 10px; overflow: hidden; display: flex; align-items: stretch; }
+    #bgSvg { width: 100%; height: 100%; display: block; }
     .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15,8,4,0.8); border: 1px solid rgba(255,209,102,0.5); pointer-events: none; z-index: 6; }
     .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #d9dee7); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; transform: rotate(var(--rot, 0deg)); }
   </style>
@@ -326,10 +340,12 @@
         const hasOpenHost = Boolean(RoomSync.hostConn && RoomSync.hostConn.open);
         return hasOpenGuest || hasOpenHost;
       }
+
+      /* تغییر ۱: اصلاح تشخیص صندلی انسانی در حکم ۴ نفره و ادامه بازی هر بازیکن */
       function isHumanSeatInHokm(seatIdx) {
         if (!current) return false;
+        if (seatIdx === current.mySeat) return true;
         if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) {
-          if (seatIdx === current.mySeat) return true;
           const name = current.seats[seatIdx];
           return Boolean(name && name !== "صندلی خالی" && !name.startsWith("ربات") && name !== "یار شما");
         }
@@ -338,6 +354,7 @@
       }
       function shouldHokmBotPlaySeat(seatIdx) {
         if (!current || current.type !== "hokm") return false;
+        if (seatIdx === current.mySeat) return false;
         if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) return false;
         return !isHumanSeatInHokm(seatIdx);
       }
@@ -1116,7 +1133,7 @@
           const mp = Array.isArray(st.matchPts) ? st.matchPts : [0, 0];
           const canOff = canBearOff(st.pts, isWhiteSeat ? st.barW : st.barB, isWhiteSeat), canClickBearOff = st.sel !== null && bgLegalTargetsForFrom(st, st.sel, isWhiteSeat).has("OFF");
           const diceTray = (st.dice[0] > 0 || st.dice[1] > 0) ? `<div class="bg-dice-tray"><div class="die-cube" style="--rot:${st.diceRot[0]}deg;">${st.dice[0] || "؟"}</div><div class="die-cube" style="--rot:${st.diceRot[1]}deg;">${st.dice[1] || "؟"}</div></div>` : "";
-          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:8px;">${!st.duelDone?`<button class="btn btn-ok" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 580" preserveAspectRatio="none"></svg></div><div class="muted" style="text-align:center;margin-top:6px;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • حرکت از چپ به راست • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
+          stage.innerHTML = `<div class="glass bg-wrap"><div class="bg-info-grid"><div class="bg-stat"><span>امتیاز بازی (تا ۵):</span><strong>${mp[0]} - ${mp[1]}</strong></div><div class="bg-stat"><span>بیرون سفید / قهوه‌ای:</span><strong>${st.borne}/15 | ${st.botBorne}/15</strong></div><div class="bg-stat"><span>Bar سفید:</span><strong>${st.barW}</strong></div><div class="bg-stat"><span>Bar قهوه‌ای:</span><strong>${st.barB}</strong></div></div><div class="row-center" style="margin-bottom:5px;flex-shrink:0;">${!st.duelDone?`<button class="btn btn-ok" style="padding:5px 9px;font-size:11px;" onclick="bgDuel()" ${myDuelDone?"disabled":""}>⚔️ ${myDuelDone?`دوئل شما: ${dd[g.mySeat]}`:"تاس دوئل (۱ تاس)"}</button>`:`<button class="btn btn-cyan" style="padding:5px 9px;font-size:11px;" onclick="bgRoll()" ${!isMyTurn()||st.moves.length?"disabled":""}>🎲 ریختن تاس (۲ تاس)</button>`}${canClickBearOff?`<button class="btn btn-ok" style="padding:5px 9px;font-size:11px;" onclick="bgBearOff()">🏁 خروج مهره</button>`:""}${st.duelDone&&isMyTurn()&&st.moves.length?`<button class="btn" style="padding:5px 9px;font-size:11px;" onclick="bgPassTurn()">⏭ گذر نوبت</button>`:""}<span class="muted">${st.duelDone?`تاس باقی: ${st.moves.join(" , ")||"—"}`:`دوئل — سفید:${dd[0]||"؟"} | قهوه‌ای:${dd[1]||"؟"}`}</span></div><div class="bg-svg-box">${diceTray}<svg id="bgSvg" viewBox="0 0 600 580" preserveAspectRatio="none"></svg></div><div class="muted" style="text-align:center;margin-top:4px;flex-shrink:0;">شما: ${isWhiteSeat?"مهره سفید":"مهره قهوه‌ای"} • حرکت از چپ به راست • ${canOff?"✅ خروج مجاز است.":"🔒 تا جمع شدن همه ۱۵ مهره در خانه خودی، خروج ممنوع است."}</div></div>`;
           drawBackgammonSvg();
         } else if (g.type === "chess") {
           const isBlackView = g.mySeat === 1;
@@ -1416,7 +1433,7 @@
         if (!hasHumanOpponent() && st.turnIdx !== current.mySeat) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* تخته نرد (حرکت چپ به راست برای هر دو طرف + بزرگ‌شده تا محدوده خطوط سفید) */
+      /* تخته نرد */
       function drawBackgammonSvg() {
         const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
         const st = current.state, isWhiteSeat = current.mySeat === 0, targets = (isMyTurn() && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isWhiteSeat) : new Map();
