@@ -240,15 +240,38 @@
     .bg-dice-tray { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(15,8,4,0.8); border: 1px solid rgba(255,209,102,0.5); pointer-events: none; z-index: 6; }
     .die-cube { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #ffffff, #d9dee7); color: #111827; border: 1.5px solid #94a3b8; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; transform: rotate(var(--rot, 0deg)); }
     /* ===== SHELEM ADD-ON (CSS) START ===== */
-    .sh-table{border-radius:90px/60px;border:10px solid #4a2812;background:radial-gradient(ellipse at 50% 40%,#1d8a57,#0b4a30 65%,#052a1b);box-shadow:inset 0 0 0 3px #d9b45b,inset 0 0 50px rgba(0,0,0,.6);padding:18px 8px;display:flex;flex-direction:column;align-items:center;gap:8px}
-    .sh-row{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center}
-    .sh-table .pk-card .pk-rank{font-size:14px}.sh-table .pk-card .pk-center{font-size:25px}
-    .sh-back{display:inline-block;width:30px;height:44px;border-radius:6px;border:2px solid #ffe19a;box-shadow:0 3px 6px #0008}
-    .sh-mate{background:repeating-linear-gradient(45deg,#1d4ed8 0 4px,#172554 4px 8px)}
-    .sh-foe{background:repeating-linear-gradient(-45deg,#b91c1c 0 4px,#450a0a 4px 8px)}
-    .sh-mid{display:grid;grid-template-columns:76px 1fr 76px;align-items:center;width:100%;text-align:center;font-size:11px;font-weight:800;gap:4px}
-    .sh-glass{min-width:54px;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.45);background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.07));backdrop-filter:blur(8px);color:#fff;font-weight:900;font-family:inherit;box-shadow:inset 0 1px 0 #fff6,0 4px 10px #0006}
-    .sh-glass:disabled{opacity:.4}
+.sh-screen{position:fixed;inset:0;height:100dvh;z-index:999;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;padding:calc(var(--tg-content-safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + 6px) 6px calc(env(safe-area-inset-bottom,0px) + 4px);background:radial-gradient(ellipse at 50% 40%,#1f8f5b,#0a4a2f 65%,#041f14);box-shadow:inset 0 0 0 7px #4a2812,inset 0 0 0 9px #d9b45b;font-size:12px;font-weight:800;text-align:center}
+.sh-screen header{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:4px 8px}
+.sh-score{width:68px;border-radius:10px;background:#0007;padding:3px}.sh-score b{display:block;font-size:19px;color:#ffd166}.sh-score small{display:block}
+.sh-info{display:flex;gap:8px;align-items:center}.sh-bid{padding:4px 14px;border-radius:14px;border:1px solid #fff7;background:linear-gradient(#fff4,#fff1)}.sh-bid b{display:block;font-size:20px}
+.sh-trump{width:52px;height:58px;border-radius:10px;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px}
+.sh-sym{color:#111;font-size:30px;line-height:1}.sh-sym.r{color:#d50f25}
+.sh-screen main{position:relative;flex:1;min-height:0}
+.sh-p{position:absolute;display:flex;flex-direction:column;align-items:center;gap:3px}
+.sh-t{top:2px;left:50%;transform:translateX(-50%)}.sh-l{left:2px;top:50%;transform:translateY(-50%)}.sh-r{right:2px;top:50%;transform:translateY(-50%)}
+.sh-name{padding:2px 7px;border-radius:9px;background:#0008;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.sh-p.turn .sh-name{outline:2px solid #fff}.sh-p.boss .sh-name{background:#ffd166;color:#221500;box-shadow:0 0 12px #ffd166}
+.sh-fan{display:flex}.sh-fan i{width:22px;height:32px;margin-left:-13px;border-radius:4px;border:1.5px solid #e8c56a;background:radial-gradient(circle,#e8c56a 0 3px,transparent 4px),repeating-conic-gradient(#14213d 0 25%,#233a6b 0 50%) 0 0/7px 7px;box-shadow:0 2px 4px #0008}
+.sh-l .sh-fan,.sh-r .sh-fan{flex-direction:column}.sh-l .sh-fan i,.sh-r .sh-fan i{width:32px;height:22px;margin:-13px 0 0}.sh-fan i:first-child{margin:0!important}
+.sh-plus{position:absolute;left:50%;top:54%;width:164px;height:204px;transform:translate(-50%,-50%) scale(min(1,calc(100dvh / 760px)))}
+.sh-at{position:absolute}.sh-at-t{left:56px;top:0}.sh-at-b{left:56px;bottom:0}.sh-at-l{left:0;top:63px}.sh-at-r{right:0;top:63px}
+.sh-screen .pk-card .pk-rank{font-size:13px}.sh-screen .pk-card .pk-center{font-size:22px}
+.sh-msg{height:18px;overflow:hidden;color:#ffe9a8}
+.sh-screen nav{height:48px;display:flex;gap:8px;justify-content:center;align-items:center}
+.sh-glass{padding:8px 14px;min-width:54px;border-radius:12px;border:1px solid #fff7;background:linear-gradient(160deg,#fff5,#fff1);color:#fff;font:900 13px inherit}.sh-glass:disabled{opacity:.4}
+.sh-glass.white{background:#fff;padding:5px 14px}
+.sh-glass.exit{position:absolute;left:10px;top:50%;margin-top:90px;padding:3px 8px;min-width:0;font-size:10px;display:none}
+.sh-me{height:18px;color:#ffd166}
+.sh-hand{direction:ltr;display:grid;gap:5px 3px;justify-items:center;align-content:start;height:calc(2 * min(11dvh,80px) + 14px);padding:6px 6px 0}
+.sh-hand>div{min-width:0;width:100%;display:flex;justify-content:center}
+.sh-hand .pk-card{width:100%;max-width:54px;height:min(11dvh,80px);padding:2px 3px}
+.sh-screen .sh-glass.exit{display:block;position:static;align-self:center;margin:2px}
+.sh-joker{align-items:center;justify-content:center;font:900 8px Arial}.sh-joker svg{width:92%}
+.sh-joker.color{border-color:#f59e0b;background:linear-gradient(120deg,#fff,#fde68a,#fbcfe8,#bfdbfe,#fff);background-size:300% 100%;color:#7c3aed;animation:shShine 3s linear infinite}
+.sh-joker.mono{border-color:#111;background:linear-gradient(120deg,#fff,#cbd5e1,#fff,#94a3b8,#fff);background-size:300% 100%;color:#111;animation:shShine 3s linear infinite}
+.sh-joker svg{animation:shBob 1.6s ease-in-out infinite}
+@keyframes shShine{to{background-position:-300% 0}}@keyframes shBob{50%{transform:rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){.sh-joker,.sh-joker svg{animation:none}}
     /* ===== SHELEM ADD-ON (CSS) END ===== */
   </style>
 </head>
@@ -1345,6 +1368,7 @@
       window.chessClick = (r,c) => { const st=current.state; if(!current.started||current.ended||!isMyTurn())return; const isWhiteSeat = current.mySeat === 0, myPieces = isWhiteSeat ? WHITE_PIECES : BLACK_PIECES; if(!st.sel){if(myPieces.has(st.board[r][c]))st.sel=[r,c];} else{ const[sr,sc]=st.sel; if(isLegalChessMove(st.board,sr,sc,r,c)){ st.board[r][c]=st.board[sr][sc]; st.board[sr][sc]=""; if(st.board[r][c]==="♙"&&r===0)st.board[r][c]="♕"; if(st.board[r][c]==="♟"&&r===7)st.board[r][c]="♛"; st.sel=null; st.turnIdx=isWhiteSeat?1:0; pushRoomAction("chess_move", { sr, sc, r, c }); renderGame(); if(!hasHumanOpponent()){ setTimeout(()=>{ const oppMoves=getAllLegalMoves(st.board,false); if(oppMoves.length){ const m=oppMoves[Math.floor(Math.random()*oppMoves.length)]; st.board[m[2]][m[3]]=st.board[m[0]][m[1]]; st.board[m[0]][m[1]]=""; } st.turnIdx=0; renderGame(); },380); } return; } st.sel=myPieces.has(st.board[r][c])?[r,c]:null; } renderGame(); };
       window.chessResign = () => { if(!current||current.type!=="chess"||!current.started||current.ended)return; current.ended=true; current.result=`🏳️ تسلیم شد`; pushRoomAction("chess_resign", { seat: current.mySeat }); renderGame(); };
 
+
       /* ===== SHELEM ADD-ON (JS) START ===== */
       let shTimer = null, shPick = null;
       const SH_SUITS = ["♠","♥","♦","♣"], SH_TARGET = 1400;
@@ -1456,30 +1480,48 @@
         else if (kind === "trump" && shMine("trump")) shTrump(st, SH_SUITS[val]);
         else if (kind === "discard" && shMine("kitty") && st.discardSel.length === 6) { const cards = st.discardSel.map(i => st.hands[st.hakemIdx][i]); st.discardSel = []; shDiscard(st, cards); }
         else if (kind === "card" && shMine("kitty")) {
-          if (isJoker(st.hands[current.mySeat][val])) return setHint("جوکر را نمی‌توان خواباند.");
+          if (isJoker(st.hands[current.mySeat][val])) return setHint("جوکر را نمی‌توان خواباند."), renderGame();
           const p = st.discardSel.indexOf(val); if (p >= 0) st.discardSel.splice(p, 1); else if (st.discardSel.length < 6) st.discardSel.push(val);
           return renderGame();
         } else if (kind === "card" && shMine("play")) {
           const card = st.hands[current.mySeat][val];
-          if (!shLegal(st, current.mySeat).includes(card)) return setHint("این برگ مجاز نیست: خال زمین را بازی کنید (اولین برگ حاکم هم جوکر نباشد).");
+          if (!shLegal(st, current.mySeat).includes(card)) return setHint("این برگ مجاز نیست: خال زمین را بازی کنید (اولین برگ حاکم هم جوکر نباشد)."), renderGame();
           if (shPick !== val) { shPick = val; return renderGame(); }
           shPick = null; setHint(""); shPlay(st, current.mySeat, card);
         } else return;
         shDone();
       };
+      const shSym = s => `<b class="sh-sym ${s === "♥" || s === "♦" ? "r" : ""}">${s}\uFE0E</b>`;
+      function shCard(c, cls = "") {
+        if (!isJoker(c)) return pokerCardHtml(c, false, cls);
+        const color = c === "🃏JR";
+        const f = color ? ["#e11d48","#7c3aed","#f59e0b"] : ["#111","#555","#999"];
+        return `<div class="pk-card sh-joker ${color ? "color" : "mono"} ${cls}"><svg viewBox="0 0 40 40"><path d="M20 26L3 17q9-3 13 3Q15 8 20 3q5 5 4 17 4-6 13-3z" fill="${f[0]}"/><path d="M20 26Q15 8 20 3q5 5 4 17z" fill="${f[1]}"/><rect x="9" y="26" width="22" height="7" rx="3" fill="${f[2]}"/><circle cx="3" cy="18" r="3" fill="${f[2]}"/><circle cx="37" cy="18" r="3" fill="${f[2]}"/><circle cx="20" cy="4" r="3" fill="${f[2]}"/></svg><span>JOKER</span></div>`;
+      }
+      const shSym = s => `<b class="sh-sym ${s === "♥" || s === "♦" ? "r" : ""}">${s}\uFE0E</b>`;
+      function shCard(c, cls = "") {
+        if (!isJoker(c)) return pokerCardHtml(c, false, cls);
+        const color = c === "🃏JR";
+        const f = color ? ["#e11d48","#7c3aed","#f59e0b"] : ["#111","#555","#999"];
+        return `<div class="pk-card sh-joker ${color ? "color" : "mono"} ${cls}"><svg viewBox="0 0 40 40"><path d="M20 26L3 17q9-3 13 3Q15 8 20 3q5 5 4 17 4-6 13-3z" fill="${f[0]}"/><path d="M20 26Q15 8 20 3q5 5 4 17z" fill="${f[1]}"/><rect x="9" y="26" width="22" height="7" rx="3" fill="${f[2]}"/><circle cx="3" cy="18" r="3" fill="${f[2]}"/><circle cx="37" cy="18" r="3" fill="${f[2]}"/><circle cx="20" cy="4" r="3" fill="${f[2]}"/></svg><span>JOKER</span></div>`;
+      }
       function shRender() {
-        const g = current, st = g.state, me = g.mySeat, team = me % 2;
-        const btn = (text, call, off) => `<button class="sh-glass" ${off ? "disabled" : ""} onclick="${call}">${text}</button>`;
-        const seatHtml = rel => { const i = (me + rel) % 4, n = (st.hands[i] || []).length; return `<div><div>${g.seats[i] === "bot" ? "ربات" : g.seats[i]}${st.turnIdx === i ? " ⏳" : ""}${st.hakemIdx === i ? " 👑" : ""}</div><span class="sh-back ${rel === 2 ? "sh-mate" : "sh-foe"}"></span><div>${n} برگ</div>${st.phase === "bid" && st.passed[i] ? "<div>پاس</div>" : ""}</div>`; };
-        const played = st.table.map(x => `<div style="text-align:center;font-size:10px">${pokerCardHtml(x.card)}<div>${x.idx === me ? "شما" : (x.idx + 2) % 4 === me ? "یار" : "حریف"}</div></div>`).join("");
+        const g = current, st = g.state, me = g.mySeat, team = me % 2, stage = document.getElementById("stage");
+        if (!g.started) { stage.innerHTML = ""; return; }
+        try { tg?.disableVerticalSwipes?.(); } catch (_) {}
+        const btn = (text, call, off, cls = "") => `<button class="sh-glass ${cls}" ${off ? "disabled" : ""} onclick="${call}">${text}</button>`;
+        const player = (rel, pos) => { const i = (me + rel) % 4, n = (st.hands[i] || []).length, boss = st.hakemIdx === i;
+          return `<div class="sh-p sh-${pos} ${st.turnIdx === i ? "turn" : ""} ${boss ? "boss" : ""}"><div class="sh-name">${boss ? "👑 حاکم • " : ""}${g.seats[i] === "bot" ? (rel === 2 ? "یار" : "حریف") : g.seats[i]}${st.phase === "bid" && st.passed[i] ? " (پاس)" : ""}</div><div class="sh-fan">${"<i></i>".repeat(Math.min(n, 6))}</div></div>`; };
+        const pos = ["b","r","t","l"];
+        const played = st.table.map(x => `<div class="sh-at sh-at-${pos[(x.idx - me + 4) % 4]}">${shCard(x.card)}</div>`).join("");
         let controls = "";
         if (shMine("bid")) { const next = st.currentBid ? st.currentBid + 5 : 120; controls = btn(`خواندن ${next}`, "shAct('bid','raise')", next > 200) + btn("شلم", "shAct('bid','shelem')") + btn("پاس", "shAct('bid','pass')"); }
-        else if (shMine("kitty")) controls = `<span>۶ برگ برای خواباندن انتخاب کنید (${st.discardSel.length}/6)</span>` + btn("خواباندن", "shAct('discard')", st.discardSel.length !== 6);
-        else if (shMine("trump")) controls = "<span>حکم:</span>" + SH_SUITS.map((s, i) => btn(`${s} ${SUIT_LABEL[s]}`, `shAct('trump',${i})`)).join("");
-        else if (shMine("play")) controls = "<span>برگ را دو بار لمس کنید</span>";
-        const hand = (st.hands[me] || []).map((c, i) => `<div onclick="shAct('card',${i})">${pokerCardHtml(c, false, st.discardSel.includes(i) || (st.phase === "play" && shPick === i) ? "selected-drop" : "")}</div>`).join("");
-        const stage = document.getElementById("stage");
-        stage.innerHTML = `<div class="sh-table">${pokerDealerHtml()}<div class="pill">خوانده: ${st.shelemCalled ? "شلم" : st.currentBid || "—"} | حکم: ${st.trump || "—"}</div><div class="row-center"><span class="pill">ما: ${st.teamScores[team]}</span><span class="pill">حریف: ${st.teamScores[1 - team]}</span><span class="pill">این دست: ${st.teamTrickPts[team]} - ${st.teamTrickPts[1 - team]}</span></div>${st.msg ? `<div class="pill">${st.msg}</div>` : ""}${seatHtml(2)}<div class="sh-mid">${seatHtml(3)}<div class="sh-row" style="min-height:96px">${played}</div>${seatHtml(1)}</div><div class="sh-row">${controls}</div><div class="sh-row" style="margin-top:12px">${hand}</div></div>`;
+        else if (shMine("kitty")) controls = btn(`خواباندن (${st.discardSel.length}/6)`, "shAct('discard')", st.discardSel.length !== 6);
+        else if (shMine("trump")) controls = SH_SUITS.map((s, i) => btn(shSym(s), `shAct('trump',${i})`, false, "white")).join("");
+        const hint = document.getElementById("hintBox").textContent;
+        const hand = st.hands[me] || [];
+        const cards = hand.map((c, i) => `<div onclick="shAct('card',${i})">${shCard(c, st.discardSel.includes(i) || (st.phase === "play" && shPick === i) ? "selected-drop" : "")}</div>`).join("");
+        stage.innerHTML = `<div class="sh-screen"><header><div class="sh-score">ما<b>${st.teamScores[team]}</b><small>دست: ${st.teamTrickPts[team]}</small></div><div class="sh-info"><div class="sh-bid">خوانده<b>${st.shelemCalled ? "شلم" : st.currentBid || "—"}</b></div><div class="sh-trump">${st.trump ? shSym(st.trump) : "؟"}<small>حکم</small></div></div><div class="sh-score">حریف<b>${st.teamScores[1 - team]}</b><small>دست: ${st.teamTrickPts[1 - team]}</small></div></header><main>${player(2, "t")}${player(3, "l")}${player(1, "r")}<div class="sh-plus">${played}</div></main><div class="sh-msg">${g.ended ? g.result : hint || st.msg || (shMine("play") ? "برگ را دو بار لمس کنید" : "")}</div><nav>${controls}</nav><div class="sh-me ${st.turnIdx === me ? "turn" : ""}">${st.hakemIdx === me ? "👑 شما حاکم هستید" : st.turnIdx === me ? "نوبت شما" : ""}</div><div class="sh-hand" style="grid-template-columns:repeat(${Math.max(6, Math.ceil(hand.length / 2))},1fr)">${cards}</div>${btn("خروج", "document.getElementById('leaveBtn').click()", false, "exit")}</div>`;
       }
       const shOriginalRender = renderGame;
       renderGame = function () {
