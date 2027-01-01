@@ -101,6 +101,16 @@
       color: #fde68a; font-size: 12px; font-weight: 900;
       box-shadow: 0 6px 14px rgba(0,0,0,0.45);
     }
+    .bj-winner-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 11px; border-radius: 999px;
+      background: rgba(14, 22, 48, 0.86);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 209, 102, 0.72);
+      color: var(--gold); font-size: 11px; font-weight: 900;
+      margin-top: 5px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
     .bj-stack-rect {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 5px 14px; border-radius: 12px;
@@ -109,16 +119,6 @@
       color: #a7f3d0; font-size: 12px; font-weight: 900;
       margin-bottom: 4px;
     }
-    .bj-seats-mini {
-      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
-      margin-bottom: 4px;
-    }
-    .bj-seat-pill {
-      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
-      background: rgba(6, 12, 24, 0.78); border: 1px solid rgba(255,255,255,0.22); color: #e2e8f0;
-    }
-    .bj-seat-pill.turn { border-color: var(--gold); color: var(--gold); }
-    .bj-seat-pill.done { opacity: 0.75; }
 
     .hokm-table {
       position: relative;
@@ -934,6 +934,7 @@
           bjClaimed: false,
           naturalBj: isNaturalBj,
           roundOver: false,
+          roundWinnerLabel: "",
           roundMsg: isNaturalBj ? "🎉 بلک‌جک طبیعی! می‌توانید از بانک درخواست سکه کنید." : "",
           turnIdx: 0
         };
@@ -1311,7 +1312,7 @@
         const hostCanStart = isHostAuthority();
         document.getElementById("gameTitle").textContent = meta.title;
         document.getElementById("roomCodeBadge").textContent = g.code;
-        document.getElementById("resultText").textContent = g.type === "hokm" ? "" : g.result;
+        document.getElementById("resultText").textContent = (g.type === "hokm" || g.type === "bj") ? "" : g.result;
         const startBtn = document.getElementById("startMatchBtn");
         const rematchBtn = document.getElementById("rematchBtn");
         if (startBtn) {
@@ -1374,19 +1375,17 @@
           const canHit = myTurn && myStack >= BJ_HIT_FEE;
           const canStand = myTurn;
           const canClaimBj = g.cap === 1 && !g.ended && st.naturalBj && !st.bjClaimed && (st.bank || 0) > 0;
-          const seatsPills = g.cap > 1 ? `<div class="bj-seats-mini">${Array.from({ length: g.cap }, (_, i) => {
-            const name = g.seats[i] || "bot";
-            const status = bustedSeats[i] ? "💥" : stoodSeats[i] ? "✋" : `(${bjTotal(st.hands[i] || [])})`;
-            return `<span class="bj-seat-pill ${st.turnIdx===i&&!st.roundOver?"turn":""} ${stoodSeats[i]||bustedSeats[i]?"done":""}">${name}: ${stacks[i]} ${status}</span>`;
-          }).join("")}</div>` : "";
+          const winnerPill = (g.cap > 1 && st.roundOver && st.roundWinnerLabel)
+            ? `<div class="bj-winner-pill">🏆 ${st.roundWinnerLabel}</div>`
+            : "";
           stage.innerHTML = `
             <div class="casino-table">
               <div class="table-zone">
                 <div class="bj-bank-rect">🏦 بانک میز: <strong>${st.bank ?? 0}</strong> سکه • دست #${st.handNum || 1}</div>
-                ${seatsPills}
+                ${winnerPill}
                 <div class="muted">دیلر: ${revealDealer ? bjTotal(st.dealer) : "پنهان"}</div>
                 <div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!revealDealer&&i>0)).join("")}</div>
-                ${st.roundMsg ? `<div class="pill">${st.roundMsg}</div>` : ""}
+                ${g.cap === 1 && st.roundMsg ? `<div class="pill">${st.roundMsg}</div>` : ""}
               </div>
               <div class="table-zone">
                 <div class="bj-stack-rect">🪙 سکه میز شما: <strong>${myStack}</strong> • شرط دست: ${myBet}</div>
@@ -2166,7 +2165,7 @@
           current.state = bjDealRoundState(current.cap, stacks, cur.bank || 0, (cur.handNum || 1) + 1);
           pushRoomAction("bj_next_round", {});
           renderGame();
-        }, 2400);
+        }, 2500);
       }
       function bjSettleRound(st, outcome) {
         st.roundOver = true;
@@ -2194,29 +2193,31 @@
           bjScheduleNextRound(st);
           return;
         }
-        const summary = [];
+        const winners = [];
         for (let i = 0; i < current.cap; i++) {
           const m = bjTotal(st.hands[i] || []);
           const bet = st.bets[i] || BJ_ENTRY_FEE;
           const name = current.seats[i] || "bot";
-          if (st.bustedSeats[i]) {
-            summary.push(`${name}: 💥`);
-          } else if (b > 21 || m > b) {
+          if (!st.bustedSeats[i] && (b > 21 || m > b)) {
             const payout = Math.min(st.bank, bet * 2);
             st.bank -= payout; st.stacks[i] += payout;
             if (i === current.mySeat && payout > 0) syncChips(payout);
-            summary.push(`${name}: 🏆+${payout}`);
-          } else if (m === b) {
+            winners.push({ name, score: m });
+          } else if (!st.bustedSeats[i] && m === b) {
             const refund = Math.min(st.bank, bet);
             st.bank -= refund; st.stacks[i] += refund;
-            summary.push(`${name}: 🤝`);
-          } else {
-            summary.push(`${name}: ❌`);
           }
         }
         st.stack = st.stacks[current.mySeat] ?? 0;
         st.bet = st.bets[current.mySeat] ?? BJ_ENTRY_FEE;
-        st.roundMsg = `دیـلر ${b} • ${summary.join(" | ")}`;
+        if (winners.length) {
+          winners.sort((x, y) => y.score - x.score);
+          const top = winners[0];
+          st.roundWinnerLabel = `${top.name} • ${top.score}`;
+        } else {
+          st.roundWinnerLabel = `دیلر • ${b}`;
+        }
+        st.roundMsg = st.roundWinnerLabel;
         current.result = st.roundMsg;
         pushRoomAction("bj_settle", {});
         renderGame();
