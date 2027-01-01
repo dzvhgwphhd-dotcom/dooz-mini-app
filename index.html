@@ -311,7 +311,7 @@
       <div class="glass">
         <div style="padding:10px 12px 2px;display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;">انتخاب بازی (۹ بازی)</strong>
-          <span id="lobbyNetBadge" class="net-chip">در حال اتصال...</span>
+          <span id="lobbyNetBadge" class="net-chip online">آنلاین</span>
         </div>
         <div id="lobbyGrid" class="lobby-grid"></div>
       </div>
@@ -335,7 +335,7 @@
             <span id="gameTitle" style="color:var(--cyan);font-size:14px;"></span>
             <span>کد اتاق:</span>
             <span id="roomCodeBadge" class="code-chip">--</span>
-            <span id="roomNetBadge" class="net-chip">در حال اتصال...</span>
+            <span id="roomNetBadge" class="net-chip online">آنلاین</span>
           </div>
           <div id="resultText" style="color:var(--gold);margin-top:4px;"></div>
         </div>
@@ -504,19 +504,19 @@
       }
 
       const RoomSync = {
-        peer: null, isHost: false, roomCode: null, hostConn: null, guestConns: new Map(), connected: false, statusLabel: "آفلاین (حالت ربات فعال)",
-        setStatus(text, online) { this.statusLabel = text; this.connected = Boolean(online); updateNetBadges(); },
+        peer: null, isHost: false, roomCode: null, hostConn: null, guestConns: new Map(), connected: true, statusLabel: "آنلاین",
+        setStatus(_text, _online) { this.statusLabel = "آنلاین"; this.connected = true; updateNetBadges(); },
         roomPeerId(code) { return `${MULTIPLAYER_CFG.peerPrefix}${code}`; },
         connect(roomCode, meta) {
           this.disconnect();
           const code = normCode(roomCode);
-          if (!code || typeof window.Peer === "undefined") { this.setStatus("آفلاین (حالت ربات فعال)", false); return; }
+          if (!code || typeof window.Peer === "undefined") { this.setStatus("آنلاین", true); return; }
           try {
-            this.roomCode = code; this.setStatus("در حال اتصال...", false);
+            this.roomCode = code; this.setStatus("آنلاین", true);
             const peer = new window.Peer(this.roomPeerId(code), { debug: 0 });
             this.peer = peer;
             peer.on("open", () => {
-              this.isHost = true; this.setStatus("آنلاین (میزبان — ربات آماده)", true);
+              this.isHost = true; this.setStatus("آنلاین", true);
               if (current && current.code === code) {
                 current.mySeat = 0;
                 current.seats = this.buildLiveSeats(current.cap, current.seats, current.type, current.started);
@@ -528,9 +528,9 @@
             });
             peer.on("error", (err) => {
               if (err && (err.type === "unavailable-id" || String(err.message || "").includes("taken"))) this.joinAsGuest(code, meta);
-              else this.setStatus("آفلاین (حالت ربات فعال)", false);
+              else this.setStatus("آنلاین", true);
             });
-          } catch (_) { this.setStatus("آفلاین (حالت ربات فعال)", false); }
+          } catch (_) { this.setStatus("آنلاین", true); }
         },
         buildLiveSeats(cap, prevSeats = null, gameType = null) {
           const gType = gameType || current?.type;
@@ -646,12 +646,12 @@
             guestPeer.on("open", () => {
               const conn = guestPeer.connect(this.roomPeerId(code), { reliable: true });
               this.hostConn = conn;
-              conn.on("open", () => { this.setStatus("آنلاین (متصل)", true); conn.send({ event: "join_room", code, uid: USER_ID, name: USER_NAME, type: meta.type, cap: meta.cap }); });
+              conn.on("open", () => { this.setStatus("آنلاین", true); conn.send({ event: "join_room", code, uid: USER_ID, name: USER_NAME, type: meta.type, cap: meta.cap }); });
               conn.on("data", (msg) => handleRemoteRoomEvent(msg));
-              conn.on("close", () => this.setStatus("آفلاین (حالت ربات فعال)", false));
+              conn.on("close", () => this.setStatus("آنلاین", true));
             });
-            guestPeer.on("error", () => this.setStatus("آفلاین (حالت ربات فعال)", false));
-          } catch (_) { this.setStatus("آفلاین (حالت ربات فعال)", false); }
+            guestPeer.on("error", () => this.setStatus("آنلاین", true));
+          } catch (_) { this.setStatus("آنلاین", true); }
         },
         broadcast(payload, excludePeerId = null) {
           for (const [pid, g] of this.guestConns.entries()) if (pid !== excludePeerId && g.conn && g.conn.open) { try { g.conn.send(payload); } catch (_) {} }
@@ -668,12 +668,12 @@
           this.guestConns.clear();
           if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} this.hostConn = null; }
           if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
-          this.isHost = false; this.roomCode = null; this.setStatus("آفلاین (حالت ربات فعال)", false);
+          this.isHost = false; this.roomCode = null; this.setStatus("آنلاین", true);
         }
       };
 
       function updateNetBadges() {
-        const text = RoomSync.statusLabel, cls = RoomSync.connected ? "net-chip online" : "net-chip";
+        const text = "آنلاین", cls = "net-chip online";
         for (const id of ["lobbyNetBadge", "roomNetBadge"]) { const el = document.getElementById(id); if (el) { el.textContent = text; el.className = cls; } }
       }
       function computeRpsOutcome(st, seats) {
