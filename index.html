@@ -109,6 +109,16 @@
       color: #a7f3d0; font-size: 12px; font-weight: 900;
       margin-bottom: 4px;
     }
+    .bj-seats-mini {
+      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+      margin-bottom: 4px;
+    }
+    .bj-seat-pill {
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(6, 12, 24, 0.78); border: 1px solid rgba(255,255,255,0.22); color: #e2e8f0;
+    }
+    .bj-seat-pill.turn { border-color: var(--gold); color: var(--gold); }
+    .bj-seat-pill.done { opacity: 0.75; }
 
     .hokm-table {
       position: relative;
@@ -275,7 +285,6 @@
     .sq-coord { position: absolute; font-size: 8px; font-weight: 900; opacity: 0.72; pointer-events: none; }
     .sq-coord.r { top: 2px; left: 3px; color: #3d210e; } .sq-coord.f { bottom: 1px; right: 3px; color: #3d210e; }
 
-    /* تخته نرد (قفل‌شده و بدون تغییر) */
     .bg-wrap {
       position: relative;
       padding: 6px;
@@ -488,6 +497,12 @@
           if (st.showdownHold || st.stage === "Showdown") return false;
           if (st.spectator && st.spectator[current.mySeat]) return false;
         }
+        if (current.type === "bj" && current.cap > 1) {
+          const st = current.state;
+          if (st.roundOver) return false;
+          if (st.stoodSeats && st.stoodSeats[current.mySeat]) return false;
+          if (st.bustedSeats && st.bustedSeats[current.mySeat]) return false;
+        }
         return current.state.turnIdx === current.mySeat;
       }
       function buildEmptySeats(cap) {
@@ -549,7 +564,7 @@
             return seats;
           }
           const seats = Array.from({ length: cap }, () => "bot");
-          if (cap === 4 && CARD_SEAT_GAMES.has(gType)) {
+          if (cap === 4 && CARD_SEAT_GAMES.has(gType) && gType !== "bj") {
             if (humans.length === 1) seats[0] = humans[0];
             else if (humans.length === 2) { seats[0] = humans[0]; seats[2] = humans[1]; }
             else humans.slice(0, 4).forEach((h, i) => { seats[i] = h; });
@@ -881,23 +896,39 @@
         while (t > 21 && aces > 0) { t -= 10; aces--; }
         return t;
       }
-      function bjDealRoundState(cap, existingStack = POKER_TABLE_CAP, existingBank = 0, handNum = 1) {
+      function bjDealRoundState(cap, existingStacks = null, existingBank = 0, handNum = 1) {
         const d = newDeck(false);
-        const stack = Math.max(0, Number(existingStack) || 0);
-        const entry = Math.min(stack, BJ_ENTRY_FEE);
-        const nextStack = stack - entry;
-        const bank = Math.max(0, Number(existingBank) || 0) + entry;
-        const hands = Array.from({ length: Math.max(1, cap) }, () => [d.pop(), d.pop()]);
+        const count = Math.max(1, cap);
+        const stacks = Array.isArray(existingStacks) && existingStacks.length === count
+          ? existingStacks.map(x => Math.max(0, Number(x) || 0))
+          : Array(count).fill(POKER_TABLE_CAP);
+        let bank = Math.max(0, Number(existingBank) || 0);
+        const bets = Array(count).fill(0);
+        for (let i = 0; i < count; i++) {
+          const entry = Math.min(stacks[i], BJ_ENTRY_FEE);
+          stacks[i] -= entry;
+          bank += entry;
+          bets[i] = entry;
+        }
+        const hands = Array.from({ length: count }, () => [d.pop(), d.pop()]);
+        const stoodSeats = Array(count).fill(false);
+        const bustedSeats = Array(count).fill(false);
+        const doubledSeats = Array(count).fill(false);
         const playerHand = hands[0] || [];
-        const isNaturalBj = cap === 1 && bjTotal(playerHand) === 21 && playerHand.length === 2;
+        const isNaturalBj = count === 1 && bjTotal(playerHand) === 21 && playerHand.length === 2;
         return {
           deck: d,
           dealer: [d.pop(), d.pop()],
           hands,
-          stack: nextStack,
+          stacks,
+          stack: stacks[0],
           bank,
-          bet: entry,
+          bets,
+          bet: bets[0],
           handNum,
+          stoodSeats,
+          bustedSeats,
+          doubledSeats,
           doubled: false,
           stood: false,
           bjClaimed: false,
@@ -1148,11 +1179,7 @@
       function makeGameState(type, cap, seatsOverride = null, prevBgScores = null) {
         const seats = seatsOverride || buildEmptySeats(cap);
         if (type === "dooz") return { board: Array(9).fill(""), turnIdx: 0 };
-        if (type === "bj") {
-          if (cap === 1) return bjDealRoundState(1, POKER_TABLE_CAP, 0, 1);
-          const d = newDeck(false);
-          return { deck: d, dealer: [d.pop(), d.pop()], hands: seats.map(() => [d.pop(), d.pop()]), stood: false, bet: 250, turnIdx: 0 };
-        }
+        if (type === "bj") return bjDealRoundState(cap, null, 0, 1);
         if (type === "rps") return initRpsState(seats);
         if (type === "billiard") { const W = 410, H = 255; return { W, H, r: 9.5, cue: { x: W * 0.22, y: H * 0.5, vx: 0, vy: 0, potted: false }, balls: makeRackBalls(W, H), aimAngle: 0, pull: 22, moving: false, scratch: false, score: 0, botScore: 0, turnIdx: 0 }; }
         if (type === "hokm") return initHokmHand(cap, null, [0, 0], false);
@@ -1332,37 +1359,47 @@
         if (g.type === "dooz") {
           stage.innerHTML = `<div class="glass" style="padding:14px;"><div class="ttt-grid">${st.board.map((v,i)=>`<button class="ttt-cell ${v==="X"?"x":v==="O"?"o":""}" onclick="doozMove(${i})">${v}</button>`).join("")}</div></div>`;
         } else if (g.type === "bj") {
-          if (g.cap === 1) {
-            const myHand = st.hands[0] || [];
-            const revealDealer = st.stood || st.roundOver || g.ended;
-            const canDouble = !st.roundOver && !g.ended && !st.stood && !st.doubled && myHand.length === 2 && st.stack >= st.bet;
-            const canHit = !st.roundOver && !g.ended && !st.stood && !st.naturalBj && st.stack >= BJ_HIT_FEE;
-            const canStand = !st.roundOver && !g.ended && !st.stood && !st.naturalBj;
-            const canClaimBj = !g.ended && st.naturalBj && !st.bjClaimed && st.bank > 0;
-            stage.innerHTML = `
-              <div class="casino-table">
-                <div class="table-zone">
-                  <div class="bj-bank-rect">🏦 بانک میز: <strong>${st.bank}</strong> سکه • دست #${st.handNum || 1}</div>
-                  <div class="muted">دیلر: ${revealDealer ? bjTotal(st.dealer) : "پنهان"}</div>
-                  <div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!revealDealer&&i>0)).join("")}</div>
-                  ${st.roundMsg ? `<div class="pill">${st.roundMsg}</div>` : ""}
+          const seat = Math.max(0, Math.min((st.hands || []).length - 1, g.mySeat));
+          const myHand = (st.hands && st.hands[seat]) || [];
+          const stacks = Array.isArray(st.stacks) ? st.stacks : Array(g.cap).fill(POKER_TABLE_CAP);
+          const bets = Array.isArray(st.bets) ? st.bets : Array(g.cap).fill(BJ_ENTRY_FEE);
+          const stoodSeats = Array.isArray(st.stoodSeats) ? st.stoodSeats : Array(g.cap).fill(false);
+          const bustedSeats = Array.isArray(st.bustedSeats) ? st.bustedSeats : Array(g.cap).fill(false);
+          const doubledSeats = Array.isArray(st.doubledSeats) ? st.doubledSeats : Array(g.cap).fill(false);
+          const myStack = stacks[seat] ?? 0;
+          const myBet = bets[seat] ?? BJ_ENTRY_FEE;
+          const revealDealer = Boolean(st.roundOver || g.ended || (g.cap === 1 && st.stood));
+          const myTurn = g.started && !g.ended && !st.roundOver && st.turnIdx === seat && !stoodSeats[seat] && !bustedSeats[seat] && !(g.cap === 1 && st.naturalBj);
+          const canDouble = myTurn && !doubledSeats[seat] && myHand.length === 2 && myStack >= myBet;
+          const canHit = myTurn && myStack >= BJ_HIT_FEE;
+          const canStand = myTurn;
+          const canClaimBj = g.cap === 1 && !g.ended && st.naturalBj && !st.bjClaimed && (st.bank || 0) > 0;
+          const seatsPills = g.cap > 1 ? `<div class="bj-seats-mini">${Array.from({ length: g.cap }, (_, i) => {
+            const name = g.seats[i] || "bot";
+            const status = bustedSeats[i] ? "💥" : stoodSeats[i] ? "✋" : `(${bjTotal(st.hands[i] || [])})`;
+            return `<span class="bj-seat-pill ${st.turnIdx===i&&!st.roundOver?"turn":""} ${stoodSeats[i]||bustedSeats[i]?"done":""}">${name}: ${stacks[i]} ${status}</span>`;
+          }).join("")}</div>` : "";
+          stage.innerHTML = `
+            <div class="casino-table">
+              <div class="table-zone">
+                <div class="bj-bank-rect">🏦 بانک میز: <strong>${st.bank ?? 0}</strong> سکه • دست #${st.handNum || 1}</div>
+                ${seatsPills}
+                <div class="muted">دیلر: ${revealDealer ? bjTotal(st.dealer) : "پنهان"}</div>
+                <div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!revealDealer&&i>0)).join("")}</div>
+                ${st.roundMsg ? `<div class="pill">${st.roundMsg}</div>` : ""}
+              </div>
+              <div class="table-zone">
+                <div class="bj-stack-rect">🪙 سکه میز شما: <strong>${myStack}</strong> • شرط دست: ${myBet}</div>
+                <div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div>
+                <div class="muted">دست شما: ${bjTotal(myHand)} | ورود: ${BJ_ENTRY_FEE} | کارت: ${BJ_HIT_FEE}</div>
+                <div class="row-center">
+                  ${canClaimBj ? `<button class="btn btn-ok" onclick="bjClaimNatural()">👑 درخواست سکه بلک‌جک</button>` : ""}
+                  <button class="btn btn-ok" ${!canHit?"disabled":""} onclick="bjAct('hit')">➕ کارت (${BJ_HIT_FEE})</button>
+                  <button class="btn btn-pink" ${!canStand?"disabled":""} onclick="bjAct('stand')">✋ توقف</button>
+                  <button class="btn btn-cyan" ${!canDouble?"disabled":""} onclick="bjAct('double')">⚡ دابل (${myBet})</button>
                 </div>
-                <div class="table-zone">
-                  <div class="bj-stack-rect">🪙 سکه میز شما: <strong>${st.stack}</strong> • شرط دست: ${st.bet}</div>
-                  <div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div>
-                  <div class="muted">دست شما: ${bjTotal(myHand)} | ورود: ${BJ_ENTRY_FEE} | کارت: ${BJ_HIT_FEE}</div>
-                  <div class="row-center">
-                    ${canClaimBj ? `<button class="btn btn-ok" onclick="bjClaimNatural()">👑 درخواست سکه بلک‌جک</button>` : ""}
-                    <button class="btn btn-ok" ${!canHit?"disabled":""} onclick="bjAct('hit')">➕ کارت (${BJ_HIT_FEE})</button>
-                    <button class="btn btn-pink" ${!canStand?"disabled":""} onclick="bjAct('stand')">✋ توقف</button>
-                    <button class="btn btn-cyan" ${!canDouble?"disabled":""} onclick="bjAct('double')">⚡ دابل (${st.bet})</button>
-                  </div>
-                </div>
-              </div>`;
-          } else {
-            const myHand = st.hands[g.mySeat] || st.hands[0] || [];
-            stage.innerHTML = `<div class="casino-table"><div class="table-zone"><div class="muted">دیلر: ${st.stood?bjTotal(st.dealer):"پنهان"}</div><div class="pk-deck-row">${st.dealer.map((c,i)=>pokerCardHtml(c,!st.stood&&i>0)).join("")}</div></div><div class="table-zone"><div class="pk-deck-row">${myHand.map(c=>pokerCardHtml(c)).join("")}</div><div class="muted">دست شما: ${bjTotal(myHand)} | شرط: ${st.bet}</div><div class="row-center"><button class="btn btn-ok" onclick="bjAct('hit')">➕ کارت</button><button class="btn btn-pink" onclick="bjAct('stand')">✋ توقف</button><button class="btn btn-cyan" onclick="bjAct('double')">⚡ دابل</button></div></div></div>`;
-          }
+              </div>
+            </div>`;
         } else if (g.type === "rps") {
           const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
           if (!st.stats) st.stats = initRpsState(g.seats).stats; if (!Array.isArray(st.picks)) st.picks = [null, null];
@@ -1584,7 +1621,7 @@
         });
       }
 
-      /* حکم (قفل‌شده و بدون تغییر) */
+      /* حکم */
       window.hokmConfirmDraw = () => {
         if (!current || !current.started || current.type !== "hokm" || current.state.phase !== "draw_hakem" || !isHostAuthority()) return;
         const st = current.state, hakemIdx = st.drawnWinner ?? 0;
@@ -1770,7 +1807,7 @@
         if (shouldBotPlaySeat(st.turnIdx)) setTimeout(shelemBotTrumpAndPlay, 550);
       }
 
-      /* پوکر هولدم (قفل‌شده و بدون تغییر) */
+      /* پوکر هولدم */
       function pokerNextActiveSeat(st, from) {
         const n = st.pCount || Math.max(2, current.cap);
         for (let step = 1; step <= n; step++) {
@@ -1926,7 +1963,7 @@
       window.updatePokerRaise = (v) => { const stepped = Math.min(POKER_TABLE_CAP, Math.max(50, Math.round((Number(v) || 50) / 50) * 50)); current.state.raiseAmt = stepped; const el = document.getElementById("pokerRaiseVal"); if (el) el.textContent = String(stepped); };
       window.pokerAct = (act) => { if (!current || !current.started || current.type !== "poker" || current.ended || !isMyTurn()) return; pokerApplySeatAction(current.mySeat, act, current.state.raiseAmt); };
 
-      /* تخته نرد (قفل‌شده و بدون تغییر) */
+      /* تخته نرد */
       function bgStartNextLeg(winnerSide, ptsGain) {
         const st = current.state;
         if (!Array.isArray(st.matchPts)) st.matchPts = [0, 0];
@@ -2071,7 +2108,7 @@
       window.setPoolPower = (v) => { if(!current||current.type!=="billiard")return; current.state.pull=Math.min(62,Math.max(10,Number(v)||22)); const lbl=document.getElementById("poolPowerVal"); if(lbl)lbl.textContent=`${Math.round((current.state.pull/62)*100)}%`; drawPool(); };
       window.nudgeAim = (d) => { if(current&&current.started&&current.type==="billiard"&&!current.state.moving&&isMyTurn()){current.state.aimAngle+=d;drawPool();} };
       window.shootCue = () => {
-        if(!current||current.started||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
+        if(!current||!current.started||current.type!=="billiard"||current.ended||current.state.moving||!isMyTurn())return;
         const st=current.state, speed=5.5+(st.pull/62)*14; st.cue.vx=Math.cos(st.aimAngle)*speed; st.cue.vy=Math.sin(st.aimAngle)*speed; st.moving=true;
         const pockets=[[13,13],[st.W/2,11],[st.W-13,13],[13,st.H-13],[st.W/2,st.H-11],[st.W-13,st.H-13]];
         let potted=0;
@@ -2110,103 +2147,159 @@
         pushRoomAction("dooz_move", { i }); renderGame();
       };
 
-      function bjScheduleNextSoloRound(st) {
+      function bjScheduleNextRound(st) {
         clearBjTimers();
-        if (!current || current.type !== "bj" || current.cap !== 1 || !current.started) return;
+        if (!current || current.type !== "bj" || !current.started) return;
         bjNextHandTimer = setTimeout(() => {
           bjNextHandTimer = null;
-          if (!current || current.type !== "bj" || current.cap !== 1 || !current.started) return;
+          if (!current || current.type !== "bj" || !current.started) return;
           const cur = current.state;
-          if ((cur.stack || 0) <= 0) {
+          const stacks = Array.isArray(cur.stacks) ? cur.stacks : [cur.stack || 0];
+          if (stacks.every(s => (s || 0) <= 0)) {
             current.ended = true;
             current.result = "🏁 سکه میز تمام شد — بازی بلک‌جک به پایان رسید.";
+            pushRoomAction("bj_match_end", {});
             return renderGame();
           }
           current.ended = false;
           current.result = "";
-          current.state = bjDealRoundState(1, cur.stack, cur.bank || 0, (cur.handNum || 1) + 1);
+          current.state = bjDealRoundState(current.cap, stacks, cur.bank || 0, (cur.handNum || 1) + 1);
+          pushRoomAction("bj_next_round", {});
           renderGame();
-        }, 2200);
+        }, 2400);
       }
-      function bjSettleSoloRound(st, outcome) {
-        st.stood = true;
+      function bjSettleRound(st, outcome) {
         st.roundOver = true;
-        const m = bjTotal(st.hands[0] || []), b = bjTotal(st.dealer || []);
-        if (outcome === "bust") {
-          st.roundMsg = `💥 بالای ۲۱ (${m})! سکه در بانک ماند.`;
+        st.stood = true;
+        while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦");
+        const b = bjTotal(st.dealer);
+        if (current.cap === 1) {
+          const m = bjTotal(st.hands[0] || []);
+          if (outcome === "bust") {
+            st.roundMsg = `💥 بالای ۲۱ (${m})! سکه در بانک ماند.`;
+          } else if (outcome === "win" || b > 21 || m > b) {
+            const payout = Math.min(st.bank, st.bet * 2);
+            st.bank -= payout; st.stacks[0] += payout; st.stack = st.stacks[0];
+            syncChips(payout);
+            st.roundMsg = `🏆 برد (${m}-${b})! ${payout} سکه از بانک برداشت شد.`;
+          } else if (m === b) {
+            const refund = Math.min(st.bank, st.bet);
+            st.bank -= refund; st.stacks[0] += refund; st.stack = st.stacks[0];
+            st.roundMsg = `🤝 مساوی (${m})! ${refund} سکه برگشت.`;
+          } else {
+            st.roundMsg = `🤖 دیلر برد (${b}-${m})!`;
+          }
           current.result = st.roundMsg;
-        } else if (outcome === "win" || b > 21 || m > b) {
-          const payout = Math.min(st.bank, st.bet * 2);
-          st.bank -= payout;
-          st.stack += payout;
-          syncChips(payout);
-          st.roundMsg = `🏆 برد (${m}-${b})! ${payout} سکه از بانک برداشت شد.`;
-          current.result = st.roundMsg;
-        } else if (m === b) {
-          const refund = Math.min(st.bank, st.bet);
-          st.bank -= refund;
-          st.stack += refund;
-          st.roundMsg = `🤝 مساوی (${m})! ${refund} سکه برگشت.`;
-          current.result = st.roundMsg;
-        } else {
-          st.roundMsg = `🤖 دیلر برد (${b}-${m})!`;
-          current.result = st.roundMsg;
+          renderGame();
+          bjScheduleNextRound(st);
+          return;
         }
+        const summary = [];
+        for (let i = 0; i < current.cap; i++) {
+          const m = bjTotal(st.hands[i] || []);
+          const bet = st.bets[i] || BJ_ENTRY_FEE;
+          const name = current.seats[i] || "bot";
+          if (st.bustedSeats[i]) {
+            summary.push(`${name}: 💥`);
+          } else if (b > 21 || m > b) {
+            const payout = Math.min(st.bank, bet * 2);
+            st.bank -= payout; st.stacks[i] += payout;
+            if (i === current.mySeat && payout > 0) syncChips(payout);
+            summary.push(`${name}: 🏆+${payout}`);
+          } else if (m === b) {
+            const refund = Math.min(st.bank, bet);
+            st.bank -= refund; st.stacks[i] += refund;
+            summary.push(`${name}: 🤝`);
+          } else {
+            summary.push(`${name}: ❌`);
+          }
+        }
+        st.stack = st.stacks[current.mySeat] ?? 0;
+        st.bet = st.bets[current.mySeat] ?? BJ_ENTRY_FEE;
+        st.roundMsg = `دیـلر ${b} • ${summary.join(" | ")}`;
+        current.result = st.roundMsg;
+        pushRoomAction("bj_settle", {});
         renderGame();
-        bjScheduleNextSoloRound(st);
+        bjScheduleNextRound(st);
+      }
+      function bjAdvanceTurnOrSettle(st) {
+        const count = current.cap;
+        for (let step = 1; step <= count; step++) {
+          const cand = (st.turnIdx + step) % count;
+          if (!st.stoodSeats[cand] && !st.bustedSeats[cand]) {
+            st.turnIdx = cand;
+            pushRoomAction("bj_turn", {});
+            renderGame();
+            return;
+          }
+        }
+        bjSettleRound(st, "compare");
       }
       window.bjClaimNatural = () => {
         if (!current || current.type !== "bj" || current.cap !== 1 || !current.started || current.ended) return;
         const st = current.state;
         if (!st.naturalBj || st.bjClaimed) return;
         const bonus = Math.min(st.bank, Math.max(st.bet, Math.floor(st.bet * 1.5)));
-        st.bank -= bonus;
-        st.stack += bonus;
-        st.bjClaimed = true;
-        st.stood = true;
-        st.roundOver = true;
+        st.bank -= bonus; st.stacks[0] += bonus; st.stack = st.stacks[0];
+        st.bjClaimed = true; st.stood = true; st.roundOver = true;
         syncChips(bonus);
         st.roundMsg = `👑 ${bonus} سکه جایزه بلک‌جک از بانک برداشت شد!`;
         current.result = st.roundMsg;
         renderGame();
-        bjScheduleNextSoloRound(st);
+        bjScheduleNextRound(st);
       };
       window.bjAct = (act) => {
         const st = current.state;
-        if (!current.started || current.ended || !isMyTurn()) return;
+        if (!current.started || current.ended || st.roundOver || !isMyTurn()) return;
+        const seat = current.mySeat;
         if (current.cap === 1) {
-          if (st.roundOver || st.stood || st.naturalBj) return;
+          if (st.stood || st.naturalBj) return;
           if (act === "hit") {
-            const fee = Math.min(st.stack, BJ_HIT_FEE);
+            const fee = Math.min(st.stacks[0], BJ_HIT_FEE);
             if (fee <= 0) return setHint("سکه میز برای دریافت کارت کافی نیست.");
-            st.stack -= fee;
-            st.bank += fee;
-            st.bet += fee;
+            st.stacks[0] -= fee; st.stack = st.stacks[0]; st.bank += fee; st.bets[0] += fee; st.bet = st.bets[0];
             st.hands[0].push(st.deck.pop() || "A♠");
-            if (bjTotal(st.hands[0]) > 21) return bjSettleSoloRound(st, "bust");
+            if (bjTotal(st.hands[0]) > 21) return bjSettleRound(st, "bust");
             return renderGame();
           }
           if (act === "double") {
             if (st.doubled || (st.hands[0] || []).length !== 2) return setHint("دابل فقط روی ۲ کارت اول امکان‌پذیر است.");
-            const extra = Math.min(st.stack, st.bet);
+            const extra = Math.min(st.stacks[0], st.bets[0]);
             if (extra <= 0) return setHint("سکه میز برای دابل کافی نیست.");
-            st.stack -= extra;
-            st.bank += extra;
-            st.bet += extra;
-            st.doubled = true;
+            st.stacks[0] -= extra; st.stack = st.stacks[0]; st.bank += extra; st.bets[0] += extra; st.bet = st.bets[0];
+            st.doubled = true; st.doubledSeats[0] = true;
             st.hands[0].push(st.deck.pop() || "A♠");
-            if (bjTotal(st.hands[0]) > 21) return bjSettleSoloRound(st, "bust");
-            while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦");
-            return bjSettleSoloRound(st, "compare");
+            if (bjTotal(st.hands[0]) > 21) return bjSettleRound(st, "bust");
+            return bjSettleRound(st, "compare");
           }
-          while (bjTotal(st.dealer) < 17) st.dealer.push(st.deck.pop() || "7♦");
-          return bjSettleSoloRound(st, "compare");
+          return bjSettleRound(st, "compare");
         }
-        const seat = current.mySeat;
-        if(act==="hit"||act==="double"){ if(act==="double"){st.bet*=2;} st.hands[seat].push(st.deck.pop()||"A♠"); if(bjTotal(st.hands[seat])>21){ st.stood=true;current.ended=true;current.result="💥 بالای ۲۱!"; pushRoomAction("bj_bust", {}); renderGame();return; } if(act!=="double"){pushRoomAction("bj_hit", {}); renderGame();return;} }
-        st.stood=true; while(bjTotal(st.dealer)<17)st.dealer.push(st.deck.pop()||"7♦");
-        const m=bjTotal(st.hands[seat]),b=bjTotal(st.dealer); current.ended=true; current.result=(b>21||m>b)?`🏆 برد (${m}-${b})`:m===b?`🤝 مساوی (${m})`:`🤖 دیلر برد (${b}-${m})`;
-        if(b>21||m>b)syncChips(st.bet*2); pushRoomAction("bj_end", {}); renderGame();
+        if (st.stoodSeats[seat] || st.bustedSeats[seat]) return;
+        if (act === "hit") {
+          const fee = Math.min(st.stacks[seat], BJ_HIT_FEE);
+          if (fee <= 0) return setHint("سکه میز برای دریافت کارت کافی نیست.");
+          st.stacks[seat] -= fee; st.bank += fee; st.bets[seat] += fee;
+          st.hands[seat].push(st.deck.pop() || "A♠");
+          if (bjTotal(st.hands[seat]) > 21) {
+            st.bustedSeats[seat] = true;
+            return bjAdvanceTurnOrSettle(st);
+          }
+          pushRoomAction("bj_hit", {});
+          return renderGame();
+        }
+        if (act === "double") {
+          if (st.doubledSeats[seat] || (st.hands[seat] || []).length !== 2) return setHint("دابل فقط روی ۲ کارت اول امکان‌پذیر است.");
+          const extra = Math.min(st.stacks[seat], st.bets[seat]);
+          if (extra <= 0) return setHint("سکه میز برای دابل کافی نیست.");
+          st.stacks[seat] -= extra; st.bank += extra; st.bets[seat] += extra;
+          st.doubledSeats[seat] = true;
+          st.hands[seat].push(st.deck.pop() || "A♠");
+          if (bjTotal(st.hands[seat]) > 21) st.bustedSeats[seat] = true;
+          else st.stoodSeats[seat] = true;
+          return bjAdvanceTurnOrSettle(st);
+        }
+        st.stoodSeats[seat] = true;
+        return bjAdvanceTurnOrSettle(st);
       };
       window.rpsAct = (p) => {
         if (!current || !current.started || current.type !== "rps" || current.ended) return;
