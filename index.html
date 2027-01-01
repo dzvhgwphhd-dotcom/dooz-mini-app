@@ -263,6 +263,8 @@
       const CARD_SEAT_GAMES = new Set(["bj", "hokm", "shelem", "poker"]);
       const NO_RESET_GAMES = new Set(["bj", "hokm", "shelem", "poker", "backgammon", "chess"]);
       const RESTART_IN_RESET_SLOT = new Set(["dooz", "rps"]);
+      const LOCKED_GAMES = new Set(["bj", "hokm", "shelem", "poker", "backgammon", "chess", "billiard"]);
+      const GAME_LOCK_TTL_MS = 10 * 60 * 1000;
       const BASE_CHIPS = 20000;
       const POKER_TABLE_CAP = 10000;
       const BJ_ENTRY_FEE = 500;
@@ -302,7 +304,7 @@
       let rooms = {};
       try { rooms = JSON.parse(localStorage.getItem("dooz_rooms") || "{}"); } catch (_) { rooms = {}; }
       let current = null, poolRaf = null, poolDrag = null, poolDraggingCueBall = false;
-      let pokerBotTimer = null, pokerShowdownTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, bjNextHandTimer = null, chessBotTimer = null, bgBotTimer = null, swapPickIdx = null;
+      let pokerBotTimer = null, pokerShowdownTimer = null, hokmCollectTimer = null, hokmAutoRoundTimer = null, hokmBotTimer = null, bjNextHandTimer = null, chessBotTimer = null, bgBotTimer = null, lockExpiryTimer = null, swapPickIdx = null;
       let liftedCardIndex = null, cardGestureState = null, lastCardTap = { mode: null, idx: -1, time: 0 };
 
       function clearAllTimers() {
@@ -314,6 +316,17 @@
         if (hokmBotTimer) { clearTimeout(hokmBotTimer); hokmBotTimer = null; }
         if (chessBotTimer) { clearTimeout(chessBotTimer); chessBotTimer = null; }
         if (bgBotTimer) { clearTimeout(bgBotTimer); bgBotTimer = null; }
+        if (lockExpiryTimer) { clearTimeout(lockExpiryTimer); lockExpiryTimer = null; }
+      }
+      function armGameLockTimer(gameType) {
+        if (lockExpiryTimer) { clearTimeout(lockExpiryTimer); lockExpiryTimer = null; }
+        if (!LOCKED_GAMES.has(gameType)) return;
+        lockExpiryTimer = setTimeout(() => {
+          if (!current || current.type !== gameType) return;
+          current.lockedUntil = Date.now() + GAME_LOCK_TTL_MS;
+          setHint("مهلت زمانی قفل این بازی به‌روزرسانی شد.");
+          renderGame();
+        }, GAME_LOCK_TTL_MS);
       }
 
       function normCode(raw) {
@@ -440,8 +453,8 @@
                 if (actualSeat >= 0) entry.seatIndex = actualSeat;
                 if (current.type === "rps" && current.state.stats) { current.state.stats[0].name = current.seats[0]; current.state.stats[1].name = current.seats[1]; }
                 conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex: entry.seatIndex, seats: current.seats, started: current.started });
-                conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
-                this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+                conn.send({ event: "room_state", code, type: current.type, cap: current.cap, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
+                this.broadcast({ event: "room_seats", code, type: current.type, cap: current.cap, seats: current.seats, started: current.started });
                 renderGame();
               } else if (msg.event === "swap_seats_req") {
                 const { a, b } = msg.payload || {};
@@ -450,26 +463,26 @@
                   [current.seats[a], current.seats[b]] = [current.seats[b], current.seats[a]];
                   for (const g of this.guestConns.values()) { const idx = current.seats.indexOf(g.name); if (idx >= 0) g.seatIndex = idx; }
                   const myIdx = current.seats.indexOf(USER_NAME); if (myIdx >= 0) current.mySeat = myIdx;
-                  this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+                  this.broadcast({ event: "room_seats", code, type: current.type, cap: current.cap, seats: current.seats, started: current.started });
                   renderGame();
                 }
               } else if (msg.event === "game_action") {
-                handleRemoteRoomEvent({ ...msg, event: "room_state", seats: current.seats });
-                this.broadcast({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
+                handleRemoteRoomEvent({ ...msg, event: "room_state", type: current.type, cap: current.cap, seats: current.seats });
+                this.broadcast({ event: "room_state", code, type: current.type, cap: current.cap, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
               }
             });
             conn.on("close", () => {
               this.guestConns.delete(conn.peer);
               if (current && current.code === code) {
                 current.seats = this.buildLiveSeats(current.cap, null, current.type);
-                this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+                this.broadcast({ event: "room_seats", code, type: current.type, cap: current.cap, seats: current.seats, started: current.started });
                 renderGame();
               }
             });
             current.seats = this.buildLiveSeats(current.cap, current.seats, current.type);
             conn.send({ event: "room_meta", code, type: current.type, cap: current.cap, seatIndex, seats: current.seats, started: current.started });
-            conn.send({ event: "room_state", code, type: current.type, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
-            this.broadcast({ event: "room_seats", code, seats: current.seats, started: current.started });
+            conn.send({ event: "room_state", code, type: current.type, cap: current.cap, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started });
+            this.broadcast({ event: "room_seats", code, type: current.type, cap: current.cap, seats: current.seats, started: current.started });
             renderGame();
           });
         },
@@ -492,9 +505,9 @@
         },
         send(payload) {
           if (!current) return false;
-          const out = { ...payload, event: "room_state", seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started };
+          const out = { ...payload, event: "room_state", type: current.type, cap: current.cap, seats: current.seats, state: current.state, ended: current.ended, result: current.result, started: current.started };
           if (this.isHost) { this.broadcast(out); return true; }
-          if (this.hostConn && this.hostConn.open) { try { this.hostConn.send({ ...payload, event: "game_action" }); return true; } catch (_) {} }
+          if (this.hostConn && this.hostConn.open) { try { this.hostConn.send({ ...payload, event: "game_action", type: current.type, cap: current.cap }); return true; } catch (_) {} }
           return false;
         },
         disconnect() {
@@ -537,11 +550,15 @@
             const myIdx = current.seats.indexOf(USER_NAME); if (myIdx >= 0) current.mySeat = myIdx;
           }
           if (typeof msg.started === "boolean") current.started = msg.started;
-          if (msg.type) { rooms[current.code] = { type: msg.type, cap: msg.cap || current.cap, created: Date.now() }; saveRooms(); }
-          if (msg.type && msg.type !== current.type) { startGame(msg.type, current.code, msg.cap || current.cap, { skipSync: true, mySeat: current.mySeat, seats: current.seats }); return; }
+          const lockedType = msg.type || current.type, lockedCap = msg.cap || current.cap;
+          rooms[current.code] = { type: lockedType, cap: lockedCap, created: Date.now() }; saveRooms();
+          if (lockedType !== current.type || lockedCap !== current.cap) { startGame(lockedType, current.code, lockedCap, { skipSync: true, mySeat: current.mySeat, seats: current.seats }); return; }
           renderGame(); return;
         }
         if (msg.event === "room_state" && msg.state) {
+          const lockedType = msg.type || current.type, lockedCap = msg.cap || current.cap;
+          rooms[current.code] = { type: lockedType, cap: lockedCap, created: Date.now() }; saveRooms();
+          if (lockedType !== current.type) { startGame(lockedType, current.code, lockedCap, { skipSync: true, mySeat: current.mySeat, seats: current.seats }); return; }
           if (Array.isArray(msg.seats)) {
             const targetLen = current.type === "poker" ? Math.max(2, current.cap) : current.cap;
             current.seats = msg.seats.slice(0, targetLen).map(s => (!s || s === "صندلی خالی") ? (current.type === "poker" ? "دیلر" : "bot") : s);
@@ -857,7 +874,8 @@
         const seatSlotCount = resolvedType === "poker" ? Math.max(2, cap) : cap;
         const initialSeats = Array.isArray(opts.seats) ? opts.seats : buildEmptySeats(seatSlotCount);
         if (!Array.isArray(opts.seats)) initialSeats[0] = USER_NAME;
-        current = { code, type: resolvedType, cap, mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0, seats: initialSeats, started: false, ended: false, result: "", state: makeGameState(resolvedType, cap, initialSeats) };
+        current = { code, type: resolvedType, cap, mySeat: typeof opts.mySeat === "number" ? opts.mySeat : 0, seats: initialSeats, started: false, ended: false, result: "", lockedUntil: Date.now() + GAME_LOCK_TTL_MS, state: makeGameState(resolvedType, cap, initialSeats) };
+        armGameLockTimer(resolvedType);
         setHint("شروع بازی فقط با میزبان است.");
         const inp = document.getElementById("joinCodeInput"); if (inp) inp.value = code;
         document.getElementById("lobbyView").classList.add("hidden"); document.getElementById("gameView").classList.remove("hidden");
@@ -865,7 +883,7 @@
         if (!opts.skipSync) RoomSync.connect(code, { type: resolvedType, cap });
       }
       window.switchCap = (nextCap) => { if (!current) return; const meta = GAMES.find(x => x.id === current.type); if (meta && meta.caps.includes(nextCap)) startGame(current.type, current.code, nextCap); };
-      function pushRoomAction(actionName, payload) { if (!current) return; RoomSync.send({ event: "game_action", code: current.code, type: current.type, uid: USER_ID, action: actionName, payload, state: current.state, ended: current.ended, result: current.result, started: current.started }); }
+      function pushRoomAction(actionName, payload) { if (!current) return; RoomSync.send({ event: "game_action", code: current.code, type: current.type, cap: current.cap, uid: USER_ID, action: actionName, payload, state: current.state, ended: current.ended, result: current.result, started: current.started }); }
 
       window.seatSlotClick = (idx) => {
         if (!current || current.started || !CARD_SEAT_GAMES.has(current.type) || current.cap < 2) return;
@@ -875,7 +893,7 @@
         if (RoomSync.hostConn && RoomSync.hostConn.open && !RoomSync.isHost) { RoomSync.hostConn.send({ event: "swap_seats_req", code: current.code, payload: { a, b } }); return; }
         [current.seats[a], current.seats[b]] = [current.seats[b], current.seats[a]];
         const myIdx = current.seats.indexOf(USER_NAME); if (myIdx >= 0) current.mySeat = myIdx;
-        RoomSync.broadcast({ event: "room_seats", code: current.code, seats: current.seats, started: current.started });
+        RoomSync.broadcast({ event: "room_seats", code: current.code, type: current.type, cap: current.cap, seats: current.seats, started: current.started });
         renderGame();
       };
       window.fillBotsInEmptySeats = () => { if (!current || current.started) return; current.seats = ensureFilledSeats(current.cap, current.seats); swapPickIdx = null; renderGame(); };
@@ -888,7 +906,9 @@
         current.seats = RoomSync.isHost ? RoomSync.buildLiveSeats(current.cap, current.seats, current.type) : ensureFilledSeats(current.cap, current.seats);
         const myIdx = current.seats.indexOf(USER_NAME); if (myIdx >= 0) current.mySeat = myIdx;
         current.started = true; current.ended = false; current.result = "";
+        current.lockedUntil = Date.now() + GAME_LOCK_TTL_MS;
         current.state = makeGameState(current.type, current.cap, current.seats);
+        armGameLockTimer(current.type);
         setHint(current.type === "billiard" ? "بریک اول با میزبان است؛ چوب را بکشید یا اسکرول قدرت را تنظیم کنید." : "");
         pushRoomAction("start_match", {});
         renderGame();
@@ -933,7 +953,7 @@
           const revealDealer = Boolean(st.roundOver || g.ended || (g.cap === 1 && st.stood));
           const myTurn = g.started && !g.ended && !st.roundOver && st.turnIdx === seat && !(st.stoodSeats&&st.stoodSeats[seat]) && !(st.bustedSeats&&st.bustedSeats[seat]);
           const myTotal = bjTotal(myHand);
-          const otherSeatsHtml = g.cap > 1 ? `<div class="poker-seats">${Array.from({length:g.cap},(_,i)=>{
+          const otherSeatsHtml = (g.cap > 1 && revealDealer) ? `<div class="poker-seats">${Array.from({length:g.cap},(_,i)=>{
             const h = (st.hands&&st.hands[i])||[];
             return `<span class="poker-seat ${st.turnIdx===i?"active":""}">${g.seats[i]||"bot"}: ${bjTotal(h)}</span>`;
           }).join("")}</div>` : "";
@@ -1468,13 +1488,28 @@
       function drawBackgammonSvg() {
         const svg = document.getElementById("bgSvg"); if (!svg || !current || current.type !== "backgammon") return;
         const st = current.state, isW = current.mySeat === 0;
-        let out = `<rect x="0" y="0" width="600" height="580" rx="12" fill="#8b5a2b"/><rect x="282" y="0" width="36" height="580" fill="#4a2610"/>`;
+        const legalTargets = (current.started && isMyTurn() && st.moves.length && st.sel !== null) ? bgLegalTargetsForFrom(st, st.sel, isW) : new Map();
+        const targetSet = new Set(legalTargets.keys());
+        let out = `<defs><radialGradient id="bgWhitePiece" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#ffffff"/><stop offset="75%" stop-color="#f3e8d2"/><stop offset="100%" stop-color="#c8b28e"/></radialGradient><radialGradient id="bgBlackPiece" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#8b4a24"/><stop offset="65%" stop-color="#4e230d"/><stop offset="100%" stop-color="#240e04"/></radialGradient></defs><rect x="0" y="0" width="600" height="580" rx="12" fill="#7c4d24"/><rect x="282" y="0" width="36" height="580" fill="#42210c"/>`;
         for (let i=0;i<12;i++) {
           const ptTop = isW?(23-i):i, ptBot = isW?i:(23-i), x = 14+i*44+(i>=6?32:0);
-          out += `<polygon points="${x},28 ${x+40},28 ${x+20},246" fill="${i%2===0?"#e6be8a":"#7c3f1d"}"/><polygon points="${x},552 ${x+40},552 ${x+20},334" fill="${i%2===0?"#7c3f1d":"#e6be8a"}" />`;
+          out += `<polygon points="${x},28 ${x+40},28 ${x+20},246" fill="${i%2===0?"#edd0a4":"#6f3717"}"/><polygon points="${x},552 ${x+40},552 ${x+20},334" fill="${i%2===0?"#6f3717":"#edd0a4"}" />`;
+          if (st.sel === ptTop || st.sel === ptBot) {
+            const sy = st.sel === ptTop ? 28 : 334;
+            out += `<rect x="${x-1}" y="${sy}" width="42" height="218" rx="6" fill="rgba(255,209,102,0.22)" stroke="#ffd166" stroke-width="2.5"/>`;
+          }
+          if (targetSet.has(ptTop)) {
+            out += `<rect x="${x+2}" y="28" width="36" height="218" rx="8" fill="rgba(16,185,129,0.28)" stroke="#34d399" stroke-width="2.5"/><circle cx="${x+20}" cy="138" r="10" fill="#10b981"/>`;
+          }
+          if (targetSet.has(ptBot)) {
+            out += `<rect x="${x+2}" y="334" width="36" height="218" rx="8" fill="rgba(16,185,129,0.28)" stroke="#34d399" stroke-width="2.5"/><circle cx="${x+20}" cy="442" r="10" fill="#10b981"/>`;
+          }
           const vT = st.pts[ptTop], vB = st.pts[ptBot];
-          for (let k=0;k<Math.min(5,Math.abs(vT));k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14" fill="${vT>0?"#fff8eb":"#6b3413"}"/>`;
-          for (let k=0;k<Math.min(5,Math.abs(vB));k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14" fill="${vB>0?"#fff8eb":"#6b3413"}"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(vT));k++) out += `<circle cx="${x+20}" cy="${48+k*36}" r="14.5" fill="${vT>0?"url(#bgWhitePiece)":"url(#bgBlackPiece)"}" stroke="${vT>0?"#5c3318":"#ffd166"}" stroke-width="1.8"/>`;
+          for (let k=0;k<Math.min(5,Math.abs(vB));k++) out += `<circle cx="${x+20}" cy="${532-k*36}" r="14.5" fill="${vB>0?"url(#bgWhitePiece)":"url(#bgBlackPiece)"}" stroke="${vB>0?"#5c3318":"#ffd166"}" stroke-width="1.8"/>`;
+        }
+        if (targetSet.has("OFF")) {
+          out += `<rect x="556" y="40" width="34" height="500" rx="8" fill="rgba(16,185,129,0.35)" stroke="#34d399" stroke-width="2.5"/>`;
         }
         svg.innerHTML = out;
         svg.onclick = (e) => {
@@ -1484,8 +1519,9 @@
           if (st.sel === null) st.sel = target;
           else {
             const t = bgLegalTargetsForFrom(st, st.sel, isW);
-            if (t.has(target)) {
-              bgApplyMove(st, st.sel, target, t.get(target), isW); st.sel = null;
+            const moveTarget = (loc.x > 550 && t.has("OFF")) ? "OFF" : target;
+            if (t.has(moveTarget)) {
+              bgApplyMove(st, st.sel, moveTarget, t.get(moveTarget), isW); st.sel = null;
               if (st.borne >= 15) {
                 st.matchPts[0] = (st.matchPts[0] || 0) + 1; syncChips(500);
                 if (st.matchPts[0] >= 5) { current.ended = true; current.result = `🏆 برنده نهایی تخته‌نرد (${st.matchPts[0]} - ${st.matchPts[1]})`; }
